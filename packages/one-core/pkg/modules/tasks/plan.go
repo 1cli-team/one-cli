@@ -224,20 +224,22 @@ func planCatalog(w execution.Workspace, opts Options, catalog []Task, configurat
 	if err := resolveWaits(p, byName); err != nil {
 		return nil, err
 	}
+	boundaries := make([][]string, len(p.Tasks))
 	for i, a := range p.Tasks {
 		for _, out := range a.Outputs {
-			if filepath.IsAbs(out) || out == ".." || strings.HasPrefix(filepath.Clean(out), ".."+string(filepath.Separator)) {
-				return nil, i18n.Errorf("tasks.output_escape", a.Name, out)
-			}
-			pathA := outputBoundary(a.Directory, out)
-			if err := fsutil.SafeWritePath(a.Directory, pathA); err != nil {
+			pathA, err := validateTaskOutput(w.Root(), a.Name, a.Directory, out)
+			if err != nil {
 				return nil, err
 			}
-			for _, b := range p.Tasks[i+1:] {
-				for _, other := range b.Outputs {
-					pathB := outputBoundary(b.Directory, other)
+			boundaries[i] = append(boundaries[i], pathA)
+		}
+	}
+	for i, pathsA := range boundaries {
+		for _, pathA := range pathsA {
+			for j := i + 1; j < len(p.Tasks); j++ {
+				for _, pathB := range boundaries[j] {
 					if pathA == pathB || strings.HasPrefix(pathA, pathB+string(filepath.Separator)) || strings.HasPrefix(pathB, pathA+string(filepath.Separator)) {
-						return nil, i18n.Errorf("tasks.output_conflict", a.Name, b.Name)
+						return nil, i18n.Errorf("tasks.output_conflict", p.Tasks[i].Name, p.Tasks[j].Name)
 					}
 				}
 			}
@@ -249,16 +251,47 @@ func planCatalog(w execution.Workspace, opts Options, catalog []Task, configurat
 	return p, nil
 }
 
+// validateTaskOutput ensures a declared task output stays inside the workspace
+// root (matching mise cross-module outputs such as ../../services/.../dist) and
+// does not traverse symlinks outside the workspace.
+func validateTaskOutput(workspaceRoot, taskName, taskDir, out string) (string, error) {
+	if filepath.IsAbs(out) {
+		return "", i18n.Errorf("tasks.output_escape", taskName, out)
+	}
+	seenGlob := false
+	for _, part := range strings.Split(filepath.ToSlash(out), "/") {
+		if seenGlob && part == ".." {
+			return "", i18n.Errorf("tasks.output_escape", taskName, out)
+		}
+		if strings.ContainsAny(part, "*?[") {
+			seenGlob = true
+		}
+	}
+	root := filepath.Clean(workspaceRoot)
+	resolved := filepath.Clean(filepath.Join(taskDir, filepath.FromSlash(out)))
+	boundary := outputBoundary(taskDir, out)
+	for _, candidate := range []string{resolved, boundary} {
+		rel, err := filepath.Rel(root, candidate)
+		if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+			return "", i18n.Errorf("tasks.output_escape", taskName, out)
+		}
+	}
+	if err := fsutil.SafeWritePath(root, boundary); err != nil {
+		return "", err
+	}
+	return boundary, nil
+}
+
 // A glob may match files that do not exist yet. Reserve its fixed directory
 // prefix so parallel tasks cannot publish overlapping artifact trees.
 func outputBoundary(directory, pattern string) string {
 	parts := strings.Split(filepath.ToSlash(pattern), "/")
 	for i, part := range parts {
 		if strings.ContainsAny(part, "*?[") {
-			return filepath.Join(directory, filepath.FromSlash(strings.Join(parts[:i], "/")))
+			return filepath.Clean(filepath.Join(directory, filepath.FromSlash(strings.Join(parts[:i], "/"))))
 		}
 	}
-	return filepath.Join(directory, pattern)
+	return filepath.Clean(filepath.Join(directory, filepath.FromSlash(pattern)))
 }
 
 // MarshalCatalog keeps an explicit schema and never exposes resolved environment values.
@@ -272,10 +305,28 @@ func MarshalCatalog(tasks []Task) any {
 // Project ownership follows the effective working directory, including nested projects.
 func projectForDirectory(w execution.Workspace, directory string) string {
 	canonical := func(path string) string {
-		if real, err := filepath.EvalSymlinks(path); err == nil {
-			return real
+		clean := filepath.Clean(path)
+		if real, err := filepath.EvalSymlinks(clean); err == nil {
+			return filepath.Clean(real)
 		}
-		return filepath.Clean(path)
+		var tail []string
+		current := clean
+		for {
+			parent := filepath.Dir(current)
+			if parent == current {
+				return clean
+			}
+			tail = append(tail, filepath.Base(current))
+			current = parent
+			if real, err := filepath.EvalSymlinks(current); err == nil {
+				parts := make([]string, 0, len(tail)+1)
+				parts = append(parts, filepath.Clean(real))
+				for i := len(tail) - 1; i >= 0; i-- {
+					parts = append(parts, tail[i])
+				}
+				return filepath.Clean(filepath.Join(parts...))
+			}
+		}
 	}
 	directory = canonical(directory)
 	best, name := "", ""

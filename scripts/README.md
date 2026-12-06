@@ -8,21 +8,16 @@ Shared build and release automation lives here. Entrypoints parse arguments and 
 
 ```text
 scripts/
-├── desktop.mts, desktop-macos.mts   # Desktop entrypoints / 桌面入口
-├── desktop-electron-install.mts     # Pinned Electron runtime / 固定 Electron 运行时
-├── release.mts, desktop-release.mts # Release entrypoints / 发布入口
-├── desktop/                        # Configuration, sidecars, bundles / 配置与构建
-│   └── macos/                      # Keychain, signing, notarization / 签名与公证
+├── release.mts                     # Release entrypoint / 发布入口
 ├── release/                        # Plan, build, verify, publish / 发布各阶段
 │   └── fixtures/                   # Release verification helper / 发布验证辅助程序
 ├── lib/                            # Shared infrastructure / 通用工具
-├── release-assets.mts              # Platform and filename definitions / 平台与文件名
 └── release-rules.mts               # Pure release validation / 纯发布规则
 ```
 
-Keep entrypoint paths and exported compatibility APIs stable. Importing an entrypoint does not run it. Follow the named stages in `desktop/build.mts`, `release/build.mts`, and `release/publish.mts` when changing a workflow; add helpers where their behavior belongs, rather than collecting business logic in a generic utility module.
+Keep entrypoint paths and exported compatibility APIs stable. Importing an entrypoint does not run it. Follow the named stages in `release/build.mts` and `release/publish.mts` when changing a workflow; add helpers where their behavior belongs, rather than collecting business logic in a generic utility module.
 
-保留原有入口路径和兼容导出，导入入口模块不会执行流程。修改流程时，从 `desktop/build.mts`、`release/build.mts` 和 `release/publish.mts` 中有明确名称的阶段入手，按职责放置辅助函数，避免把业务逻辑集中堆进通用工具模块。
+保留原有入口路径和兼容导出，导入入口模块不会执行流程。修改流程时，从 `release/build.mts` 和 `release/publish.mts` 中有明确名称的阶段入手，按职责放置辅助函数，避免把业务逻辑集中堆进通用工具模块。
 
 ## Run / 运行
 
@@ -49,9 +44,9 @@ Import `$` for captured output or `shell` to specify a working directory, enviro
 import { $, shell } from "./lib/shell.mts";
 
 const commit = $`git rev-parse HEAD`.stdout.trim();
-const args = ["--locked", "--release"];
-const run = shell({ cwd: "services/desktop-main", stdio: "inherit" });
-run`cargo build ${args}`;
+const args = ["-trimpath", "./cmd/one"];
+const run = shell({ cwd: "packages/cli", stdio: "inherit" });
+run`go build ${args}`;
 
 const result = shell({ nothrow: true })`git diff --quiet`;
 if (!result.ok) {
@@ -63,9 +58,9 @@ The runner uses `spawnSync` with Bash's `-euo pipefail`. Literal template text i
 
 执行器使用 `spawnSync` 和 Bash 的 `-euo pipefail`。模板中的固定文本是 Shell 语法，字符串和数字会转义为单个参数，数组展开为多个独立参数。直接插值传入值，不拼接完整命令字符串，不在插值外再加引号。JSON 只解析 `stdout`，文件操作使用 Node API，保持跨平台路径处理一致。
 
-Captured commands keep stdout and stderr separate; `stdio: "inherit"` preserves original output and ANSI formatting. Results expose `ok`, `exitCode`, `signal`, `stdout` and `stderr`; failures throw `CommandError` with the result attached. Commands are never echoed. macOS commands use named policies in `desktop/macos/commands.mts`: `secret` suppresses credential output and sanitizes errors; `appleCommand` retries known transient Apple network failures. Never log private command arguments or error objects.
+Captured commands keep stdout and stderr separate; `stdio: "inherit"` preserves original output and ANSI formatting. Results expose `ok`, `exitCode`, `signal`, `stdout` and `stderr`; failures throw `CommandError` with the result attached. Commands are never echoed. Never log private command arguments or error objects.
 
-捕获命令分别保留 stdout 与 stderr；`stdio: "inherit"` 保持原始输出和 ANSI 格式。结果提供 `ok`、`exitCode`、`signal`、`stdout` 和 `stderr`，失败时抛出携带结果的 `CommandError`。执行器不回显命令。macOS 在 `desktop/macos/commands.mts` 中使用明确的策略名称：`secret` 隐藏凭据输出并清理错误信息，`appleCommand` 仅重试已知的 Apple 临时网络故障。禁止记录私密命令的参数或错误对象。
+捕获命令分别保留 stdout 与 stderr；`stdio: "inherit"` 保持原始输出和 ANSI 格式。结果提供 `ok`、`exitCode`、`signal`、`stdout` 和 `stderr`，失败时抛出携带结果的 `CommandError`。执行器不回显命令。禁止记录私密命令的参数或错误对象。
 
 ## Modules / 模块
 

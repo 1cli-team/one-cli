@@ -6,6 +6,7 @@ package output
 
 import (
 	"os"
+	"sync/atomic"
 
 	"golang.org/x/term"
 )
@@ -25,11 +26,11 @@ const (
 	ModeYAML
 )
 
-var globalMode = ModeAuto
+var globalMode atomic.Int32
 
 // SetMode overrides auto-detection. Should be called once during startup,
 // before any subcommand runs (after parsing -o / --output).
-func SetMode(m Mode) { globalMode = m }
+func SetMode(m Mode) { globalMode.Store(int32(m)) }
 
 // resolved is the mode after auto-detection collapses to a concrete format.
 type resolved int
@@ -41,7 +42,7 @@ const (
 )
 
 func resolve() resolved {
-	switch globalMode {
+	switch Mode(globalMode.Load()) {
 	case ModeJSON:
 		return resolvedJSON
 	case ModeYAML:

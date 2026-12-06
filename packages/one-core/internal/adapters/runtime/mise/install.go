@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -48,6 +49,9 @@ func (i installer) ensure(ctx context.Context, a releaseAsset) (string, error) {
 	}
 	lock := flock.New(filepath.Join(dir, ".install.lock"))
 	locked, err := lock.TryLockContext(ctx, 100*time.Millisecond)
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "", i18n.Errorf("mise.install.lock_failed")
+	}
 	if err != nil {
 		return "", err
 	}

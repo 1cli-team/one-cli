@@ -13,7 +13,7 @@ type runtimePaths struct {
 	data, config, state, cache string
 }
 
-// CLI and Desktop use the same One-owned roots. External mise keeps its own environment.
+// CLI and Dashboard use the same One-owned roots. External mise keeps its own environment.
 func defaultPaths() (runtimePaths, error) {
 	p, err := userdirs.Resolve()
 	return runtimePaths{data: p.Data, config: p.Config, state: p.State, cache: p.Cache}, err

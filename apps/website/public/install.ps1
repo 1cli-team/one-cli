@@ -135,7 +135,7 @@ function Install-One {
         throw "Unsupported Windows architecture '$nativeArch'. One CLI currently publishes Windows x64 builds."
     }
 
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $headers = @{ "User-Agent" = "one-cli-installer" }
     $repoUrl = (Get-OneEnv "ONE_REPO_URL" "https://github.com/1cli-team/one-cli").TrimEnd("/")
     $releaseBaseUrl = (Get-OneEnv "ONE_RELEASE_BASE_URL" "$repoUrl/releases/download").TrimEnd("/")
@@ -158,17 +158,30 @@ function Install-One {
     $target = Join-Path $installDir "one.exe"
     $installed = Get-InstalledOneVersion $target
     if ($installed) {
-        $comparison = (ConvertTo-OneVersion $version).CompareTo((ConvertTo-OneVersion $installed))
-        if ($comparison -eq 0 -and -not $force) {
-            Write-Host "one-cli: $target is already at $installed; skipping."
-            Add-OneToUserPath $installDir
-            return
+        $installedVersion = $null
+        try {
+            $installedVersion = ConvertTo-OneVersion $installed
+        } catch {
+            $installedVersion = $null
         }
-        if ($comparison -lt 0 -and -not $force) {
-            throw "Downgrade blocked: installed $installed is newer than target $version. Set ONE_FORCE=1 to continue."
-        }
-        if ($comparison -gt 0) {
-            Write-Host "one-cli: upgrading $installed to $version."
+        if (-not $installedVersion) {
+            if (-not $force) {
+                throw "$target exists but reported an unrecognized version '$installed'. Set ONE_FORCE=1 to overwrite it."
+            }
+            Write-Warning "one-cli: overwriting binary with unrecognized version '$installed' at $target (ONE_FORCE=1)."
+        } else {
+            $comparison = (ConvertTo-OneVersion $version).CompareTo($installedVersion)
+            if ($comparison -eq 0 -and -not $force) {
+                Write-Host "one-cli: $target is already at $installed; skipping."
+                Add-OneToUserPath $installDir
+                return
+            }
+            if ($comparison -lt 0 -and -not $force) {
+                throw "Downgrade blocked: installed $installed is newer than target $version. Set ONE_FORCE=1 to continue."
+            }
+            if ($comparison -gt 0) {
+                Write-Host "one-cli: upgrading $installed to $version."
+            }
         }
     } elseif ((Test-Path -LiteralPath $target) -and -not $force) {
         throw "$target exists but its version cannot be read. Set ONE_FORCE=1 to overwrite it."

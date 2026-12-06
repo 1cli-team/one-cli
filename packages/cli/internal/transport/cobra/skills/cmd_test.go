@@ -38,7 +38,7 @@ func TestConfigureHelpRefreshesBothLanguages(t *testing.T) {
 	root.AddCommand(cmd)
 	for _, test := range []struct{ locale, short, flag, recommend string }{
 		{"en-US", "Initialize official One skills", "Preview skill initialization", "Select and install missing skills"},
-		{"zh-CN", "初始化 One 官方技能", "预览技能初始化", "根据工作区子项目"},
+		{"zh-CN", "初始化 One 官方技能", "预览技能初始化", "根据工作区模块"},
 		{"en-US", "Initialize official One skills", "Preview skill initialization", "Select and install missing skills"},
 	} {
 		if err := i18n.Init(test.locale); err != nil {

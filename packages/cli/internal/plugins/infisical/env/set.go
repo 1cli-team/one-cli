@@ -1,6 +1,7 @@
 package envcmd
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -150,15 +151,16 @@ func confirmOverwrite(setErr error, key string, yes bool) (bool, error) {
 	if setErr == nil {
 		return false, nil
 	}
-	coded, ok := setErr.(interface{ ErrorCode() string })
-	if !ok || coded.ErrorCode() != string(cliErrors.ENV_SET_OVERWRITE_REQUIRED) {
+	var coded interface{ ErrorCode() string }
+	if !errors.As(setErr, &coded) || coded.ErrorCode() != string(cliErrors.ENV_SET_OVERWRITE_REQUIRED) {
 		return false, setErr
 	}
 	if yes || !output.CanPrompt() {
 		return false, setErr
 	}
 	message := i18n.Tf("env.prompt_overwrite", key)
-	if detail, ok := setErr.(*output.Error); ok {
+	var detail *output.Error
+	if errors.As(setErr, &detail) {
 		message = detail.Message + "\n" + message
 	}
 	overwrite, err := prompt.Confirm(message, false,

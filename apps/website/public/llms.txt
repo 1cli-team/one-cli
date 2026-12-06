@@ -3,7 +3,7 @@
 AI-native workspace tooling / 面向 AI 的工作区工具。
 
 - Website: https://www.1cli.dev/
-- CLI and Desktop downloads: https://github.com/1cli-team/one-cli/releases/latest
+- CLI downloads (includes the browser Dashboard): https://github.com/1cli-team/one-cli/releases/latest
 - Agent skill source: https://github.com/1cli-team/one-cli/tree/master/packages/agent-skills/skills
 
 Read the target workspace's AGENTS.md and one.manifest.toml first.

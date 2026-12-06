@@ -22,7 +22,7 @@ go-dist/
 .seo/
 
 # Templates and skills embedded by Go; generated with mise run sync-bundled.
-# React assets are built separately inside apps/desktop-renderer/dist for Electron.
+# The Dashboard bundle is built into services/dashboard/dist.
 packages/one-core/internal/resources/bundled/registry.json
 packages/one-core/internal/resources/bundled/_templates/
 packages/one-core/internal/resources/bundled/_skills/
@@ -60,13 +60,12 @@ bin-go/
 /.one/
 /.cache
 
-# Desktop release artifacts
+# Local package-manager cache and previous desktop builds
+.pnpm-store/
 /desktop-dist/
-/services/desktop-api/bin/
-
-# Electron generated resources and bundles
-/services/desktop-main/build/
-/services/desktop-main/resources/
 /services/desktop-main/dist/
-/services/desktop-main/build-config.json
 /packages/desktop-preload/dist/
+/services/desktop-main/build/
+/services/desktop-main/build-config.json
+/services/desktop-main/resources/
+/services/dashboard/dist/

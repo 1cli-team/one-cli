@@ -4,12 +4,9 @@ import (
 	"context"
 	"path/filepath"
 	"strings"
-	"time"
 
-	"github.com/go-resty/resty/v2"
 	api "github.com/infisical/go-sdk/packages/api/secrets"
 	"github.com/infisical/go-sdk/packages/models"
-	"github.com/infisical/go-sdk/packages/util"
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
@@ -67,7 +64,7 @@ func fetchSecretsForProjects(ctx context.Context, projectRoot string, dirs []str
 		return nil, err
 	}
 	if cfg.SiteURL != "" && cfg.SiteURL != siteURL {
-		return nil, i18n.Errorf("infisical.binding_instance_mismatch")
+		return nil, cliErrors.New(cliErrors.INFISICAL_AUTH_FAILED, i18n.T("infisical.binding_instance_mismatch"))
 	}
 	cfg.SiteURL = siteURL
 	chains := make(map[string][]string, len(dirs))
@@ -116,20 +113,7 @@ func fetchSecretsForProjects(ctx context.Context, projectRoot string, dirs []str
 }
 
 func fetchSnapshot(ctx context.Context, cfg *WorkspaceConfig, creds *Credentials, env string) ([]models.Secret, error) {
-	// The SDK's high-level client does not pass its constructor context to
-	// HTTP requests. Reuse its list API and error contract with a cancellable
-	// request client so Ctrl-C stops the snapshot read.
-	client := resty.New().
-		SetBaseURL(util.AppendAPIEndpoint(cfg.SiteURLOrDefault())).
-		SetHeader("User-Agent", "one-cli/"+clientVersion).
-		SetAuthToken(creds.AccessToken).
-		SetTimeout(30 * time.Second).
-		SetRedirectPolicy(resty.NoRedirectPolicy()).
-		OnBeforeRequest(func(_ *resty.Client, request *resty.Request) error {
-			request.SetContext(ctx)
-			return ctx.Err()
-		})
-	defer client.GetClient().CloseIdleConnections()
+	client := newRestyClient(ctx, cfg.SiteURLOrDefault(), creds.AccessToken)
 	response, err := api.CallListSecretsV3(nil, client, api.ListSecretsV3RawRequest{
 		ProjectID: cfg.ProjectID, Environment: env, SecretPath: "/",
 		ExpandSecretReferences: true, Recursive: true,

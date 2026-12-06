@@ -53,9 +53,9 @@ export function LanguageSwitcher({
 }
 
 function switchLocale(pathname: string, nextLocale: Locale) {
-	if (/^\/(zh|en)(\/|$)/.test(pathname)) {
-		return pathname.replace(/^\/(zh|en)(?=\/|$)/, `/${nextLocale}`);
-	}
+	const switched = /^\/(zh|en)(\/|$)/.test(pathname)
+		? pathname.replace(/^\/(zh|en)(?=\/|$)/, `/${nextLocale}`)
+		: `/${nextLocale}${pathname === "/" ? "/" : pathname}`;
 
-	return `/${nextLocale}${pathname === "/" ? "/" : pathname}`;
+	return switched.endsWith("/") ? switched : `${switched}/`;
 }

@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup mise and toolchain
+        uses: jdx/mise-action@v2
+        with:
+          install: true
+          cache: true
+
+      - name: Run repository checks
+        run: mise run --jobs 1 --force check
+
+      - name: Verify cross-platform Go vet
+        if: runner.os == 'Linux'
+        run: |
+          for mod in packages/one-core packages/cli services/dashboard; do
+            (cd "$mod" && GOOS=windows GOARCH=amd64 mise exec -- go vet ./...)
+          done

@@ -110,11 +110,14 @@ func emitYAML(w io.Writer, v any) {
 		emitFallback(w, err)
 		return
 	}
+	dec := json.NewDecoder(bytes.NewReader(jsonBytes))
+	dec.UseNumber()
 	var generic any
-	if err := json.Unmarshal(jsonBytes, &generic); err != nil {
+	if err := dec.Decode(&generic); err != nil {
 		emitFallback(w, err)
 		return
 	}
+	generic = normalizeYAMLNumbers(generic)
 	var buf bytes.Buffer
 	enc := yaml.NewEncoder(&buf)
 	enc.SetIndent(2)
@@ -124,6 +127,31 @@ func emitYAML(w io.Writer, v any) {
 	}
 	_ = enc.Close()
 	_, _ = w.Write(buf.Bytes())
+}
+
+func normalizeYAMLNumbers(value any) any {
+	switch v := value.(type) {
+	case json.Number:
+		if i, err := v.Int64(); err == nil {
+			return i
+		}
+		if f, err := v.Float64(); err == nil {
+			return f
+		}
+		return v.String()
+	case map[string]any:
+		for k, item := range v {
+			v[k] = normalizeYAMLNumbers(item)
+		}
+		return v
+	case []any:
+		for i, item := range v {
+			v[i] = normalizeYAMLNumbers(item)
+		}
+		return v
+	default:
+		return value
+	}
 }
 
 // emitFallback writes a synthetic JSON error envelope so the caller never

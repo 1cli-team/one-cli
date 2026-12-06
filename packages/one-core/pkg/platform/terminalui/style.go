@@ -8,7 +8,7 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
-// Styles uses One Desktop's primary orange for branding and the terminal's
+// Styles uses the Dashboard's primary orange for branding and the terminal's
 // palette for status colors. Construct it at render time to respect NO_COLOR.
 type Styles struct {
 	Title, Accent, Muted, Success, Warning, Error lipgloss.Style
@@ -19,7 +19,7 @@ func NewStyles() Styles {
 	if ColorDisabled() {
 		return s
 	}
-	// Keep this aligned with --color-primary-500 in apps/desktop-renderer/src/styles/tokens.css.
+	// Keep this aligned with --color-primary-500 in apps/dashboard/src/styles/tokens.css.
 	s.Accent = lipgloss.NewStyle().Foreground(lipgloss.Color("#ea580c"))
 	s.Muted = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
 	s.Success = lipgloss.NewStyle().Foreground(lipgloss.Color("2"))

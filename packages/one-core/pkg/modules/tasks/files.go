@@ -21,7 +21,15 @@ func fileTasks(root, directory, project string, includes []string) (map[string]T
 		if strings.Contains(include, "{{") || strings.Contains(include, "::") || strings.Contains(include, "://") {
 			return nil, i18n.Errorf("tasks.dynamic_config", include)
 		}
-		base := filepath.Join(root, directory, include)
+		cleanInclude := filepath.Clean(include)
+		if filepath.IsAbs(include) || cleanInclude == ".." || strings.HasPrefix(cleanInclude, ".."+string(filepath.Separator)) {
+			return nil, i18n.Errorf("tasks.dynamic_config", include)
+		}
+		base := filepath.Join(root, directory, cleanInclude)
+		relToRoot, relErr := filepath.Rel(root, base)
+		if relErr != nil || relToRoot == ".." || strings.HasPrefix(relToRoot, ".."+string(filepath.Separator)) {
+			return nil, i18n.Errorf("tasks.dynamic_config", include)
+		}
 		if filepath.Ext(base) == ".toml" {
 			raw, err := os.ReadFile(base)
 			if err != nil {
@@ -48,7 +56,15 @@ func fileTasks(root, directory, project string, includes []string) (map[string]T
 				if runtime.GOOS == "windows" && hasRun(fields["run_windows"]) {
 					task.Run = fields["run_windows"]
 				}
-				task.File = ""
+				if fileVal, ok := fields["file"].(string); ok && strings.TrimSpace(fileVal) != "" {
+					if filepath.IsAbs(fileVal) {
+						task.File = filepath.Clean(fileVal)
+					} else {
+						task.File = filepath.Join(root, directory, filepath.FromSlash(fileVal))
+					}
+				} else {
+					task.File = ""
+				}
 				out[task.Name] = task
 			}
 			continue

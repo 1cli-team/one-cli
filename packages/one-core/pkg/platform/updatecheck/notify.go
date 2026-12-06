@@ -6,10 +6,10 @@ package updatecheck
 
 import (
 	"os"
+	"path/filepath"
 
 	"charm.land/lipgloss/v2"
 	"github.com/gofrs/flock"
-
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 )
@@ -44,7 +44,13 @@ func Notify(currentVersion string) {
 	}
 	if c.TargetPath != "" {
 		target, err := os.Executable()
-		if err != nil || target != c.TargetPath {
+		if err != nil {
+			return
+		}
+		if resolved, err := filepath.EvalSymlinks(target); err == nil {
+			target = resolved
+		}
+		if target != c.TargetPath {
 			return
 		}
 	}
@@ -115,11 +121,11 @@ func isCI() bool {
 
 // Only one interactive process consumes a completed update notification.
 func claimNotification(c *Cache) bool {
-	path, err := cachePath()
+	path, err := workerLockPath()
 	if err != nil {
 		return false
 	}
-	lock := flock.New(path + ".lock")
+	lock := flock.New(path)
 	locked, err := lock.TryLock()
 	if err != nil || !locked {
 		return false

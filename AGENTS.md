@@ -7,17 +7,15 @@
 | 模块 | 路径 | 用途 |
 |---|---|---|
 | CLI | `packages/cli` | One 命令行工具，负责创建模块、执行任务、管理环境变量，不包含 HTTP 服务或前端资源。 |
-| One Core | `packages/one-core` | CLI 与桌面 API 共用的 Go 业务和平台能力。 |
-| Desktop API | `services/desktop-api` | 桌面版独立 Go HTTP 后端，编译为 `one-api`。 |
-| Desktop Renderer | `apps/desktop-renderer` | React 管理界面。 |
-| Desktop Main | `services/desktop-main` | Electron 宿主，内置 `one-api` 和 `one`。 |
-| Desktop Preload | `packages/desktop-preload` | 类型化原生桥接与共享协议。 |
+| One Core | `packages/one-core` | CLI 与 Dashboard 共用的 Go 业务和平台能力。 |
+| Dashboard API | `services/dashboard` | One CLI 进程内运行的本机 HTTP 服务，负责会话、业务 API 与嵌入的网页资源。 |
+| Dashboard | `apps/dashboard` | React 浏览器工作区管理界面，通过 `one serve` 打开。 |
 | Website | `apps/website` | Next.js 静态官网，保留首页、安装入口和 AI 资源链接。 |
 
 ## 仓库脚本
 
 - 简单的顺序命令优先写在已有 mise/Task 任务中；需要独立 Shell 脚本时按运行平台选用，不强制改写成 TypeScript。
-- 根 `scripts/` 中需要条件判断、数据处理和复用的命令编排使用 `.mts` 与 `scripts/lib/shell.mts` 的轻量命令执行器，只依赖 Node 内置 API。入口只负责参数和流程调用，桌面构建放在 `scripts/desktop/`，发布放在 `scripts/release/`。公共文件、Git/GitHub 和输出工具按职责放在 `scripts/lib/`，业务规则留在对应模块。
+- 根 `scripts/` 中需要条件判断、数据处理和复用的命令编排使用 `.mts` 与 `scripts/lib/shell.mts` 的轻量命令执行器，只依赖 Node 内置 API。入口只负责参数和流程调用，发布放在 `scripts/release/`。公共文件、Git/GitHub 和输出工具按职责放在 `scripts/lib/`，业务规则留在对应模块。
 - 将长流程拆成有明确名称的阶段函数，不用布尔开关混合不同命令策略。不维护独立的脚本测试代码，保留发布流程自身的产物校验。
 - 命令执行器使用 Bash；Windows 本地开发需安装 Git Bash，并确保 `bash` 在 PATH 中。脚本本身没有 npm 依赖；前端所需的锁定依赖由 mise 任务安装。
 - 命令参数通过模板插值传入，数组直接插值，不拼接完整命令字符串。保留原始 stdout/stderr 和退出状态；凭据相关命令必须隐藏参数及输出，错误信息也不得泄露凭据。
@@ -36,9 +34,9 @@
 - 沿用现有语言偏好与 `auto` 解析逻辑，不另设语言环境变量或检测流程。除可刷新的命令元数据外，不在包初始化或全局变量中缓存译文。切换语言后的确认信息使用新语言。
 - 错误输出保留具体原因、项目名、模块名、路径和恢复建议；不要用错误码的通用描述覆盖具体错误信息。
 
-### Desktop 文案
+### Dashboard 文案
 
-- 复用 `apps/desktop-renderer/src/lib/i18n.ts` 和现有 locale store，沿用现有字典结构及语言切换机制。
+- 复用 `apps/dashboard/src/lib/i18n.ts` 和现有 locale store，沿用现有字典结构及语言切换机制。
 - 新增页面、组件、空状态、表单提示、通知、按钮、tooltip 和无障碍标签时，同步补齐中英文。
 - 布局要容纳不同语言的文本长度，检查换行、截断、弹窗宽度和窄屏显示。
 

@@ -12,29 +12,14 @@ toolchain = "go"
 path = "packages/one-core"
 toolchain = "go"
 
-[projects.desktop-api]
-path = "services/desktop-api"
+[projects.dashboard-api]
+path = "services/dashboard"
 toolchain = "go"
 
-[projects.gateway]
-path = "services/gateway"
-toolchain = "go"
-
-[projects.desktop-renderer]
-path = "apps/desktop-renderer"
+[projects.dashboard]
+path = "apps/dashboard"
 toolchain = "node"
 
 [projects.website]
 path = "apps/website"
 toolchain = "node"
-
-[projects.desktop-main]
-path = "services/desktop-main"
-toolchain = "node"
-
-[projects.desktop-preload]
-path = "packages/desktop-preload"
-toolchain = "node"
-
-[groups.desktop]
-projects = ["desktop-renderer", "desktop-main", "desktop-preload"]

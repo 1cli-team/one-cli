@@ -17,18 +17,10 @@ type Repository interface {
 	Update(context.Context, func(*workspace.Registry) error) error
 }
 
-type GitWorktree struct {
-	ID      string
-	Root    string
-	Branch  string
-	Main    bool
-	Missing bool
-	Bare    bool
-}
-
 type GitRepository struct {
 	CommonDir string
-	Worktrees []GitWorktree
+	Root      string
+	Bare      bool
 }
 
 type GitInspector func(context.Context, string) (*GitRepository, error)

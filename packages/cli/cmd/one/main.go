@@ -3,16 +3,11 @@
 package main
 
 import (
-	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 
 	"github.com/torchstellar-team/one-cli/packages/cli/internal/bootstrap/cli"
-	"github.com/torchstellar-team/one-cli/packages/cli/internal/plugins/linear"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/desktopcontrol"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/installation"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 	platformprocess "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/process"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/updatecheck"
@@ -22,56 +17,11 @@ import (
 // deliberately non-release; release versions come from the release input/tag.
 var version = "0.0.0-dev"
 
-var commit = "unknown"
-
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "--version" {
 		fmt.Println(version)
 		return
 	}
-	if len(os.Args) > 1 {
-		identity := desktopcontrol.Identity{Version: version, Commit: commit, Channel: updatecheck.Channel(), Protocol: desktopcontrol.Protocol, API: desktopcontrol.API}
-		switch os.Args[1] {
-		case "__install-terminal":
-			if err := cli.InitializeStorage(os.Args[1:]); err != nil {
-				os.Exit(1)
-			}
-			if len(os.Args) != 3 {
-				os.Exit(2)
-			}
-			source, err := os.Executable()
-			if err != nil {
-				fmt.Fprintln(os.Stderr, err)
-				os.Exit(1)
-			}
-			status, err := installation.Inspect(context.Background(), os.Args[2], version)
-			if err == nil {
-				status, err = installation.Install(context.Background(), source, os.Args[2], version, status.Digest)
-			}
-			if err != nil {
-				fmt.Fprintln(os.Stderr, err)
-				os.Exit(1)
-			}
-			_ = json.NewEncoder(os.Stdout).Encode(status)
-			return
-		case "__issue-worker":
-			if len(os.Args) != 4 {
-				os.Exit(2)
-			}
-			if err := cli.InitializeStorage(os.Args[1:]); err != nil {
-				os.Exit(1)
-			}
-			if err := linear.RunWorker(os.Args[2], os.Args[3]); err != nil {
-				fmt.Fprintln(os.Stderr, err)
-				os.Exit(1)
-			}
-			return
-		case "__desktop-identity":
-			_ = json.NewEncoder(os.Stdout).Encode(identity)
-			return
-		}
-	}
-	// Identity/version probes don't open stores; all other public commands do.
 	if err := cli.InitializeStorage(os.Args[1:]); err != nil {
 		os.Exit(1)
 	}

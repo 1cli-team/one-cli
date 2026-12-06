@@ -1,9 +1,9 @@
-import { copyFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
-import { arch, platform, tmpdir } from "node:os";
+import { copyFileSync, chmodSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { arch, platform } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assets, assertBuildSettings } from "../release-rules.mts";
-import { readJson } from "../lib/files.mts";
+import { readJson, withTempDirectory } from "../lib/files.mts";
 import { fail, say } from "../lib/output.mts";
 import { shell } from "../lib/shell.mts";
 import type { Build } from "./types.mts";
@@ -145,11 +145,12 @@ function verifySkills(build: Build, binary: string, verify: string, env: NodeJS.
 }
 
 export function smoke(build: Build) {
-  const verify = mkdtempSync(join(tmpdir(), "one-cli-release-smoke-"));
-  const binary = verifyArchives(build, verify);
-  const env = { ...process.env, CI: "1", ONE_HOME: join(verify, "one-home") };
-  verifyCLI(build, binary, verify, env);
-  verifySkills(build, binary, verify, env);
+  withTempDirectory("one-cli-release-smoke-", (verify) => {
+    const binary = verifyArchives(build, verify);
+    const env = { ...process.env, CI: "1", ONE_HOME: join(verify, "one-home") };
+    verifyCLI(build, binary, verify, env);
+    verifySkills(build, binary, verify, env);
+  });
   say(
     "All five archives, build metadata, versions, and bilingual CLI smoke checks passed.",
     "五个平台的归档、构建信息、版本及中英文 CLI 冒烟检查均通过。",

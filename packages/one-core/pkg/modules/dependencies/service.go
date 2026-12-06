@@ -24,9 +24,9 @@ import (
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/fsutil"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/localdb"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 	platformprocess "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/process"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/userdirs"
 	runtimeport "github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/runtime"
 )
 
@@ -303,18 +303,20 @@ func (s Service) prepareNode(ctx context.Context, in Input, fallback string) err
 			return err
 		}
 	}
-	before, err := nodeFingerprint(in, versions.String())
-	if err != nil {
-		return err
-	}
-	cache, err := userdirs.Cache()
-	if err != nil {
-		return err
-	}
-	marker := filepath.Join(cache, "dependencies", fmt.Sprintf("%x", sha256.Sum256([]byte(in.Root))))
-	previous, _ := os.ReadFile(marker)
-	if !nativeCheck && string(previous) == before && nodeInstalled(in) {
-		return nil
+	var marker string
+	if !nativeCheck {
+		before, err := nodeFingerprint(in, versions.String())
+		if err != nil {
+			return err
+		}
+		marker = fmt.Sprintf("node-dependencies/%x", sha256.Sum256([]byte(in.Root)))
+		previous, err := localdb.Get(ctx, marker)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		if string(previous) == before && nodeInstalled(in) {
+			return nil
+		}
 	}
 	args := NodeInstallCommand(in.Root, manager)
 	if in.Development {
@@ -339,7 +341,7 @@ func (s Service) prepareNode(ctx context.Context, in Input, fallback string) err
 	if err != nil {
 		return err
 	}
-	return fsutil.WriteAtomic(marker, []byte(after), 0o600)
+	return localdb.Set(ctx, marker, []byte(after))
 }
 
 // verifyDepsBeforeRun=error is supported by the pnpm versions we can verify

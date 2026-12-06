@@ -363,41 +363,23 @@ func pythonEnvironment(env []string, root string) []string {
 }
 
 // lookPathFor resolves an unqualified executable name against the PATH
-// embedded in env. Wraps stdlib LookPath by temporarily swapping PATH on
-// the current process — exec.LookPath ignores cmd.Env and only consults
-// the parent's environment, which would defeat augmentPathForRun.
-//
-// runRun is single-shot per invocation, so this isn't racing any other
-// goroutine that reads PATH. The defer guarantees we restore even if
-// LookPath panics.
+// embedded in env without mutating process-global environment variables.
 func lookPathFor(name string, env []string) (string, error) {
 	if strings.ContainsAny(name, "/\\") {
-		// Already path-qualified; let exec.LookPath validate executability.
 		return exec.LookPath(name)
 	}
-	var augmented string
+	hasPath := false
 	for _, kv := range env {
 		key, value, found := strings.Cut(kv, "=")
-		if found && isPathEnvironmentKey(key) {
-			augmented = value
+		if found && isPathEnvironmentKey(key) && value != "" {
+			hasPath = true
 			break
 		}
 	}
-	if augmented == "" {
+	if !hasPath {
 		return exec.LookPath(name)
 	}
-	orig, hadPath := os.LookupEnv("PATH")
-	if err := os.Setenv("PATH", augmented); err != nil {
-		return "", err
-	}
-	defer func() {
-		if hadPath {
-			_ = os.Setenv("PATH", orig)
-		} else {
-			_ = os.Unsetenv("PATH")
-		}
-	}()
-	return exec.LookPath(name)
+	return platformprocess.LookPathIn(name, "", env)
 }
 
 func isPathEnvironmentKey(key string) bool {

@@ -5,13 +5,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gofrs/flock"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/installation"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/preferences"
 )
 
@@ -35,8 +35,8 @@ func MaybeRefreshAsync(currentVersion string) {
 	if err != nil {
 		return
 	}
-	if installation.IsBundled(target) {
-		return
+	if resolved, err := filepath.EvalSymlinks(target); err == nil {
+		target = resolved
 	}
 	startUpdate(currentVersion, target, launchWorker)
 }
@@ -48,14 +48,14 @@ func freshFor(c *Cache, version, target string) bool {
 }
 
 func startUpdate(version, target string, launch func(string, string) error) {
-	path, err := cachePath()
+	path, err := workerLockPath()
 	if err != nil {
 		return
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return
 	}
-	lock := flock.New(path + ".lock")
+	lock := flock.New(path)
 	locked, err := lock.TryLock()
 	if err != nil || !locked {
 		return
@@ -101,11 +101,21 @@ func prepareWorker(target, cacheDir, command string) (*exec.Cmd, string, error) 
 		return nil, "", err
 	}
 	worker := filepath.Join(dir, executableName())
-	// A separate executable lets Windows install after the invoking process
-	// exits without the updater itself keeping the target binary locked.
-	if err := copyExecutable(target, worker); err != nil {
-		_ = os.RemoveAll(dir)
-		return nil, "", err
+	// On Unix, a hardlink into the validated worker directory avoids copying
+	// tens of megabytes on the hot startup path while preserving the original
+	// inode across atomic rename replacement. Fall back to a full copy on
+	// Windows or across filesystems.
+	linked := false
+	if runtime.GOOS != "windows" {
+		if err := os.Link(target, worker); err == nil {
+			linked = true
+		}
+	}
+	if !linked {
+		if err := copyExecutable(target, worker); err != nil {
+			_ = os.RemoveAll(dir)
+			return nil, "", err
+		}
 	}
 	cmd := exec.Command(worker, command, target, strconv.Itoa(os.Getpid()))
 	detachWorker(cmd)
@@ -147,7 +157,7 @@ func runWorker(version string, args []string, makeUpdater func() updater) bool {
 	if err != nil {
 		return true
 	}
-	path, err := cachePath()
+	path, err := workerLockPath()
 	if err != nil {
 		return true
 	}
@@ -163,7 +173,7 @@ func runWorker(version string, args []string, makeUpdater func() updater) bool {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
-	lock := flock.New(path + ".lock")
+	lock := flock.New(path)
 	locked, err := lock.TryLockContext(ctx, 50*time.Millisecond)
 	if err != nil || !locked {
 		return true
@@ -181,7 +191,7 @@ func runWorker(version string, args []string, makeUpdater func() updater) bool {
 		updater := makeUpdater()
 		var closeParent func()
 		var wait func() error
-		wait, closeParent, err = parentExitWaiter(parent)
+		wait, closeParent, err = parentExitWaiter(ctx, parent)
 		if err != nil {
 			c.Status, c.Error = "failed", err.Error()
 			_ = saveCache(c)

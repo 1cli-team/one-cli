@@ -29,9 +29,14 @@ func StopTree(parent *os.Process) error {
 		}
 	}
 	var descendants []int
+	visited := map[int]bool{parent.Pid: true}
 	var collect func(int)
 	collect = func(pid int) {
 		for _, child := range children[pid] {
+			if visited[child] {
+				continue
+			}
+			visited[child] = true
 			descendants = append(descendants, child)
 			collect(child)
 		}

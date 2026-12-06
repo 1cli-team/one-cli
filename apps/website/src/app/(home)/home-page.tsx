@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
 	ArrowRight,
 	CheckCircle2,
 	ClipboardCheck,
 	Code2,
-	Download,
 	FileJson2,
 	Layers3,
 	PackageCheck,
@@ -16,12 +16,11 @@ import {
 } from "lucide-react";
 import { GithubIcon as Github } from "@/components/github-icon";
 import { defaultLocale, type Locale } from "@/i18n";
-import { releasesUrl, templatesUrl, agentSkillUrl } from "@/lib/links";
+import { templatesUrl, agentSkillUrl } from "@/lib/links";
 import { BrandMark } from "@/components/brand-mark";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { HomeHeroCanvas } from "./hero-canvas";
 import { HomeInstallCommand } from "./home-install-command";
-import { DesktopDownloadDialog, DesktopDownloadTrigger } from "./desktop-download-dialog";
 import { HomeCopyButton } from "@/components/copy-button";
 import { WorkflowSidebarNav, type WorkflowNavIcon } from "./workflow-nav";
 import {
@@ -36,7 +35,7 @@ const homeCopy = {
 		meta: {
 			title: "One CLI | 创建工作区，运行每个模块",
 			description:
-				"One CLI 帮助你创建包含多个模块的工作区，统一运行开发、构建和测试，通过 One Desktop 管理模块、变量与共享凭据。",
+				"One CLI 帮助你创建包含多个模块的工作区，统一运行开发、构建和测试，通过 one serve 打开的 Dashboard 管理模块、变量与共享凭据。",
 		},
 		nav: {
 			github: "GitHub",
@@ -53,11 +52,10 @@ const homeCopy = {
 					用同一套命令。
 				</>
 			),
-			body: "创建包含多个模块的工作区，统一运行开发、构建和测试。通过 One Desktop 管理模块、变量与共享凭据，让人和 AI 使用同一套工作区约定。",
+			body: "创建包含多个模块的工作区，统一运行开发、构建和测试。通过 one serve 打开的 Dashboard 管理模块、变量与共享凭据，让人和 AI 使用同一套工作区约定。",
 			canvasAria:
 				"One CLI 工作区模块画布，展示应用、API、文档、Packages、Manifest、Env、Build 和 CLI 接口模块",
 			install: "开始使用",
-			desktop: "下载桌面版",
 			copy: "复制",
 			copied: "已复制",
 			installPlatform: "选择安装平台",
@@ -73,7 +71,7 @@ const homeCopy = {
 				"追加一个模板模块",
 				"运行开发、构建与测试",
 				"管理模块环境变量",
-				"桌面管理工作区",
+				"在浏览器管理工作区",
 				"查阅完整命令",
 			],
 			createEyebrow: "one create",
@@ -182,40 +180,40 @@ const homeCopy = {
 					),
 					body: "通过 one login 在浏览器登录 Infisical，再用 one env 管理模块变量。新工作区可先直接运行，需要托管变量时再绑定。",
 					bullets: [
-						["浏览器登录", "登录会话保存在本地凭据文件，使用 one whoami 查看状态。"],
-						["模块变量", "首次保存变量时初始化工作区绑定，按环境与模块目录组织变量。"],
-						["共享凭据", "在 One Desktop 配置共享凭据，通过 one exec --global 显式注入。"],
+						["浏览器登录", "登录会话保存在本机 SQLite 数据库，使用 one whoami 查看状态。"],
+						["模块变量", "先用 one env bind 绑定项目，再按环境与模块目录组织变量。"],
+						["共享凭据", "在浏览器 Dashboard 中配置共享凭据，通过 one exec --global 显式注入。"],
 					],
 					href: agentSkillUrl,
 					cta: "查看 AI Skill",
 					sample: "one env set API_URL -p web",
 					output: [
-						"先通过 one login 登录",
+						"先通过 one login 登录并用 one env bind 绑定项目",
 						"在终端隐藏输入变量值",
 						"运行模块时从 Infisical 拉取并注入变量",
 					],
 				},
 				{
-					command: "One Desktop",
-					navBody: "桌面管理工作区",
-					eyebrow: "One Desktop",
+					command: "one serve",
+					navBody: "在浏览器管理工作区",
+					eyebrow: "one serve",
 					title: (
 						<>
 							模块和环境变量，
 							<br />
-							在桌面上管理。
+							在浏览器中管理。
 						</>
 					),
-					body: "打开 One Desktop，浏览工作区、添加模块、管理环境变量和共享凭据。",
+					body: "运行 one serve，在浏览器中浏览工作区、添加模块、管理环境变量和共享凭据。",
 					bullets: [
 						["模块管理", "查看模块配置、选择模板添加模块，审阅 Manifest 修改后保存。"],
 						["共享凭据", "集中管理发布与运维凭据，在终端任务中按需注入。"],
 						["账号与变量", "在设置中登录 Infisical，按环境和目录管理变量。"],
 					],
-					href: releasesUrl,
-					cta: "下载 One Desktop",
-					sample: "One Desktop",
-					output: ["打开 One Desktop 桌面应用", "管理工作区、模块与共享凭据", "按环境管理模块变量"],
+					href: "#installation",
+					cta: "安装 One CLI",
+					sample: "one serve",
+					output: ["打开 本机浏览器 Dashboard", "管理工作区、模块与共享凭据", "按环境管理模块变量"],
 				},
 				{
 					command: "one help",
@@ -249,25 +247,46 @@ const homeCopy = {
 				{
 					icon: Sparkles,
 					title: "命令帮助说明怎么操作",
-					body: "agent 通过 `one help --all` 和子命令的 `--help` 确认当前版本支持的命令、参数和用法，再执行工作区操作。",
+					body: (
+						<>
+							agent 通过 <InlineCode>one help --all</InlineCode> 和子命令的{" "}
+							<InlineCode>--help</InlineCode> 确认当前版本支持的命令、参数和用法，再执行工作区操作。
+						</>
+					),
 					chip: "one help --all",
 				},
 				{
 					icon: ClipboardCheck,
 					title: "Manifest 记录模块信息",
-					body: "`one.manifest.toml` 记录工作区身份、模块路径、工具链和 Infisical 绑定。agent 先读这份事实，再决定进入哪个模块、调用哪个命令。",
+					body: (
+						<>
+							<InlineCode>one.manifest.toml</InlineCode> 记录工作区身份、模块路径、工具链和
+							Infisical 绑定。agent 先读这份事实，再决定进入哪个模块、调用哪个命令。
+						</>
+					),
 					chip: "one.manifest.toml",
 				},
 				{
 					icon: Wrench,
 					title: "工作区说明由团队维护",
-					body: "one create 按当前 CLI 语言生成 AGENTS.md。之后由团队维护，添加模块不会覆盖已有内容。",
+					body: (
+						<>
+							<InlineCode>one create</InlineCode> 按当前 CLI 语言生成{" "}
+							<InlineCode>AGENTS.md</InlineCode>。之后由团队维护，添加模块不会覆盖已有内容。
+						</>
+					),
 					chip: "AGENTS.md",
 				},
 				{
 					icon: FileJson2,
 					title: "错误给出下一步",
-					body: "命令支持 JSON 输出，错误包含 `code`、`context` 和 `remediation[]`。agent 不需要解析自由文本，可以按结构化信息选择恢复动作。",
+					body: (
+						<>
+							命令支持 JSON 输出，错误包含 <InlineCode>code</InlineCode>、
+							<InlineCode>context</InlineCode> 和 <InlineCode>remediation[]</InlineCode>。agent
+							不需要解析自由文本，可以按结构化信息选择恢复动作。
+						</>
+					),
 					chip: "error.remediation[]",
 				},
 			],
@@ -340,7 +359,7 @@ const homeCopy = {
 			project: "项目",
 			links: {
 				installation: "安装",
-				quickStart: "下载 One Desktop",
+				quickStart: "启动 Dashboard",
 				workflowHome: "工作区工作流",
 				firstWorkspace: "第一个工作区",
 				envVars: "配置环境变量",
@@ -356,7 +375,7 @@ const homeCopy = {
 		meta: {
 			title: "One CLI | Create workspaces. Run your modules.",
 			description:
-				"Create workspaces, run development, builds, and tests, and manage modules, variables, and shared credentials in One Desktop.",
+				"Create workspaces, run development, builds, and tests, and manage modules, variables, and shared credentials in the browser Dashboard.",
 		},
 		nav: {
 			github: "GitHub",
@@ -373,11 +392,10 @@ const homeCopy = {
 					One workflow.
 				</>
 			),
-			body: "Create workspaces and run development, builds, and tests. Manage modules, variables, and shared credentials in One Desktop, with shared conventions for people and AI.",
+			body: "Create workspaces and run development, builds, and tests. Manage modules, variables, and shared credentials in the browser Dashboard, with shared conventions for people and AI.",
 			canvasAria:
 				"One CLI workspace module canvas showing apps, API, docs, packages, manifest, env, build, and CLI interface modules",
 			install: "Start building",
-			desktop: "Download desktop",
 			copy: "copy",
 			copied: "copied",
 			installPlatform: "Choose an install platform",
@@ -393,7 +411,7 @@ const homeCopy = {
 				"add a template module",
 				"run development, builds, and tests",
 				"manage module variables",
-				"manage workspaces on desktop",
+				"manage workspaces in the browser",
 				"find the right command",
 			],
 			createEyebrow: "ONE CREATE",
@@ -430,10 +448,7 @@ const homeCopy = {
 					body: "Run one create to choose a target directory, or pass the directory explicitly. Then use one add to add modules to the empty workspace.",
 					bullets: [
 						["PROMPTED CREATE", "Run one create by itself to choose the target directory."],
-						[
-							"ADD MODULES",
-							"Run one templates to list templates, then add modules with one add.",
-						],
+						["ADD MODULES", "Run one templates to list templates, then add modules with one add."],
 						["AUTOMATION", "CI and AI use --yes and -o json for predictable output and errors."],
 					],
 					href: agentSkillUrl,
@@ -520,38 +535,38 @@ const homeCopy = {
 					bullets: [
 						[
 							"BROWSER LOGIN",
-							"A local credential file stores your session. Check its status with one whoami.",
+							"A local SQLite database stores your session. Check its status with one whoami.",
 						],
 						[
 							"MODULE VARIABLES",
-							"Saving the first variable initializes the binding. Organize values by environment and module folder.",
+							"Connect a project with one env bind, then organize values by environment and module folder.",
 						],
 						[
 							"SHARED CREDENTIALS",
-							"Configure shared credentials in One Desktop and inject them explicitly with one exec --global.",
+							"Configure shared credentials in the browser Dashboard and inject them explicitly with one exec --global.",
 						],
 					],
 					href: agentSkillUrl,
 					cta: "View the AI skill",
 					sample: "one env set API_URL -p web",
 					output: [
-						"sign in first with one login",
+						"sign in with one login and bind with one env bind",
 						"enter the value in a hidden terminal prompt",
 						"fetch and inject variables from Infisical when the module runs",
 					],
 				},
 				{
-					command: "One Desktop",
-					navBody: "manage workspaces on desktop",
-					eyebrow: "ONE DESKTOP",
+					command: "one serve",
+					navBody: "manage workspaces in the browser",
+					eyebrow: "ONE SERVE",
 					title: (
 						<>
 							Manage modules
 							<br />
-							on your desktop.
+							in your browser.
 						</>
 					),
-					body: "Open One Desktop to browse workspaces, add modules, and manage variables and shared credentials.",
+					body: "Run one serve in a terminal to browse workspaces, add modules, and manage variables and shared credentials.",
 					bullets: [
 						[
 							"MODULES",
@@ -566,11 +581,11 @@ const homeCopy = {
 							"Sign in to Infisical in Settings and manage variables by environment and folder.",
 						],
 					],
-					href: releasesUrl,
-					cta: "Download One Desktop",
-					sample: "One Desktop",
+					href: "#installation",
+					cta: "Install One CLI",
+					sample: "one serve",
 					output: [
-						"open the One Desktop app",
+						"open the Dashboard in your browser",
 						"manage workspaces, modules, and shared credentials",
 						"manage module variables by environment",
 					],
@@ -611,25 +626,49 @@ const homeCopy = {
 				{
 					icon: Sparkles,
 					title: "Command help explains usage",
-					body: "Agents use `one help --all` and subcommand `--help` to check the commands, options, and usage supported by the installed version before acting.",
+					body: (
+						<>
+							Agents use <InlineCode>one help --all</InlineCode> and subcommand{" "}
+							<InlineCode>--help</InlineCode> to check the commands, options, and usage supported by
+							the installed version before acting.
+						</>
+					),
 					chip: "one help --all",
 				},
 				{
 					icon: ClipboardCheck,
 					title: "Manifest records module details",
-					body: "`one.manifest.toml` records workspace identity, module paths, toolchains, and the Infisical binding. Agents read those facts before choosing a module or command.",
+					body: (
+						<>
+							<InlineCode>one.manifest.toml</InlineCode> records workspace identity, module paths,
+							toolchains, and the Infisical binding. Agents read those facts before choosing a
+							module or command.
+						</>
+					),
 					chip: "one.manifest.toml",
 				},
 				{
 					icon: Wrench,
 					title: "Teams own workspace instructions",
-					body: "one create generates AGENTS.md in the current CLI language. Teams maintain it afterward; adding modules does not overwrite it.",
+					body: (
+						<>
+							<InlineCode>one create</InlineCode> generates <InlineCode>AGENTS.md</InlineCode> in
+							the current CLI language. Teams maintain it afterward; adding modules does not
+							overwrite it.
+						</>
+					),
 					chip: "AGENTS.md",
 				},
 				{
 					icon: FileJson2,
 					title: "Errors include next steps",
-					body: "Commands support JSON output, and errors include `code`, `context`, and `remediation[]`. Agents can choose a recovery action without parsing free text.",
+					body: (
+						<>
+							Commands support JSON output, and errors include <InlineCode>code</InlineCode>,{" "}
+							<InlineCode>context</InlineCode>, and <InlineCode>remediation[]</InlineCode>. Agents
+							can choose a recovery action without parsing free text.
+						</>
+					),
 					chip: "error.remediation[]",
 				},
 			],
@@ -710,7 +749,7 @@ const homeCopy = {
 			project: "Project",
 			links: {
 				installation: "Installation",
-				quickStart: "Download One Desktop",
+				quickStart: "Start the Dashboard",
 				workflowHome: "Workspace workflow",
 				firstWorkspace: "First workspace",
 				envVars: "Configure env vars",
@@ -732,7 +771,7 @@ const commandNames = [
 	"one add",
 	"one run",
 	"one env",
-	"One Desktop",
+	"one serve",
 	"one help",
 ] as const;
 
@@ -763,8 +802,8 @@ export function LocalizedHomePage({ lang }: { lang: Locale }) {
 	const text = homeCopy[lang];
 
 	return (
-		<DesktopDownloadDialog lang={lang}>
-			<main className="min-h-screen w-full bg-[#0a0a0a] text-[#fafaf9]">
+		<>
+			<main id="home" className="min-h-dvh w-full bg-[#0a0a0a] text-[#fafaf9]">
 				<script {...jsonLdScriptProps([websiteJsonLd(lang), softwareApplicationJsonLd(lang)])} />
 				<HomeNav lang={lang} text={text} />
 				<Hero lang={lang} text={text} />
@@ -775,7 +814,7 @@ export function LocalizedHomePage({ lang }: { lang: Locale }) {
 				<FinalCTA text={text} />
 				<Footer text={text} />
 			</main>
-		</DesktopDownloadDialog>
+		</>
 	);
 }
 
@@ -784,7 +823,7 @@ function HomeNav({ lang, text }: { lang: Locale; text: HomeText }) {
 		<header className="sticky top-0 z-30 border-b border-[#292524] bg-[#0a0a0a]/92 backdrop-blur-xl">
 			<div className="mx-auto flex h-[60px] w-full max-w-[1440px] items-center justify-between gap-3 px-4 md:h-16 md:gap-4 md:px-5 lg:px-20">
 				<Link
-					href={localizedHomePath(lang)}
+					href={`${localizedHomePath(lang)}#home`}
 					className="inline-flex w-fit items-center"
 					aria-label={text.nav.home}
 				>
@@ -829,10 +868,6 @@ function Hero({ lang, text }: { lang: Locale; text: HomeText }) {
 						>
 							{text.hero.install}
 						</Link>
-						<DesktopDownloadTrigger className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-md border border-white/10 px-5 text-sm font-semibold text-stone-100 transition hover:border-orange-500/60 hover:bg-white/5">
-							<Download aria-hidden="true" className="size-4" />
-							{text.hero.desktop}
-						</DesktopDownloadTrigger>
 					</div>
 					<HomeInstallCommand
 						platformLabel={text.hero.installPlatform}
@@ -873,11 +908,13 @@ function WorkflowSection({ text }: { text: HomeText }) {
 					/>
 				</div>
 				<div className="border-t border-[#292524] lg:grid lg:grid-cols-[292px_minmax(0,1fr)]">
-					<aside className="sticky top-16 hidden h-[calc(100vh-4rem)] overflow-y-auto border-r border-[#292524] lg:block">
-						<WorkflowSidebarNav items={workflowNavItems} />
+					<aside className="sticky top-16 hidden h-[calc(100dvh-4rem)] border-r border-[#292524] lg:block">
+						<ScrollArea className="h-full">
+							<WorkflowSidebarNav items={workflowNavItems} />
+						</ScrollArea>
 					</aside>
-					<div className="lg:hidden">
-						<div className="flex gap-2 overflow-x-auto border-b border-[#292524] px-5 py-4">
+					<ScrollArea orientation="horizontal" className="border-b border-[#292524] lg:hidden">
+						<div className="flex w-max min-w-full gap-2 px-5 py-4">
 							{workflowCommands.map(({ command, Icon, slug }) => (
 								<a
 									key={command}
@@ -889,7 +926,7 @@ function WorkflowSection({ text }: { text: HomeText }) {
 								</a>
 							))}
 						</div>
-					</div>
+					</ScrollArea>
 					<div>
 						{workflowCommands.map((item, index) => (
 							<section
@@ -925,11 +962,16 @@ function WorkflowSection({ text }: { text: HomeText }) {
 										))}
 									</div>
 									<div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
-										{item.command === "One Desktop" ? (
-											<DesktopDownloadTrigger className="inline-flex h-10 w-fit min-w-[136px] items-center justify-center gap-2 whitespace-nowrap rounded-md bg-[#ea580c] px-4 text-sm font-semibold text-white transition hover:bg-[#c2410c]">
-												{item.cta}
-												<Download aria-hidden="true" className="size-4" />
-											</DesktopDownloadTrigger>
+										{item.href.startsWith("http") ? (
+											<a
+												href={item.href}
+												target="_blank"
+												rel="noreferrer"
+												className="no-style inline-flex h-10 w-fit min-w-[136px] items-center justify-center gap-2 whitespace-nowrap rounded-md bg-[#ea580c] px-4 text-sm font-semibold text-white transition hover:bg-[#c2410c]"
+											>
+												<span className="relative z-10">{item.cta}</span>
+												<ArrowRight className="relative z-10 size-4" />
+											</a>
 										) : (
 											<Link
 												href={item.href}
@@ -940,19 +982,19 @@ function WorkflowSection({ text }: { text: HomeText }) {
 											</Link>
 										)}
 										{"secondaryCta" in item && item.secondaryHref === "templates" ? (
-											<Link
+											<a
 												href={templatesUrl}
+												target="_blank"
+												rel="noreferrer"
 												className="no-style inline-flex h-10 w-fit items-center justify-center gap-2 whitespace-nowrap rounded-md border border-white/10 px-4 text-sm font-semibold text-stone-100 transition hover:border-orange-500/60 hover:bg-white/5"
 											>
 												<span>{item.secondaryCta}</span>
 												<ArrowRight className="size-4" />
-											</Link>
+											</a>
 										) : null}
 										<span className="inline-flex items-center gap-2 px-2 py-2 font-mono text-xs text-stone-500">
 											<Github className="size-4" />
-											{item.command === "One Desktop"
-												? "one-cli/desktop"
-												: `one-cli/${item.command.replace("one ", "")}`}
+											{`one-cli/${item.command.replace("one ", "")}`}
 										</span>
 									</div>
 								</div>
@@ -985,14 +1027,12 @@ function WorkflowCommandVisual({
 			<div className="relative w-full rounded-lg border border-orange-500/35 bg-[#0a0a0a]/94 shadow-[0_24px_80px_rgba(0,0,0,0.45)]">
 				<div className="flex items-center justify-between gap-4 border-b border-[#292524] px-4 py-3">
 					<div className="flex min-w-0 items-center gap-3">
-						<span className="font-mono text-sm text-[#ea580c]">
-							{detail.command === "One Desktop" ? "↗" : "$"}
-						</span>
+						<span className="font-mono text-sm text-[#ea580c]">$</span>
 						<code className="min-w-0 truncate font-mono text-sm text-stone-100">
 							{detail.sample}
 						</code>
 					</div>
-					{detail.command !== "one create" && detail.command !== "One Desktop" && (
+					{detail.command !== "one create" && (
 						<HomeCopyButton
 							value={detail.sample}
 							label={copyLabel}
@@ -1166,13 +1206,15 @@ function StartWaysSection({ text }: { text: HomeText }) {
 							))}
 						</div>
 						<div className="mt-auto pt-8">
-							<Link
+							<a
 								href={templatesHref}
+								target="_blank"
+								rel="noreferrer"
 								className="inline-flex h-10 w-fit items-center justify-center gap-2 rounded-md border border-white/10 px-4 text-sm font-semibold text-stone-100 transition hover:border-orange-500/60 hover:bg-white/5"
 							>
 								{text.startWays.template.cta}
 								<ArrowRight className="size-4" />
-							</Link>
+							</a>
 						</div>
 					</div>
 					<div className="flex min-h-[420px] flex-col p-6 lg:p-7">
@@ -1209,13 +1251,15 @@ function StartWaysSection({ text }: { text: HomeText }) {
 							))}
 						</div>
 						<div className="mt-auto pt-8">
-							<Link
+							<a
 								href={aiGuideHref}
+								target="_blank"
+								rel="noreferrer"
 								className="inline-flex h-10 w-fit items-center justify-center gap-2 rounded-md border border-white/10 px-4 text-sm font-semibold text-stone-100 transition hover:border-orange-500/60 hover:bg-white/5"
 							>
 								{text.startWays.ai.cta}
 								<ArrowRight className="size-4" />
-							</Link>
+							</a>
 						</div>
 					</div>
 				</div>
@@ -1269,7 +1313,7 @@ function Footer({ text }: { text: HomeText }) {
 						title={text.footer.downloads}
 						links={[
 							[text.footer.links.installation, "#installation"],
-							[text.footer.links.quickStart, releasesUrl],
+							[text.footer.links.quickStart, "#one-serve"],
 							[text.footer.links.commandOverview, "#one-help"],
 						]}
 					/>
@@ -1310,14 +1354,7 @@ function FooterLinks({ title, links }: { title: string; links: [string, string][
 		<nav className="flex flex-col gap-2.5">
 			<h3 className="text-xs font-semibold text-stone-400">{title}</h3>
 			{links.map(([label, href]) =>
-				href === releasesUrl ? (
-					<DesktopDownloadTrigger
-						key={href}
-						className="w-fit text-left text-sm leading-6 text-stone-500 transition hover:text-white"
-					>
-						{label}
-					</DesktopDownloadTrigger>
-				) : href.startsWith("http") ? (
+				href.startsWith("http") ? (
 					<a
 						key={href}
 						href={href}
@@ -1338,6 +1375,14 @@ function FooterLinks({ title, links }: { title: string; links: [string, string][
 				),
 			)}
 		</nav>
+	);
+}
+
+function InlineCode({ children }: { children: string }) {
+	return (
+		<code className="rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[0.85em] text-stone-200">
+			{children}
+		</code>
 	);
 }
 
@@ -1377,14 +1422,16 @@ function CodePanel({
 					<HomeCopyButton value={copyValue} label={copyLabel} copiedLabel={copiedLabel} />
 				) : null}
 			</div>
-			<pre
-				className={[
-					"max-w-full overflow-x-auto p-4 font-mono text-sm leading-6 text-stone-200",
-					compact ? "whitespace-pre-wrap break-words" : "",
-				].join(" ")}
-			>
-				{code}
-			</pre>
+			<ScrollArea orientation="horizontal">
+				<pre
+					className={[
+						"max-w-full p-4 font-mono text-sm leading-6 text-stone-200",
+						compact ? "whitespace-pre-wrap break-words" : "",
+					].join(" ")}
+				>
+					{code}
+				</pre>
+			</ScrollArea>
 		</div>
 	);
 }

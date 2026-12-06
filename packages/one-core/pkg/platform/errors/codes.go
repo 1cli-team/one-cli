@@ -18,11 +18,6 @@ const (
 	// Bundled skill installation.
 
 	// Workspace knowledge.
-	OPENVIKING_INVALID_INPUT  Code = "OPENVIKING_INVALID_INPUT"
-	OPENVIKING_UNBOUND        Code = "OPENVIKING_UNBOUND"
-	OPENVIKING_ACCESS_DENIED  Code = "OPENVIKING_ACCESS_DENIED"
-	OPENVIKING_NOT_FOUND      Code = "OPENVIKING_NOT_FOUND"
-	OPENVIKING_UPSTREAM_ERROR Code = "OPENVIKING_UPSTREAM_ERROR"
 
 	// Generic / lifecycle.
 	ONE_CLI_ERROR         Code = "ONE_CLI_ERROR"
@@ -156,12 +151,6 @@ var Codes = map[Code]Definition{
 	PROMPT_CANCELLED:         {Summary: "User cancelled an interactive prompt (Ctrl+C / ESC)."},
 	OUTPUT_MARSHAL_FAILED:    {Summary: "Internal: failed to marshal a result payload to JSON. Should never fire in practice."},
 
-	OPENVIKING_INVALID_INPUT:  {Summary: "The OpenViking binding or request is invalid."},
-	OPENVIKING_UNBOUND:        {Summary: "The workspace has no OpenViking binding."},
-	OPENVIKING_ACCESS_DENIED:  {Summary: "The requested OpenViking resource cannot be accessed."},
-	OPENVIKING_NOT_FOUND:      {Summary: "The OpenViking resource or endpoint was not found."},
-	OPENVIKING_UPSTREAM_ERROR: {Summary: "OpenViking could not complete the request."},
-
 	NOT_ONE_PROJECT:            {Summary: "Current directory is not a One workspace (one.manifest.toml is missing).", Remediation: []output.Remediation{{Action: "create-workspace", Hint: "当前目录缺少 one.manifest.toml；请先创建工作区，或 cd 到已有工作区", Command: "one create <dir>"}}},
 	NODE_VERSION_UNSUPPORTED:   {Summary: "Local Node version is below the supported minimum.", Remediation: []output.Remediation{{Action: "upgrade-node", Hint: "升级到 Node.js 18+"}}},
 	DEPENDENCIES_NOT_INSTALLED: {Summary: "Node dependencies required for local development are not installed."},
@@ -230,7 +219,7 @@ var Codes = map[Code]Definition{
 	RUN_DOTENV_MISSING:    {Summary: "Reserved error code from the retired local environment workflow."},
 	RUN_USAGE_INVALID:     {Summary: "one exec arguments do not match `one exec [module] -- <cmd> [args...]`.", Remediation: []output.Remediation{{Action: "use-run-separator", Hint: "用 -- 分隔 One CLI 参数和子进程命令", Command: "one exec [module] -- <cmd> [args...]"}}},
 
-	SERVE_BIND_FORBIDDEN:    {Summary: "One Desktop rejected access to its local API.", Remediation: []output.Remediation{{Action: "restart-desktop", Hint: "Restart One Desktop to reconnect to its local API"}}},
+	SERVE_BIND_FORBIDDEN:    {Summary: "Access to the local Dashboard API was denied.", Remediation: []output.Remediation{{Action: "open-dashboard", Hint: "Open the launch link printed by one serve"}}},
 	SERVE_PAYLOAD_INVALID:   {Summary: "POST/PUT 请求体不是合法 JSON 或缺少必要字段。"},
 	SERVE_MANIFEST_CONFLICT: {Summary: "one.manifest.toml changed after the Dashboard draft was opened; the stale draft was not written.", Remediation: []output.Remediation{{Action: "reload-manifest", Hint: "重新加载 Workspace 配置，确认磁盘上的新修改后再应用草稿"}}},
 }

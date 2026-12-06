@@ -52,9 +52,17 @@ function acquireLock(root: string) {
   const release = () => {
     if (existsSync(path)) unlinkSync(path);
   };
+  const onSignal = (signal: NodeJS.Signals) => {
+    release();
+    process.exit(signal === "SIGINT" ? 130 : 143);
+  };
   process.once("exit", release);
+  process.once("SIGINT", onSignal);
+  process.once("SIGTERM", onSignal);
   return () => {
     process.removeListener("exit", release);
+    process.removeListener("SIGINT", onSignal);
+    process.removeListener("SIGTERM", onSignal);
     release();
   };
 }
@@ -71,14 +79,25 @@ export function runRelease(args = process.argv.slice(2)) {
           "Use --from only with publish and without --notes.",
           "--from 仅用于 publish，且不能同时使用 --notes。",
         );
-      const build = readJson<Build>(options.from);
+      const build = readJson<Partial<Build>>(options.from);
       if (
+        !build ||
+        typeof build !== "object" ||
         build.schema !== "one-cli/release-build/v1" ||
+        !build.plan ||
+        typeof build.plan !== "object" ||
+        typeof build.plan.tag !== "string" ||
+        typeof build.plan.version !== "string" ||
+        typeof build.plan.sourceSha !== "string" ||
+        typeof build.source !== "string" ||
+        typeof build.notes !== "string" ||
+        !build.hashes ||
+        typeof build.hashes !== "object" ||
         !stableTag.test(build.plan.tag) ||
         build.plan.version !== build.plan.tag.slice(1)
       )
         fail("Invalid build manifest.", "构建记录无效。");
-      publish(root, build);
+      publish(root, build as Build);
       return;
     }
     const planned = plan(root, options.bump);

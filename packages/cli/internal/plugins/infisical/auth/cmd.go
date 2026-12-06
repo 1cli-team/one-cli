@@ -2,6 +2,7 @@ package authcmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"time"
@@ -58,7 +59,7 @@ func Commands() []*cobra.Command {
 					return resultErr
 				}
 			} else if err != nil {
-				if ctx.Err() != nil {
+				if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 					return i18n.Errorf("auth.login_timeout")
 				}
 				return err

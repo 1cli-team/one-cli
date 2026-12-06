@@ -1,0 +1,44 @@
+package localdb
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/fsutil"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
+	registryport "github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/workspaceregistry"
+)
+
+type repositoryRegistry struct {
+	Version      int                             `json:"version"`
+	Repositories []registryport.LegacyRepository `json:"repositories"`
+}
+
+func readRepositoryRegistry(path string) (repositoryRegistry, error) {
+	registry := repositoryRegistry{Version: 1}
+	data, err := fsutil.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return registry, nil
+	}
+	if err != nil {
+		return registry, i18n.Errorf("workspace.legacy_repositories_read_failed", path, err)
+	}
+	if err := json.Unmarshal(data, &registry); err != nil {
+		return registry, i18n.Errorf("workspace.legacy_repositories_read_failed", path, err)
+	}
+	if registry.Version != 1 {
+		return registry, i18n.Errorf("workspace.legacy_repositories_version", registry.Version)
+	}
+	seenIDs := make(map[string]bool)
+	seenPaths := make(map[string]bool)
+	for _, entry := range registry.Repositories {
+		if entry.ID == "" || !filepath.IsAbs(entry.Path) || !filepath.IsAbs(entry.CommonDir) || seenIDs[entry.ID] || seenPaths[entry.CommonDir] {
+			return registry, i18n.Errorf("workspace.legacy_repositories_invalid", path)
+		}
+		seenIDs[entry.ID] = true
+		seenPaths[entry.CommonDir] = true
+	}
+	return registry, nil
+}

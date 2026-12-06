@@ -7,19 +7,16 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/torchstellar-team/one-cli/packages/cli/internal/lifecycle"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins"
-
 	addcmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/add"
 	createcmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/create"
 	execcmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/exec"
-	gatewaycmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/gateway"
-	groupcmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/group"
 	hookscmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/hooks"
 	initcmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/init"
 	localecmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/locale"
 	mirrorcmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/mirror"
 	misecmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/mise"
 	runcmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/run"
+	servecmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/serve"
 	skillscmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/skills"
 	templatescmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/templates"
 	upgradecmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/upgrade"
@@ -28,13 +25,8 @@ import (
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/helpui"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins"
 )
-
-// Plugin contributes both shared capabilities and command lifecycle hooks.
-type Plugin interface {
-	plugins.Plugin
-	lifecycle.Plugin
-}
 
 type Application struct {
 	root      *cobra.Command
@@ -45,15 +37,16 @@ type Application struct {
 // NewApplication constructs a command tree without opening credentials or
 // making network requests. An empty plugin list is a valid core-only CLI.
 // Application owns a single invocation; construct a fresh instance for each run.
-func NewApplication(installed ...Plugin) (*Application, error) {
-	shared := make([]plugins.Plugin, len(installed))
-	hooks := make([]lifecycle.Plugin, len(installed))
-	for i, plugin := range installed {
-		shared[i], hooks[i] = plugin, plugin
-	}
-	deps, err := bootstrap.ComposePlugins(shared...)
+func NewApplication(installed ...plugins.Plugin) (*Application, error) {
+	deps, err := bootstrap.ComposePlugins(installed...)
 	if err != nil {
 		return nil, err
+	}
+	var hooks []lifecycle.Plugin
+	for _, plugin := range installed {
+		if cliPlugin, ok := plugin.(lifecycle.Plugin); ok {
+			hooks = append(hooks, cliPlugin)
+		}
 	}
 	phases, err := lifecycle.New(hooks...)
 	if err != nil {
@@ -74,8 +67,8 @@ func NewApplication(installed ...Plugin) (*Application, error) {
 		hookscmd.Commands(deps.Runtime),
 		execcmd.Commands(deps.Loaders, deps.Runtime, deps.Global),
 		runcmd.Commands(deps.Loaders, deps.Runtime),
+		servecmd.Commands(deps),
 		templatescmd.Commands(),
-		{groupcmd.Command(deps.Groups), gatewaycmd.Command()},
 	}
 	for _, commands := range groups {
 		root.AddCommand(commands...)
@@ -230,16 +223,18 @@ func knownSubcommand(root *cobra.Command, name string) bool {
 // We scan os.Args manually because subcommand arg validation can call
 // output.IsJSON() before cobra has parsed the flag set.
 func detectOutputMode(args []string) {
+	mode := output.ModeAuto
 	if v := scanOutputValue(args); v != "" {
 		switch strings.ToLower(v) {
 		case "json":
-			output.SetMode(output.ModeJSON)
+			mode = output.ModeJSON
 		case "yaml":
-			output.SetMode(output.ModeYAML)
+			mode = output.ModeYAML
 		case "text":
-			output.SetMode(output.ModeTTY)
+			mode = output.ModeTTY
 		}
 	}
+	output.SetMode(mode)
 }
 
 // scanOutputValue extracts the value of -o / --output from args,
@@ -261,8 +256,8 @@ func scanOutputValue(args []string) string {
 		if a == "--" {
 			break
 		}
-		if a == "skills" && first == "skills" {
-			break // All following flags belong to the upstream Skills CLI.
+		if (a == "skills" || a == "mise" || a == "hk") && a == first {
+			break // All following flags belong to the upstream passthrough CLI.
 		}
 		switch {
 		case a == "-o" || a == "--output":

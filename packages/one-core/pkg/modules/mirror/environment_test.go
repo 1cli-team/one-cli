@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/localdb"
 )
 
 func TestSelectionIsOfflineAndResetPreservesOtherSettings(t *testing.T) {
@@ -85,7 +87,7 @@ func TestChinaMirrorChildUsesPublicDefaultsWithoutSaving(t *testing.T) {
 		t.Fatal(err)
 	}
 	base := []string{"npm_config_registry=https://npm.internal/"}
-	result, err := Resolve(dir, WithChinaMirror(base))
+	result, err := Resolve(dir, append(base, ChinaMirrorEnv+"=1"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,7 +253,7 @@ func TestResetStopsInjectionAndInvalidConfigIsActionable(t *testing.T) {
 		t.Fatalf("reset injection: %+v %v", r, err)
 	}
 	path, _ := Path()
-	if err := os.WriteFile(path, []byte("broken"), 0o600); err != nil {
+	if err := localdb.Set(t.Context(), "mirrors", []byte("broken")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Resolve(root, nil); err == nil || !strings.Contains(err.Error(), path) {

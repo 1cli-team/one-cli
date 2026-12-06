@@ -9,7 +9,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 		en: `${siteUrl}/en/`,
 		"x-default": `${siteUrl}/zh/`,
 	};
-	return ["/", "/zh/", "/en/"].map((path) => ({
+	return ["/zh/", "/en/"].map((path) => ({
 		url: new URL(path, siteUrl).toString(),
 		alternates: { languages },
 	}));

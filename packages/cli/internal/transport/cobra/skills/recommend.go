@@ -71,11 +71,15 @@ func runRecommended(cmd *cobra.Command, installer skillsmodule.Installer, root s
 	var selected []string
 	var groups []skillsmodule.InstallGroup
 	back := false
+	firstPass := true
 	for {
-		scan, err = skillsmodule.Recommend(ctx, root)
-		if err != nil {
-			return err
+		if !firstPass {
+			scan, err = skillsmodule.Recommend(ctx, root)
+			if err != nil {
+				return err
+			}
 		}
+		firstPass = false
 		scan, err = scan.ForScope(options.Scope, inspection)
 		if err != nil {
 			return err
@@ -130,10 +134,14 @@ func runRecommended(cmd *cobra.Command, installer skillsmodule.Installer, root s
 			if carried := availableSelection(choices, selected); len(carried) > 0 {
 				defaults = carried
 			}
-			description = i18n.T("skills.batch.scope_changed") + "\n" + description
-			selected, err = ui.Skills(ctx, i18n.T("skills.recommend.title"), description, choices, defaults)
-			if err != nil {
-				return err
+			if len(choices) == 0 {
+				selected = nil
+			} else {
+				description = i18n.T("skills.batch.scope_changed") + "\n" + description
+				selected, err = ui.Skills(ctx, i18n.T("skills.recommend.title"), description, choices, defaults)
+				if err != nil {
+					return err
+				}
 			}
 		}
 		// Recheck placements and recorded sources immediately before review.

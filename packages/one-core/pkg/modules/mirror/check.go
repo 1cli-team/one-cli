@@ -3,6 +3,7 @@ package mirror
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -15,6 +16,12 @@ import (
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	runtimeport "github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/runtime"
+)
+
+var (
+	sha256LineRE     = regexp.MustCompile(`^[a-fA-F0-9]{64}\s*$`)
+	sha256TokenRE    = regexp.MustCompile(`^[a-fA-F0-9]{64}$`)
+	goproxyVersionRE = regexp.MustCompile(`(?m)^v[0-9]+\.[0-9]+\.[0-9]+`)
 )
 
 type Check struct {
@@ -209,7 +216,8 @@ func checkEndpoint(ctx context.Context, client *http.Client, p probe) Check {
 	if err != nil {
 		// url.Error includes request URLs and may contain private credentials.
 		var detail string
-		if u, ok := err.(*url.Error); ok {
+		var u *url.Error
+		if errors.As(err, &u) {
 			detail = u.Err.Error()
 		} else {
 			detail = err.Error()
@@ -234,12 +242,12 @@ func checkEndpoint(ctx context.Context, client *http.Client, p probe) Check {
 		valid = len(data) >= 4 && (string(data[:2]) == "PK" || data[0] == 0x1f && data[1] == 0x8b || data[0] == 0xfd && string(data[1:4]) == "7zX")
 	} else if p.kind == "checksum" {
 		if p.filename == "" {
-			valid = regexp.MustCompile(`^[a-fA-F0-9]{64}\s*$`).Match(data)
+			valid = sha256LineRE.Match(data)
 		} else {
 			valid = false
 			for _, line := range strings.Split(string(data), "\n") {
 				parts := strings.Fields(line)
-				if len(parts) == 2 && strings.TrimPrefix(strings.TrimPrefix(parts[1], "*"), "./") == p.filename && regexp.MustCompile(`^[a-fA-F0-9]{64}$`).MatchString(parts[0]) {
+				if len(parts) == 2 && strings.TrimPrefix(strings.TrimPrefix(parts[1], "*"), "./") == p.filename && sha256TokenRE.MatchString(parts[0]) {
 					valid = true
 				}
 			}
@@ -270,7 +278,7 @@ func checkEndpoint(ctx context.Context, client *http.Client, p probe) Check {
 			}
 			valid = valid && doc[key] != nil
 		case "goproxy":
-			valid = regexp.MustCompile(`(?m)^v[0-9]+\.[0-9]+\.[0-9]+`).Match(data)
+			valid = goproxyVersionRE.Match(data)
 		case "pypi":
 			valid = strings.Contains(strings.ToLower(string(data)), "href=") && strings.Contains(strings.ToLower(string(data)), "pip-")
 		}

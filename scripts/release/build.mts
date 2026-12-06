@@ -43,7 +43,7 @@ function prepareWorkspace(root: string, plan: Plan, notesFile: string) {
   run`git remote set-url origin ${git(root, "remote", "get-url", "origin")}`;
   run`git checkout --detach ${plan.sourceSha}`;
   const config = join(directory, "goreleaser.yaml");
-  copyFileSync(join(root, ".goreleaser.yaml"), config);
+  copyFileSync(join(source, ".goreleaser.yaml"), config);
   const notes = join(directory, "notes.md");
   copyFileSync(notesFile, notes);
   return { directory, source, config, notes };
@@ -52,7 +52,7 @@ function prepareWorkspace(root: string, plan: Plan, notesFile: string) {
 function checkSource(source: string, env: NodeJS.ProcessEnv) {
   const run = shell({ cwd: source, env, stdio: "inherit" });
   run`mise trust`;
-  for (const module of ["packages/one-core", "packages/cli", "services/desktop-api"]) {
+  for (const module of ["packages/one-core", "packages/cli", "services/dashboard"]) {
     shell({
       cwd: source,
       stdio: "inherit",
@@ -73,7 +73,7 @@ function prepareTag(source: string, plan: Plan) {
     shell({
       cwd: source,
       stdio: "inherit",
-    })`git -c ${"user.name=One CLI Release"} -c user.email=release@1cli.dev tag -a ${plan.tag} ${plan.sourceSha} -m ${plan.tag}`;
+    })`git -c ${"user.name=One CLI Release"} -c user.email=release@1cli.dev -c tag.gpgSign=false tag -a ${plan.tag} ${plan.sourceSha} -m ${plan.tag}`;
   }
   if (git(source, "rev-list", "-n", "1", plan.tag) !== plan.sourceSha)
     fail("The local release tag has the wrong commit.", "本地发布 tag 指向错误提交。");

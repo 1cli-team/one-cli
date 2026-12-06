@@ -162,6 +162,10 @@ func pathKey(path []string) string {
 }
 func flatten(path []string, value any, out map[string]any) {
 	if table, ok := value.(map[string]any); ok {
+		if len(table) == 0 && len(path) > 0 {
+			out[pathKey(path)] = map[string]any{}
+			return
+		}
 		for k, v := range table {
 			flatten(append(append([]string{}, path...), k), v, out)
 		}
@@ -309,7 +313,7 @@ func quotePath(path []string) string {
 	out := make([]string, len(path))
 	for i, key := range path {
 		b, _ := toml.Marshal(map[string]any{key: 0})
-		out[i] = strings.TrimSpace(strings.SplitN(string(b), " = ", 2)[0])
+		out[i] = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(string(b)), "= 0"))
 	}
 	return strings.Join(out, ".")
 }
@@ -359,6 +363,13 @@ func editTOML(raw []byte, path []string, value any, present bool) ([]byte, error
 	}
 	if !present {
 		return raw, nil
+	}
+	if emptyTable, ok := value.(map[string]any); ok && len(emptyTable) == 0 {
+		for _, table := range d.tables {
+			if pathKey(table.path) == pathKey(path) {
+				return raw, nil
+			}
+		}
 	}
 	// Add a field to an existing inline table without reformatting its contents.
 	for n := len(path) - 1; n > 0; n-- {

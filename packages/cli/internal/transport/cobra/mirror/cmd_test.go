@@ -1,14 +1,13 @@
 package mirrorcmd
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/spf13/cobra"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/mirror"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/localdb"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 )
 
@@ -37,8 +36,7 @@ func TestCommandLifecycleWithoutMiseOrWorkspace(t *testing.T) {
 			t.Fatalf("selected configuration = %+v, want %s", cfg, args[1])
 		}
 	}
-	path, _ := mirror.Path()
-	if err := os.WriteFile(path, []byte("invalid"), 0o600); err != nil {
+	if err := localdb.Set(t.Context(), "mirrors", []byte("invalid")); err != nil {
 		t.Fatal(err)
 	}
 	cmd := Command()
@@ -46,8 +44,14 @@ func TestCommandLifecycleWithoutMiseOrWorkspace(t *testing.T) {
 	if err := cmd.Execute(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(filepath.Dir(path), "preferences.json")); !os.IsNotExist(err) {
-		t.Fatal("created unrelated preferences")
+	db, err := localdb.Open(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var count int
+	if err := db.QueryRow("SELECT count(*) FROM settings").Scan(&count); err != nil || count != 0 {
+		t.Fatalf("unexpected preference count %d, error %v", count, err)
 	}
 }
 

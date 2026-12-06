@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/mirror"
@@ -21,6 +22,18 @@ import (
 )
 
 type Provider struct{}
+
+type cachedResolution struct {
+	key      string
+	selected resolvedBinary
+	size     int64
+	modTime  time.Time
+}
+
+var (
+	resolveCacheMu sync.Mutex
+	resolveCache   = map[string]cachedResolution{}
+)
 
 func (p Provider) Prepare(ctx context.Context, command runtimeport.Command) (runtimeport.Command, error) {
 	command.Argv = append([]string{"exec", "--"}, command.Argv...)
@@ -34,13 +47,32 @@ func (Provider) PrepareCLI(ctx context.Context, command runtimeport.Command) (ru
 	}
 	command.Env = mirrors.Env
 	paths, pathsErr := defaultPaths()
-	download := defaultDownloader()
-	download.baseURL = strings.TrimRight(mirrors.MiseSource, "/") + "/v" + managedVersion
-	i := installer{root: paths.runtimeRoot(), downloader: download, out: os.Stderr}
-	r := binaryResolver{paths: paths, pathsErr: pathsErr, asset: currentAsset, install: i.ensure, out: os.Stderr}
-	selected, err := r.resolve(ctx, command)
-	if err != nil {
-		return command, err
+	cacheKey := os.Getenv("ONE_MISE_BINARY") + "\x00" + envValue(command.Env, "PATH") + "\x00" + paths.runtimeRoot() + "\x00" + mirrors.MiseSource
+	var selected resolvedBinary
+	var hit bool
+	resolveCacheMu.Lock()
+	if cached, ok := resolveCache[cacheKey]; ok {
+		if info, statErr := os.Stat(cached.selected.path); statErr == nil && info.Size() == cached.size && info.ModTime().Equal(cached.modTime) {
+			selected, hit = cached.selected, true
+		} else {
+			delete(resolveCache, cacheKey)
+		}
+	}
+	resolveCacheMu.Unlock()
+	if !hit {
+		download := defaultDownloader()
+		download.baseURL = strings.TrimRight(mirrors.MiseSource, "/") + "/v" + managedVersion
+		i := installer{root: paths.runtimeRoot(), downloader: download, out: os.Stderr}
+		r := binaryResolver{paths: paths, pathsErr: pathsErr, asset: currentAsset, install: i.ensure, out: os.Stderr}
+		selected, err = r.resolve(ctx, command)
+		if err != nil {
+			return command, err
+		}
+		if info, statErr := os.Stat(selected.path); statErr == nil {
+			resolveCacheMu.Lock()
+			resolveCache[cacheKey] = cachedResolution{key: cacheKey, selected: selected, size: info.Size(), modTime: info.ModTime()}
+			resolveCacheMu.Unlock()
+		}
 	}
 	command.Argv = append([]string{selected.path}, command.Argv...)
 	command.Env = prependRuntimePath(command.Env, filepath.Dir(selected.path))
@@ -150,6 +182,9 @@ func systemCandidates(env []string) []string {
 			if err != nil || !info.Mode().IsRegular() {
 				continue
 			}
+			if runtime.GOOS != "windows" && info.Mode().Perm()&0o111 == 0 {
+				continue
+			}
 			key := canonicalPath(path)
 			if runtime.GOOS == "windows" {
 				key = strings.ToLower(key)
@@ -208,6 +243,12 @@ func supportedVersion(value string) bool {
 	parts := strings.Split(strings.TrimPrefix(fields[0], "v"), ".")
 	if len(parts) != 3 {
 		return false
+	}
+	if cut, _, found := strings.Cut(parts[2], "-"); found {
+		parts[2] = cut
+	}
+	if cut, _, found := strings.Cut(parts[2], "+"); found {
+		parts[2] = cut
 	}
 	minimum := strings.Split(runtimeport.MinimumMiseVersion, ".")
 	comparison := 0

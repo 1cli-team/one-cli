@@ -56,6 +56,9 @@ export function plan(root: string, bump: Bump) {
     releases: remoteState.releases,
     bump,
     highestOnMaster,
+    legacyInstallers: Boolean(
+      highest && gitSucceeds(root, "cat-file", "-e", highest.sha + ":scripts/release-assets.mts"),
+    ),
   });
 }
 
@@ -91,6 +94,9 @@ export function revalidate(root: string, p: Plan): Release | undefined {
     );
   }
   if (!gitSucceeds(root, "merge-base", "--is-ancestor", p.sourceSha, current.master)) {
+    shell({ cwd: root, stdio: "inherit" })`git fetch origin master --tags`;
+  }
+  if (!gitSucceeds(root, "merge-base", "--is-ancestor", p.sourceSha, current.master)) {
     fail(
       "The release commit is no longer on master; stop.",
       "发布提交已不在 master 历史中，请停止发布。",
@@ -100,6 +106,7 @@ export function revalidate(root: string, p: Plan): Release | undefined {
     assertReleaseAssets(
       p.tag,
       release.assets.map((a) => a.name),
+      gitSucceeds(root, "cat-file", "-e", p.sourceSha + ":scripts/release-assets.mts"),
     );
   return release;
 }

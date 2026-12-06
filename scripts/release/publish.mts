@@ -1,17 +1,12 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import {
-  assets,
-  assertDraftAssets,
-  isUnifiedRelease,
-  releaseAssets,
-  repository,
-} from "../release-rules.mts";
+import { assets, assertDraftAssets, assertUnchangedAssets, repository } from "../release-rules.mts";
 import type { Release } from "../release-rules.mts";
 import { sha256File } from "../lib/files.mts";
-import { downloadReleaseAssets } from "../lib/github.mts";
+import { downloadReleaseAssets, githubApi } from "../lib/github.mts";
 import { fail, say } from "../lib/output.mts";
 import { git, gitSucceeds } from "../lib/repository.mts";
+import { retry } from "../lib/retry.mts";
 import { shell } from "../lib/shell.mts";
 import { verifyArchives } from "./build.mts";
 import { revalidate, state } from "./state.mts";
@@ -27,15 +22,10 @@ function alreadyPublished(release: Release | undefined) {
 
 function ensureRemoteTag(root: string, build: Build) {
   const p = build.plan;
-  if (!isUnifiedRelease(p.tag))
+  if (!gitSucceeds(root, "cat-file", "-e", p.sourceSha + ":services/dashboard/go.mod"))
     fail(
-      "Historical releases are read-only in this publisher.",
-      "新发布流程不会修改历史 Release。",
-    );
-  if (!gitSucceeds(root, "cat-file", "-e", `${p.sourceSha}:scripts/release-assets.mts`))
-    fail(
-      "The source predates unified publishing; merge the release changes first.",
-      "该源码尚不支持统一发布，请先合入发布改造。",
+      "Resume a historical draft with the release tooling from its pinned commit.",
+      "历史草稿请使用其固定提交中的发布工具续发。",
     );
 
   if (!state(root).tags.some((tag) => tag.name === p.tag)) {
@@ -58,7 +48,7 @@ function ensureRemoteTag(root: string, build: Build) {
 }
 
 function prepareDraft(build: Build, release: Release | undefined) {
-  const notes = join(dirname(build.source), "unified-notes.md");
+  const notes = join(dirname(build.source), "release-notes.md");
   const downloads = readFileSync(new URL("./downloads.md", import.meta.url), "utf8").trim();
   writeFileSync(
     notes,
@@ -75,10 +65,7 @@ function uploadCliAssets(root: string, build: Build) {
   const p = build.plan;
   let release = revalidate(root, p);
   if (!release?.draft) fail("Expected a draft release", "需要处于草稿状态的 Release");
-  assertDraftAssets(
-    p.tag,
-    release.assets.map((asset) => asset.name),
-  );
+  assertDraftAssets(release.assets.map((asset) => asset.name));
   for (const name of assets) {
     release = revalidate(root, p);
     if (!release?.draft) fail("Draft state changed during upload", "上传期间草稿状态已变化");
@@ -87,7 +74,7 @@ function uploadCliAssets(root: string, build: Build) {
       run`gh release upload ${p.tag} --repo ${repository} ${join(build.source, "dist", name)}`;
       continue;
     }
-    // Existing CLI bytes are immutable while desktop builds use this draft.
+    // Resume uploads without replacing an existing, verified archive.
     if (existing.state !== "uploaded")
       fail(
         `Incomplete draft asset ${name}; inspect it before retrying.`,
@@ -112,7 +99,6 @@ function verifyUploadedAssets(root: string, build: Build) {
       "验证附件时 Release 必须保持草稿状态。",
     );
   assertDraftAssets(
-    p.tag,
     release.assets.map((asset) => asset.name),
     true,
   );
@@ -125,6 +111,7 @@ function verifyUploadedAssets(root: string, build: Build) {
         `上传附件与已验证构建不一致：${name}。`,
       );
   }
+  return release;
 }
 
 export function publish(root: string, build: Build) {
@@ -135,17 +122,47 @@ export function publish(root: string, build: Build) {
   if (alreadyPublished(release)) return;
   prepareDraft(build, release);
   uploadCliAssets(root, build);
-  verifyUploadedAssets(root, build);
-
+  const verified = verifyUploadedAssets(root, build);
   const { tag } = build.plan;
-  if (!revalidate(root, build.plan)?.draft)
-    fail(
-      "Draft release changed during verification; restart.",
-      "验证期间草稿状态已变化，请重新执行。",
+  const current = revalidate(root, build.plan);
+  if (!current?.draft || current.id !== verified.id)
+    fail("The draft changed during verification.", "校验期间发布草稿已变化。");
+  assertUnchangedAssets(current.assets, verified.assets);
+  run`gh release edit ${tag} --repo ${repository} --draft=false --latest`;
+  let published: Release | undefined;
+  try {
+    published = retry(
+      () => {
+        const latest = revalidate(root, build.plan);
+        if (
+          !latest ||
+          latest.draft ||
+          latest.id !== verified.id ||
+          githubApi<{ tag_name: string }>("releases/latest").tag_name !== tag
+        ) {
+          throw new Error("latest-not-ready");
+        }
+        return latest;
+      },
+      {
+        delays: [1000, 2000, 4000, 8000],
+        shouldRetry: (error) => error instanceof Error && error.message === "latest-not-ready",
+        onRetry: (_error, delay, attempt) => {
+          say(
+            `Waiting for GitHub to reflect ${tag} as Latest (retry ${attempt}, ${delay}ms)...`,
+            `等待 GitHub 更新 ${tag} 为 Latest（第 ${attempt} 次重试，${delay}ms）…`,
+          );
+        },
+      },
     );
-  run`gh workflow run desktop.yml --repo ${repository} --ref master -f ${`release_tag=${tag}`}`;
-  say(
-    `Draft ${tag}: all six CLI assets verified; desktop workflow dispatched. Publication is pending until all ${releaseAssets(tag).length} release assets pass verification: https://github.com/${repository}/actions/workflows/desktop.yml`,
-    `草稿 ${tag}：六个 CLI 附件已验证，已触发桌面流水线；尚未公开，全部 ${releaseAssets(tag).length} 个附件验证通过后才会发布：https://github.com/${repository}/actions/workflows/desktop.yml`,
-  );
+  } catch (error) {
+    if (error instanceof Error && error.message === "latest-not-ready") {
+      fail("The verified release was not published as Latest.", "已校验的版本未成为 Latest。");
+    }
+    throw error;
+  }
+  if (!published)
+    fail("The verified release was not published as Latest.", "已校验的版本未成为 Latest。");
+  assertUnchangedAssets(published.assets, verified.assets);
+  say(`Published ${published.html_url}`, `发布成功 ${published.html_url}`);
 }

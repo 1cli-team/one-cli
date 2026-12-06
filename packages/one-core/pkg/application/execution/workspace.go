@@ -145,8 +145,28 @@ func (w Workspace) project(project workspace.ManifestProject) workspace.Project 
 }
 
 func canonicalPath(path string) string {
-	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+	clean := filepath.Clean(path)
+	if resolved, err := filepath.EvalSymlinks(clean); err == nil {
 		return filepath.Clean(resolved)
 	}
-	return filepath.Clean(path)
+	// Resolve the deepest existing ancestor so non-existent subdirectories stay
+	// in the same canonical path space as existing symlinked roots (e.g. macOS /var -> /private/var).
+	var tail []string
+	current := clean
+	for {
+		parent := filepath.Dir(current)
+		if parent == current {
+			return clean
+		}
+		tail = append(tail, filepath.Base(current))
+		current = parent
+		if resolved, err := filepath.EvalSymlinks(current); err == nil {
+			parts := make([]string, 0, len(tail)+1)
+			parts = append(parts, filepath.Clean(resolved))
+			for i := len(tail) - 1; i >= 0; i-- {
+				parts = append(parts, tail[i])
+			}
+			return filepath.Clean(filepath.Join(parts...))
+		}
+	}
 }

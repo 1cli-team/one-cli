@@ -1,7 +1,6 @@
 package updatecheck
 
-// Cache I/O for the update-check result. Lives at
-// $ONE_HOME/cache/update-check.json (default ~/.one/cache/...).
+// Cache I/O for the update-check result stored in the shared SQLite database.
 //
 // All errors here are silent — this is opportunistic plumbing. If the
 // cache can't be read the worst case is "we recheck a bit more often";
@@ -9,14 +8,14 @@ package updatecheck
 // Neither warrants surfacing a real error to the user.
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
 
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/fsutil"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/localdb"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/userdirs"
 )
 
@@ -37,71 +36,33 @@ type Cache struct {
 
 const cacheSchema = "one-cli/update-check/v1"
 
-// cachePath returns the cache shared by the CLI and its detached update worker.
-func cachePath() (string, error) {
-	root, err := userdirs.Cache()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(root, "update-check.json"), nil
+// The file lock covers the updater's download and executable replacement as well as state changes.
+func workerLockPath() (string, error) {
+	dir, err := userdirs.Cache()
+	return filepath.Join(dir, "update-check.json.lock"), err
 }
-
-// loadCache returns the parsed cache, or nil + nil if the file doesn't
-// exist (first-run case is not an error). Corrupt JSON returns nil + err
-// so callers can distinguish "no data" from "data was lost"; both are
-// treated the same way in practice (skip the notification).
 func loadCache() (*Cache, error) {
-	path, err := cachePath()
-	if err != nil {
-		return nil, err
+	raw, err := localdb.Get(context.Background(), "update-check")
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
 	}
-	raw, err := os.ReadFile(path)
 	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, nil
-		}
 		return nil, err
 	}
 	var c Cache
-	if err := json.Unmarshal(raw, &c); err != nil {
+	if err = json.Unmarshal(raw, &c); err != nil {
 		return nil, err
 	}
 	return &c, nil
 }
-
-// saveCache writes the cache atomically (write-temp + rename) so a kill
-// mid-write can't leave a half-formed file that the next Load chokes on.
-// File mode is whatever os.CreateTemp gave us (0600); contents are a
-// version string from a public endpoint, so a tighter mode is harmless.
 func saveCache(c *Cache) error {
 	if c == nil {
 		return errors.New("updatecheck: nil cache")
 	}
 	c.Schema = cacheSchema
-	path, err := cachePath()
+	raw, err := json.Marshal(c)
 	if err != nil {
 		return err
 	}
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	raw, err := json.MarshalIndent(c, "", "  ")
-	if err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, ".update-check-*.json")
-	if err != nil {
-		return err
-	}
-	tmpPath := tmp.Name()
-	defer os.Remove(tmpPath) // no-op after rename
-	if _, err := tmp.Write(raw); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return fsutil.ReplaceFile(tmpPath, path)
+	return localdb.Set(context.Background(), "update-check", raw)
 }

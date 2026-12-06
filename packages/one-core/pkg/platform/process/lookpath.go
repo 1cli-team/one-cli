@@ -29,7 +29,13 @@ func LookPathIn(name, dir string, env []string) (string, error) {
 		if !filepath.IsAbs(part) {
 			part = filepath.Join(dir, part)
 		}
-		candidate, err := exec.LookPath(filepath.Join(part, name))
+		joined := filepath.Join(part, name)
+		// Ensure exec.LookPath treats the candidate as a path rather than falling
+		// back to the parent process's global PATH when dir == "" and part == ".".
+		if !strings.ContainsAny(joined, `/\`) {
+			joined = "." + string(filepath.Separator) + joined
+		}
+		candidate, err := exec.LookPath(joined)
 		if err == nil {
 			return candidate, nil
 		}

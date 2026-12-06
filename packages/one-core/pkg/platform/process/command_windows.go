@@ -54,17 +54,61 @@ func commandContext(ctx context.Context, name string, args ...string) *exec.Cmd 
 }
 
 func quoteCmdToken(value string) string {
-	// Double quotes inside a quoted cmd.exe token represent a literal quote.
-	// Keeping every token quoted also prevents &, |, <, >, and spaces from
-	// becoming command separators.
-	value = strings.NewReplacer(
-		"^", "^^",
-		"&", "^&",
-		"|", "^|",
-		"<", "^<",
-		">", "^>",
-		"(", "^(",
-		")", "^)",
-	).Replace(value)
-	return `"` + strings.ReplaceAll(value, `"`, `""`) + `"`
+	// Inside double quotes, cmd.exe treats &, |, <, >, (, ), ^, and spaces as
+	// literal characters; caret-escaping them inside quotes injects literal '^'
+	// into paths such as "C:\Program Files (x86)\..." and semver ranges like "^1.0.0".
+	// Format for CommandLineToArgvW first, then neutralize '%' and only caret-escape
+	// cmd.exe metacharacters when outside cmd.exe's quote state.
+	var argv strings.Builder
+	argv.WriteByte('"')
+	backslashes := 0
+	for i := 0; i < len(value); i++ {
+		switch value[i] {
+		case '\\':
+			backslashes++
+		case '"':
+			for range backslashes*2 + 1 {
+				argv.WriteByte('\\')
+			}
+			argv.WriteByte('"')
+			backslashes = 0
+		default:
+			for range backslashes {
+				argv.WriteByte('\\')
+			}
+			backslashes = 0
+			argv.WriteByte(value[i])
+		}
+	}
+	for range backslashes * 2 {
+		argv.WriteByte('\\')
+	}
+	argv.WriteByte('"')
+
+	quoted := argv.String()
+	var out strings.Builder
+	out.Grow(len(quoted))
+	inQuotes := false
+	for i := 0; i < len(quoted); i++ {
+		ch := quoted[i]
+		switch ch {
+		case '"':
+			inQuotes = !inQuotes
+			out.WriteByte('"')
+		case '%':
+			if inQuotes {
+				out.WriteString(`"^%"`)
+			} else {
+				out.WriteString(`^%`)
+			}
+		case '^', '&', '|', '<', '>', '(', ')', ' ', '\t':
+			if !inQuotes {
+				out.WriteByte('^')
+			}
+			out.WriteByte(ch)
+		default:
+			out.WriteByte(ch)
+		}
+	}
+	return out.String()
 }

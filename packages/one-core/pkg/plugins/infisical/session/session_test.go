@@ -17,6 +17,7 @@ import (
 
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/localdb"
 	session "github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical/session"
 )
 
@@ -126,7 +127,11 @@ func TestLocalSessionLifecycle(t *testing.T) {
 	if loaded.Token != token || loaded.UserID != "test-user" || loaded.Email != "test@example.com" {
 		t.Fatal("login did not persist the verified session")
 	}
-	for _, p := range []string{path, filepath.Dir(path)} {
+	dbPath, err := localdb.Path()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{dbPath, filepath.Dir(dbPath)} {
 		info, err := os.Stat(p)
 		if err != nil {
 			t.Fatal(err)
@@ -191,7 +196,14 @@ func TestLoginReplacesLocalSession(t *testing.T) {
 	if err != nil || loaded.Token != token {
 		t.Fatalf("could not reload replacement credentials: %v", err)
 	}
-	info, err := os.Stat(path)
+	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("old session file after import: %v", err)
+	}
+	dbPath, err := localdb.Path()
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(dbPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,12 +217,19 @@ func TestLocalSessionStorageErrors(t *testing.T) {
 	t.Cleanup(func() { _ = i18n.Init(originalLocale) })
 	for _, locale := range []string{"en-US", "zh-CN"} {
 		t.Run(locale, func(t *testing.T) {
-			path := isolateSession(t)
+			isolateSession(t)
+			path, err := localdb.Path()
+			if err != nil {
+				t.Fatal(err)
+			}
 			if err := i18n.Init(locale); err != nil {
 				t.Fatal(err)
 			}
 			marker := filepath.Join(path, "keep")
 			attempt, token := loginAttempt(t, func() {
+				if err := os.Rename(path, path+".saved"); err != nil {
+					t.Fatal(err)
+				}
 				if err := os.Mkdir(path, 0700); err != nil {
 					t.Fatal(err)
 				}
@@ -218,7 +237,7 @@ func TestLocalSessionStorageErrors(t *testing.T) {
 					t.Fatal(err)
 				}
 			})
-			_, err := attempt.Wait()
+			_, err = attempt.Wait()
 			if err == nil || errors.Unwrap(err) == nil || !strings.HasPrefix(err.Error(), strings.TrimSuffix(i18n.T("auth.store_write_failed"), "%w")) || strings.Contains(err.Error(), token) {
 				t.Fatalf("expected localized storage error without credentials, got %v", err)
 			}
