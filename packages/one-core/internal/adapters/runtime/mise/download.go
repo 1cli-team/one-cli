@@ -3,6 +3,7 @@ package mise
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -14,6 +15,16 @@ import (
 	"github.com/torchstellar-team/one-cli/packages/one-core/internal/adapters/runtime/mise/miserelease"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 )
+
+var errNonRetryableRedirect = errors.New("non-retryable redirect")
+
+type nonRetryableError struct{ err error }
+
+func (e nonRetryableError) Error() string { return e.err.Error() }
+func (e nonRetryableError) Unwrap() error { return e.err }
+func (e nonRetryableError) Is(target error) bool {
+	return target == errNonRetryableRedirect
+}
 
 const maxDownloadAttempts = 4
 
@@ -38,10 +49,10 @@ func defaultDownloader() downloader {
 			Transport: transport,
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
 				if req.URL.Scheme != "https" {
-					return i18n.Errorf("mise.download.https_required")
+					return nonRetryableError{err: i18n.Errorf("mise.download.https_required")}
 				}
 				if len(via) >= 10 {
-					return i18n.Errorf("mise.download.redirect_limit")
+					return nonRetryableError{err: i18n.Errorf("mise.download.redirect_limit")}
 				}
 				return nil
 			},
@@ -55,6 +66,9 @@ func defaultDownloader() downloader {
 func (d downloader) fetch(ctx context.Context, dir string, a releaseAsset) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
+	if d.client != nil {
+		defer d.client.CloseIdleConnections()
+	}
 	for attempt := 1; ; attempt++ {
 		if err := ctx.Err(); err != nil {
 			return "", err
@@ -87,7 +101,7 @@ func (d downloader) attempt(ctx context.Context, dir string, a releaseAsset) (pa
 	req.Header.Set("User-Agent", "one-cli/mise-bootstrap")
 	res, err := d.client.Do(req)
 	if err != nil {
-		return "", true, err
+		return "", !errors.Is(err, errNonRetryableRedirect), err
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {

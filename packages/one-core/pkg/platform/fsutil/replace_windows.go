@@ -14,11 +14,22 @@ import (
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 )
 
-const replaceRetryWindow = 2 * time.Second
-
-const replaceFileWriteThrough = 0x2
+const (
+	replaceRetryWindow        = 2 * time.Second
+	replaceFileWriteThrough   = 0x2
+	errUnableToRemoveReplaced = windows.Errno(1175)
+	errUnableToMoveRepl       = windows.Errno(1176)
+)
 
 var replaceFileW = windows.NewLazySystemDLL("kernel32.dll").NewProc("ReplaceFileW")
+
+func isRetryableReplaceError(err error) bool {
+	return errors.Is(err, windows.ERROR_ACCESS_DENIED) ||
+		errors.Is(err, windows.ERROR_SHARING_VIOLATION) ||
+		errors.Is(err, windows.ERROR_ALREADY_EXISTS) ||
+		errors.Is(err, errUnableToRemoveReplaced) ||
+		errors.Is(err, errUnableToMoveRepl)
+}
 
 func replaceFile(source, target string) error {
 	from, err := windows.UTF16PtrFromString(source)
@@ -42,7 +53,7 @@ func replaceFile(source, target string) error {
 		if err == nil {
 			return nil
 		}
-		if !errors.Is(err, windows.ERROR_ACCESS_DENIED) && !errors.Is(err, windows.ERROR_SHARING_VIOLATION) {
+		if !isRetryableReplaceError(err) {
 			return err
 		}
 		if time.Now().After(deadline) {

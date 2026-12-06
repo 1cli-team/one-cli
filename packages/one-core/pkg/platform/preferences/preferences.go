@@ -29,28 +29,27 @@ func IsValidTheme(s string) bool  { return s == "" || s == "light" || s == "dark
 func Path() (string, error)       { return localdb.Path() }
 func Load() (*Preferences, error) {
 	ctx := context.Background()
-	db, err := localdb.Open(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer db.Close()
-	rows, err := db.QueryContext(ctx, "SELECT name,value FROM settings")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
 	fields := map[string]string{}
-	for rows.Next() {
-		var k, v string
-		if err = rows.Scan(&k, &v); err != nil {
-			return nil, err
+	err := localdb.WithDB(ctx, func(db *sql.DB) error {
+		rows, err := db.QueryContext(ctx, "SELECT name,value FROM settings")
+		if err != nil {
+			return err
 		}
-		fields[k] = v
-	}
-	if err = rows.Err(); err != nil {
+		defer rows.Close()
+		for rows.Next() {
+			var k, v string
+			if err = rows.Scan(&k, &v); err != nil {
+				return err
+			}
+			fields[k] = v
+		}
+		return rows.Err()
+	})
+	if err != nil {
 		return nil, err
 	}
-	locale, taskUI, theme := fields["locale"], fields["taskUI"], fields["theme"]
+	rawLocale, rawTaskUI, rawTheme := fields["locale"], fields["taskUI"], fields["theme"]
+	locale, taskUI, theme := rawLocale, rawTaskUI, rawTheme
 	if !IsValidLocale(locale) {
 		locale = LocaleAuto
 	}
@@ -60,7 +59,12 @@ func Load() (*Preferences, error) {
 	if !IsValidTheme(theme) {
 		theme = ""
 	}
-	return &Preferences{Version: SchemaVersion, Locale: locale, TaskUI: taskUI, Theme: theme, original: map[string]string{"locale": locale, "taskUI": taskUI, "theme": theme}}, nil
+	// Preserve the raw database values in original so invalid stored entries
+	// are rewritten when normalized back to defaults and saved.
+	return &Preferences{
+		Version: SchemaVersion, Locale: locale, TaskUI: taskUI, Theme: theme,
+		original: map[string]string{"locale": rawLocale, "taskUI": rawTaskUI, "theme": rawTheme},
+	}, nil
 }
 func Save(p *Preferences) error {
 	if p == nil {
@@ -76,22 +80,19 @@ func Save(p *Preferences) error {
 		return i18n.Errorf("preferences.theme_invalid")
 	}
 	ctx := context.Background()
-	db, err := localdb.Open(ctx)
-	if err != nil {
-		return err
-	}
-	defer db.Close()
 	fields := map[string]string{"locale": p.Locale, "taskUI": p.TaskUI, "theme": p.Theme}
-	err = localdb.Transaction(ctx, db, func(tx *sql.Tx) error {
-		for key, value := range fields {
-			if p.original != nil && p.original[key] == value {
-				continue
+	err := localdb.WithDB(ctx, func(db *sql.DB) error {
+		return localdb.Transaction(ctx, db, func(tx *sql.Tx) error {
+			for key, value := range fields {
+				if p.original != nil && p.original[key] == value {
+					continue
+				}
+				if _, err := tx.ExecContext(ctx, "INSERT INTO settings(name,value) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", key, value); err != nil {
+					return err
+				}
 			}
-			if _, err := tx.ExecContext(ctx, "INSERT INTO settings(name,value) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", key, value); err != nil {
-				return err
-			}
-		}
-		return nil
+			return nil
+		})
 	})
 	if err == nil {
 		p.original = fields

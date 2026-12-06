@@ -43,17 +43,17 @@ func (p *FilePlan) path(path string) string {
 func (p *FilePlan) Read(path string) ([]byte, error) {
 	path = p.path(path)
 	if b, ok := p.writes[path]; ok {
-		return b, nil
+		return bytes.Clone(b), nil
 	}
 	if b, ok := p.inputs[path]; ok {
-		return b, nil
+		return bytes.Clone(b), nil
 	}
-	b, err := os.ReadFile(path)
+	b, err := ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
 		return nil, err
 	}
 	p.inputs[path] = b
-	return b, nil
+	return bytes.Clone(b), nil
 }
 
 // Expect imports a read snapshot from a cooperating planner. This prevents
@@ -79,7 +79,7 @@ func (p *FilePlan) Set(path string, b []byte, mode os.FileMode) error {
 	if info, err := os.Stat(path); err == nil {
 		mode = info.Mode().Perm()
 	}
-	p.writes[path], p.modes[path] = b, mode
+	p.writes[path], p.modes[path] = bytes.Clone(b), mode
 	return nil
 }
 
@@ -124,7 +124,7 @@ func (p *FilePlan) Apply(ctx context.Context) error {
 		return err
 	}
 	for path, expected := range p.inputs {
-		actual, err := os.ReadFile(path)
+		actual, err := ReadFile(path)
 		if err != nil && !os.IsNotExist(err) {
 			return err
 		}
@@ -156,7 +156,7 @@ func (p *FilePlan) Apply(ctx context.Context) error {
 			failures := []error{err}
 			for i := len(applied) - 1; i >= 0; i-- {
 				path := applied[i]
-				current, readErr := os.ReadFile(path)
+				current, readErr := ReadFile(path)
 				if (readErr != nil && !os.IsNotExist(readErr)) || !bytes.Equal(current, p.writes[path]) || (p.writes[path] == nil) != os.IsNotExist(readErr) {
 					failures = append(failures, i18n.Errorf("file.restore_conflict", path))
 					continue
@@ -228,7 +228,11 @@ func WriteAtomic(path string, data []byte, mode os.FileMode) error {
 	if closeErr != nil {
 		return closeErr
 	}
-	return ReplaceFile(f.Name(), path)
+	if err := ReplaceFile(f.Name(), path); err != nil {
+		return err
+	}
+	_ = SyncDir(filepath.Dir(path))
+	return nil
 }
 
 // WorkspaceLock leaves no metadata in the user's repository. Different
@@ -247,6 +251,9 @@ func WorkspaceLock(ctx context.Context, root, purpose string) (func(), error) {
 	}
 	lock := flock.New(filepath.Join(locks, fmt.Sprintf("one-%s-%x.lock", purpose, sha256.Sum256([]byte(root)))))
 	locked, err := lock.TryLockContext(ctx, 50*time.Millisecond)
+	if errors.Is(err, context.DeadlineExceeded) {
+		return nil, i18n.Errorf("file.workspace_locked", purpose)
+	}
 	if err != nil {
 		return nil, err
 	}

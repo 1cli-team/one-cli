@@ -6,6 +6,7 @@ package updatecheck
 
 import (
 	"os"
+	"path/filepath"
 
 	"charm.land/lipgloss/v2"
 	"github.com/gofrs/flock"
@@ -43,7 +44,13 @@ func Notify(currentVersion string) {
 	}
 	if c.TargetPath != "" {
 		target, err := os.Executable()
-		if err != nil || target != c.TargetPath {
+		if err != nil {
+			return
+		}
+		if resolved, err := filepath.EvalSymlinks(target); err == nil {
+			target = resolved
+		}
+		if target != c.TargetPath {
 			return
 		}
 	}

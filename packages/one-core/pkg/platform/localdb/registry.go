@@ -45,7 +45,11 @@ func ReadRegistry(ctx context.Context, tx *sql.Tx) (workspace.Registry, error) {
 		if err = aliases.Scan(&id, &alias.EntryID, &alias.LegacyWorktreeID); err != nil {
 			return reg, err
 		}
-		e := &reg.Workspaces[indexes[id]]
+		idx, ok := indexes[id]
+		if !ok {
+			continue
+		}
+		e := &reg.Workspaces[idx]
 		e.Aliases = append(e.Aliases, alias)
 	}
 	return reg, aliases.Err()

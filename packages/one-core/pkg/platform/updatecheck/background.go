@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -33,6 +34,9 @@ func MaybeRefreshAsync(currentVersion string) {
 	target, err := os.Executable()
 	if err != nil {
 		return
+	}
+	if resolved, err := filepath.EvalSymlinks(target); err == nil {
+		target = resolved
 	}
 	startUpdate(currentVersion, target, launchWorker)
 }
@@ -97,11 +101,21 @@ func prepareWorker(target, cacheDir, command string) (*exec.Cmd, string, error) 
 		return nil, "", err
 	}
 	worker := filepath.Join(dir, executableName())
-	// A separate executable lets Windows install after the invoking process
-	// exits without the updater itself keeping the target binary locked.
-	if err := copyExecutable(target, worker); err != nil {
-		_ = os.RemoveAll(dir)
-		return nil, "", err
+	// On Unix, a hardlink into the validated worker directory avoids copying
+	// tens of megabytes on the hot startup path while preserving the original
+	// inode across atomic rename replacement. Fall back to a full copy on
+	// Windows or across filesystems.
+	linked := false
+	if runtime.GOOS != "windows" {
+		if err := os.Link(target, worker); err == nil {
+			linked = true
+		}
+	}
+	if !linked {
+		if err := copyExecutable(target, worker); err != nil {
+			_ = os.RemoveAll(dir)
+			return nil, "", err
+		}
 	}
 	cmd := exec.Command(worker, command, target, strconv.Itoa(os.Getpid()))
 	detachWorker(cmd)
@@ -177,7 +191,7 @@ func runWorker(version string, args []string, makeUpdater func() updater) bool {
 		updater := makeUpdater()
 		var closeParent func()
 		var wait func() error
-		wait, closeParent, err = parentExitWaiter(parent)
+		wait, closeParent, err = parentExitWaiter(ctx, parent)
 		if err != nil {
 			c.Status, c.Error = "failed", err.Error()
 			_ = saveCache(c)

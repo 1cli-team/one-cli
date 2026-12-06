@@ -14,21 +14,23 @@ import (
 
 // InspectWorkspaceRepository identifies local checkouts for workspace registration.
 func InspectWorkspaceRepository(ctx context.Context, root string) (*registryport.GitRepository, error) {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	common, err := revParse(ctx, root, "--git-common-dir")
+	combined, err := revParse(ctx, root, "--git-common-dir", "--is-inside-work-tree")
 	if err != nil {
 		return nil, err
 	}
+	lines := strings.Split(combined, "\n")
+	if len(lines) < 2 {
+		return nil, os.ErrInvalid
+	}
+	common := strings.TrimRight(lines[0], "\r")
+	inside := strings.TrimSpace(lines[1])
 	common, err = filepath.EvalSymlinks(common)
 	if err != nil {
 		return nil, err
 	}
-	inside, err := revParse(ctx, root, "--is-inside-work-tree")
-	if err != nil {
-		return nil, err
-	}
-	if strings.TrimSpace(inside) != "true" {
+	if inside != "true" {
 		return &registryport.GitRepository{CommonDir: common, Root: common, Bare: true}, nil
 	}
 	top, err := revParse(ctx, root, "--show-toplevel")
@@ -42,8 +44,9 @@ func InspectWorkspaceRepository(ctx context.Context, root string) (*registryport
 	return &registryport.GitRepository{CommonDir: common, Root: top}, nil
 }
 
-func revParse(ctx context.Context, root, flag string) (string, error) {
-	cmd := process.CommandContext(ctx, "git", "rev-parse", "--path-format=absolute", flag)
+func revParse(ctx context.Context, root string, flags ...string) (string, error) {
+	args := append([]string{"rev-parse", "--path-format=absolute"}, flags...)
+	cmd := process.CommandContext(ctx, "git", args...)
 	cmd.Dir = root
 	// A CLI launched from a Git hook must still inspect the selected directory.
 	cmd.Env = slices.DeleteFunc(os.Environ(), func(value string) bool {
@@ -57,5 +60,5 @@ func revParse(ctx context.Context, root, flag string) (string, error) {
 	})
 	cmd.Env = append(cmd.Env, "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0")
 	output, err := cmd.Output()
-	return strings.TrimSuffix(string(output), "\n"), err
+	return strings.TrimRight(string(output), "\r\n"), err
 }

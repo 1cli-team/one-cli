@@ -19,12 +19,13 @@ type Binding struct {
 }
 
 func LoadBinding(ctx context.Context, site, user, org string) (*Binding, error) {
-	db, err := Open(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer db.Close()
-	return readBinding(ctx, db, site, user, org)
+	var binding *Binding
+	err := WithDB(ctx, func(db *sql.DB) error {
+		var readErr error
+		binding, readErr = readBinding(ctx, db, site, user, org)
+		return readErr
+	})
+	return binding, err
 }
 
 func readBinding(ctx context.Context, q Queryer, site, user, org string) (*Binding, error) {
@@ -50,12 +51,9 @@ func writeBinding(ctx context.Context, tx *sql.Tx, b Binding, active bool) error
 	return err
 }
 func SaveBinding(ctx context.Context, b Binding) error {
-	db, err := Open(ctx)
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-	return Transaction(ctx, db, func(tx *sql.Tx) error { return writeBinding(ctx, tx, b, true) })
+	return WithDB(ctx, func(db *sql.DB) error {
+		return Transaction(ctx, db, func(tx *sql.Tx) error { return writeBinding(ctx, tx, b, true) })
+	})
 }
 
 // The old file repeats the selected binding at the top level. Merge it with

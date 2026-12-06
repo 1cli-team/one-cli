@@ -223,7 +223,7 @@ func mapErr(err error) error {
 				Hint:   i18n.T("prompt.skip_hint"),
 			})
 	}
-	return cliErrors.New(cliErrors.ONE_CLI_ERROR, err.Error())
+	return cliErrors.New(cliErrors.ONE_CLI_ERROR, err.Error()).WithCause(err)
 }
 
 func runField(field huh.Field) error {

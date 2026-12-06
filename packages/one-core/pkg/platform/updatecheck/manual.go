@@ -157,14 +157,14 @@ func runManualWorker(version string, args []string, makeUpdater func() updater) 
 		_ = send(nil, err)
 		return true
 	}
-	wait, closeParent, err := parentExitWaiter(parent)
+	ctx, cancel := context.WithTimeout(context.Background(), manualTimeout)
+	defer cancel()
+	wait, closeParent, err := parentExitWaiter(ctx, parent)
 	if err != nil {
 		_ = send(nil, err)
 		return true
 	}
 	defer closeParent()
-	ctx, cancel := context.WithTimeout(context.Background(), manualTimeout)
-	defer cancel()
 	u := makeUpdater()
 	if u.goos == "windows" {
 		u.beforeInstall = func(latest string) error {
@@ -189,11 +189,14 @@ func upgradeLocked(ctx context.Context, u updater, target, current, expected str
 	}
 	lock := flock.New(path)
 	locked, err := lock.TryLockContext(ctx, 100*time.Millisecond)
+	if errors.Is(err, context.DeadlineExceeded) {
+		return nil, i18n.Errorf("upgrade.install_locked")
+	}
 	if err != nil {
 		return nil, err
 	}
 	if !locked {
-		return nil, i18n.Errorf("upgrade.worker_invalid")
+		return nil, i18n.Errorf("upgrade.install_locked")
 	}
 	defer lock.Unlock()
 	c := &Cache{LastChecked: time.Now().UTC(), CurrentVersion: current, TargetPath: target, Status: "checking"}

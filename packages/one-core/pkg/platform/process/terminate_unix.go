@@ -80,30 +80,41 @@ func refreshTree(tracked []treeProcess, table map[int]treeProcess) []treeProcess
 }
 
 func descendantsOf(table map[int]treeProcess, parent int) []treeProcess {
-	var result []treeProcess
-	for _, child := range table {
-		if child.parent == parent {
-			result = append(result, descendantsOf(table, child.pid)...)
-			result = append(result, child)
+	visited := map[int]bool{parent: true}
+	var walk func(int) []treeProcess
+	walk = func(p int) []treeProcess {
+		var result []treeProcess
+		for _, child := range table {
+			if child.parent == p && !visited[child.pid] {
+				visited[child.pid] = true
+				result = append(result, walk(child.pid)...)
+				result = append(result, child)
+			}
 		}
+		return result
 	}
-	return result
+	return walk(parent)
 }
 
 func processTable() map[int]treeProcess {
-	cmd := exec.Command("ps", "-axo", "pid=,ppid=,lstart=")
+	cmd := exec.Command("ps", "-axo", "pid=,ppid=,stat=,lstart=")
 	cmd.Env = append(os.Environ(), "LC_ALL=C")
 	raw, _ := cmd.Output()
 	result := map[int]treeProcess{}
 	for _, line := range strings.Split(string(raw), "\n") {
 		fields := strings.Fields(line)
-		if len(fields) < 7 {
+		if len(fields) < 8 {
+			continue
+		}
+		// Exclude zombie processes: TerminateTree runs before cmd.Wait reaps the
+		// child, so an exited child remains visible in ps with stat starting 'Z'.
+		if strings.HasPrefix(fields[2], "Z") {
 			continue
 		}
 		pid, e1 := strconv.Atoi(fields[0])
 		ppid, e2 := strconv.Atoi(fields[1])
 		if e1 == nil && e2 == nil {
-			result[pid] = treeProcess{pid, ppid, strings.Join(fields[2:], " ")}
+			result[pid] = treeProcess{pid, ppid, strings.Join(fields[3:], " ")}
 		}
 	}
 	return result
