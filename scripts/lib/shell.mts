@@ -37,7 +37,7 @@ export function shell({ nothrow = false, stdio = "pipe", ...options }: ShellOpti
     let command = pieces[0];
     for (let index = 0; index < args.length; index++) {
       const arg = args[index];
-      command += typeof arg === "object" ? arg.map(quote).join(" ") : quote(arg);
+      command += Array.isArray(arg) ? arg.map(quote).join(" ") : quote(arg);
       command += pieces[index + 1];
     }
     const child = spawnSync("bash", ["-euo", "pipefail", "-c", command], {

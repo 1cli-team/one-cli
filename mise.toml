@@ -240,6 +240,8 @@ run = 'task tidy --'
 
 
 [tasks.'website:build']
+depends = ['//:install-deps']
+
 dir = 'apps/website'
 
 raw_args = true
@@ -247,6 +249,8 @@ raw_args = true
 run = 'pnpm run build'
 
 [tasks.'website:check']
+depends = ['//:install-deps']
+
 dir = 'apps/website'
 
 raw_args = true
@@ -310,6 +314,8 @@ raw_args = true
 run = 'pnpm run start'
 
 [tasks.'website:typecheck']
+depends = ['//:install-deps']
+
 dir = 'apps/website'
 
 raw_args = true
@@ -390,4 +396,4 @@ raw_args = true
 run = 'pnpm run typecheck'
 
 [tasks.test]
-depends = ['//:one-core:test']
+depends = ['//:one-core:test', '//:cli:check', '//:dashboard-api:check']

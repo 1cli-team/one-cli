@@ -159,6 +159,10 @@ Native macOS starters: [SwiftUI window app](packages/templates/swift-macos-app) 
 
 原生 macOS 模板：[SwiftUI 窗口应用](packages/templates/swift-macos-app)与[菜单栏工具](packages/templates/swift-menubar-app)。均使用 Xcode 提供的 Swift 工具链，通过 Task 构建应用与 DMG，并支持可选的 Developer ID 签名与公证。
 
+Native iOS starter: [SwiftUI iPhone and iPad app](packages/templates/swift-ios-app), with simulator builds, unsigned device archives and opt-in local signed export. Uses the same Swift/Task discovery as the macOS templates; App Store upload is separate.
+
+原生 iOS 模板：[SwiftUI iPhone 与 iPad 应用](packages/templates/swift-ios-app)，支持模拟器构建、未签名真机归档及可选的本机签名导出。复用 macOS 模板的 Swift/Task 发现机制，商店上传单独配置。
+
 | Path / 路径 | Responsibility / 职责 |
 | --- | --- |
 | `packages/cli` | Go CLI / 命令行入口 |
@@ -175,8 +179,4 @@ Development conventions: [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.
 
 ## License / 许可证
 
-[MIT](LICENSE)
-
-Native iOS starter: [SwiftUI iPhone and iPad app](packages/templates/swift-ios-app), with simulator builds, unsigned device archives and opt-in local signed export. Uses the same Swift/Task discovery as the macOS templates; App Store upload is separate.
-
-原生 iOS 模板：[SwiftUI iPhone 与 iPad 应用](packages/templates/swift-ios-app)，支持模拟器构建、未签名真机归档及可选的本机签名导出。复用 macOS 模板的 Swift/Task 发现机制，商店上传单独配置。
+MIT

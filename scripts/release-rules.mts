@@ -142,7 +142,12 @@ export function decidePlan(input: {
         );
       mode = "resume";
     } else if (latest.draft) {
-      if (highestOnMaster) mode = "resume";
+      if (!highestOnMaster)
+        fail(
+          `Draft release ${highest.name} is off master; resolve it first.`,
+          `草稿版本 ${highest.name} 不在 master 上，请先处理该草稿。`,
+        );
+      mode = "resume";
     } else {
       assertReleaseAssets(
         highest.name,

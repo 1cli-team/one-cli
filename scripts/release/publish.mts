@@ -6,6 +6,7 @@ import { sha256File } from "../lib/files.mts";
 import { downloadReleaseAssets, githubApi } from "../lib/github.mts";
 import { fail, say } from "../lib/output.mts";
 import { git, gitSucceeds } from "../lib/repository.mts";
+import { retry } from "../lib/retry.mts";
 import { shell } from "../lib/shell.mts";
 import { verifyArchives } from "./build.mts";
 import { revalidate, state } from "./state.mts";
@@ -128,13 +129,39 @@ export function publish(root: string, build: Build) {
     fail("The draft changed during verification.", "校验期间发布草稿已变化。");
   assertUnchangedAssets(current.assets, verified.assets);
   run`gh release edit ${tag} --repo ${repository} --draft=false --latest`;
-  const published = revalidate(root, build.plan);
-  if (
-    !published ||
-    published.draft ||
-    published.id !== verified.id ||
-    githubApi<{ tag_name: string }>("releases/latest").tag_name !== tag
-  )
+  let published: Release | undefined;
+  try {
+    published = retry(
+      () => {
+        const latest = revalidate(root, build.plan);
+        if (
+          !latest ||
+          latest.draft ||
+          latest.id !== verified.id ||
+          githubApi<{ tag_name: string }>("releases/latest").tag_name !== tag
+        ) {
+          throw new Error("latest-not-ready");
+        }
+        return latest;
+      },
+      {
+        delays: [1000, 2000, 4000, 8000],
+        shouldRetry: (error) => error instanceof Error && error.message === "latest-not-ready",
+        onRetry: (_error, delay, attempt) => {
+          say(
+            `Waiting for GitHub to reflect ${tag} as Latest (retry ${attempt}, ${delay}ms)...`,
+            `等待 GitHub 更新 ${tag} 为 Latest（第 ${attempt} 次重试，${delay}ms）…`,
+          );
+        },
+      },
+    );
+  } catch (error) {
+    if (error instanceof Error && error.message === "latest-not-ready") {
+      fail("The verified release was not published as Latest.", "已校验的版本未成为 Latest。");
+    }
+    throw error;
+  }
+  if (!published)
     fail("The verified release was not published as Latest.", "已校验的版本未成为 Latest。");
   assertUnchangedAssets(published.assets, verified.assets);
   say(`Published ${published.html_url}`, `发布成功 ${published.html_url}`);
