@@ -1,16 +1,11 @@
 import {
-	Activity,
-	BookOpen,
-	ClipboardList,
 	ArrowLeft,
-	FolderKanban,
-	GitBranch,
+	Folder,
 	KeyRound,
 	LayoutDashboard,
 	MonitorCog,
 	PanelsTopLeft,
 	Plus,
-	Network,
 	Settings2,
 	SlidersHorizontal,
 } from "lucide-react";
@@ -20,6 +15,7 @@ import { useLocation, useMatch, useNavigate, useParams } from "react-router-dom"
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { DiscardDialog } from "@/components/ui/discard-dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import {
 	EnvironmentLink,
@@ -31,8 +27,7 @@ import { CreateProjectDialog } from "@/features/project-creation/CreateProjectDi
 import { useWorkspace } from "@/features/workspace-navigation/useWorkspace";
 import { useThemeStore } from "@/lib/stores/theme";
 import { cn } from "@/lib/utils";
-import { workspaceKnowledgePath, workspacePath, workspaceVariablesPath } from "@/router/paths";
-import { WorkspaceGroupsSidebar } from "@/features/workspace-groups/WorkspaceGroupsSidebar";
+import { workspacePath, workspaceVariablesPath } from "@/router/paths";
 
 interface SidebarProps {
 	entryId?: string;
@@ -52,7 +47,10 @@ export function AppSidebar({ mobileOpen, onMobileOpenChange, ...props }: Sidebar
 				<SidebarPanels {...props} />
 			</aside>
 			<Dialog open={mobileOpen} onOpenChange={onMobileOpenChange}>
-				<DialogContent className="top-0 left-0 h-dvh max-h-dvh w-[248px] max-w-[calc(100vw-3rem)] ud-sm:max-w-[248px] translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-none bg-sidebar p-0">
+				<DialogContent
+					scroll={false}
+					className="top-0 left-0 h-dvh max-h-dvh w-[248px] max-w-[calc(100vw-3rem)] ud-sm:max-w-[248px] translate-x-0 translate-y-0 rounded-none bg-sidebar"
+				>
 					<DialogTitle className="sr-only">{t("navigation.label")}</DialogTitle>
 					<SidebarPanels {...props} />
 				</DialogContent>
@@ -127,15 +125,7 @@ function SidebarTitlebar({ homeTo }: { homeTo?: string }) {
 				<Button variant="ghost" className="w-full min-w-0 justify-start [&>span]:truncate" asChild>
 					<EnvironmentLink to={homeTo}>
 						<ArrowLeft />
-						<span>
-							{t(
-								homeTo.startsWith("/projects/")
-									? "groups.backToProject"
-									: homeTo.startsWith("/workspaces")
-										? "groups.allWorkspaces"
-										: "groups.allProjects",
-							)}
-						</span>
+						<span>{t("navigation.allWorkspaces")}</span>
 					</EnvironmentLink>
 				</Button>
 			)}
@@ -145,15 +135,10 @@ function SidebarTitlebar({ homeTo }: { homeTo?: string }) {
 
 function GlobalSidebar() {
 	const { t } = useTranslation();
+	const { registry } = useWorkspace();
 	return (
 		<>
 			<nav className="flex shrink-0 flex-col gap-0.5 p-3" aria-label={t("navigation.global")}>
-				<Button variant="navigation" size="navigation-compact" asChild>
-					<EnvironmentNavLink to="/" end>
-						<FolderKanban strokeWidth={1.5} />
-						<span>{t("groups.title")}</span>
-					</EnvironmentNavLink>
-				</Button>
 				<Button variant="navigation" size="navigation-compact" asChild>
 					<EnvironmentNavLink to="/workspaces" end>
 						<PanelsTopLeft strokeWidth={1.5} />
@@ -161,14 +146,33 @@ function GlobalSidebar() {
 					</EnvironmentNavLink>
 				</Button>
 				<Button variant="navigation" size="navigation-compact" asChild>
-					<EnvironmentNavLink to="/gateway" end>
-						<Activity strokeWidth={1.5} />
-						<span>{t("gateway.monitor")}</span>
+					<EnvironmentNavLink to="/settings/credentials" end>
+						<KeyRound strokeWidth={1.5} />
+						<span>{t("global.title")}</span>
 					</EnvironmentNavLink>
 				</Button>
 			</nav>
 			<Separator />
-			<WorkspaceGroupsSidebar />
+			<ScrollArea className="flex-1">
+				<nav className="flex flex-col gap-0.5 p-3" aria-label={t("workspaces.home.listLabel")}>
+					{registry.error && (
+						<Button variant="outline" onClick={() => void registry.mutate()}>
+							{t("workspaces.retry")}
+						</Button>
+					)}
+					{registry.data?.workspaces.map((workspace) => (
+						<Button key={workspace.entryId} variant="navigation" size="navigation-compact" asChild>
+							<EnvironmentLink
+								to={workspacePath(workspace.entryId)}
+								title={`${workspace.name}\n${workspace.root}`}
+							>
+								<Folder strokeWidth={1.5} />
+								<span className="min-w-0 flex-1 truncate">{workspace.name}</span>
+							</EnvironmentLink>
+						</Button>
+					))}
+				</nav>
+			</ScrollArea>
 			<nav
 				className="flex shrink-0 flex-col gap-1 border-t border-border p-3"
 				aria-label={t("sidebar.settings")}
@@ -189,69 +193,38 @@ function SettingsSidebar() {
 	return (
 		<>
 			<h2 className="shrink-0 px-5 py-4 font-medium">{t("sidebar.settings")}</h2>
-			<nav
-				className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pb-3"
-				aria-label={t("sidebar.settings")}
-			>
-				<Button variant="navigation" size="navigation-compact" className="min-h-9" asChild>
-					<EnvironmentNavLink to="/settings/general" end>
-						<SlidersHorizontal />
-						<span>{t("navigation.generalSettings")}</span>
-					</EnvironmentNavLink>
-				</Button>
-				<Button variant="navigation" size="navigation-compact" className="min-h-9" asChild>
-					<EnvironmentNavLink to="/settings/desktop" end>
-						<MonitorCog />
-						<span>{t("desktop.settings")}</span>
-					</EnvironmentNavLink>
-				</Button>
-				<Button variant="navigation" size="navigation-compact" className="min-h-9" asChild>
-					<EnvironmentNavLink to="/settings/credentials" end>
-						<KeyRound />
-						<span>{t("global.title")}</span>
-					</EnvironmentNavLink>
-				</Button>
-				<Button variant="navigation" size="navigation-compact" className="min-h-9" asChild>
-					<EnvironmentNavLink to="/settings/linear" end>
-						<ClipboardList />
-						<span>{t("linear.settings")}</span>
-					</EnvironmentNavLink>
-				</Button>
-				<Button variant="navigation" size="navigation-compact" className="min-h-9" asChild>
-					<EnvironmentNavLink to="/settings/code-hosts" end>
-						<GitBranch />
-						<span>{t("codeHosts.settings")}</span>
-					</EnvironmentNavLink>
-				</Button>
-				<Button variant="navigation" size="navigation-compact" className="min-h-9" asChild>
-					<EnvironmentNavLink to="/settings/gateway" end>
-						<Network />
-						<span>{t("gateway.settings")}</span>
-					</EnvironmentNavLink>
-				</Button>
-				<Button variant="navigation" size="navigation-compact" className="min-h-9" asChild>
-					<EnvironmentNavLink to="/settings/openviking" end>
-						<BookOpen />
-						<span>{t("openviking.settings")}</span>
-					</EnvironmentNavLink>
-				</Button>
-			</nav>
+			<ScrollArea className="flex-1">
+				<nav className="flex flex-col gap-1 px-3 pb-3" aria-label={t("sidebar.settings")}>
+					<Button variant="navigation" size="navigation-compact" className="min-h-9" asChild>
+						<EnvironmentNavLink to="/settings/general" end>
+							<SlidersHorizontal />
+							<span>{t("navigation.generalSettings")}</span>
+						</EnvironmentNavLink>
+					</Button>
+					<Button variant="navigation" size="navigation-compact" className="min-h-9" asChild>
+						<EnvironmentNavLink to="/settings/desktop" end>
+							<MonitorCog />
+							<span>{t("desktop.settings")}</span>
+						</EnvironmentNavLink>
+					</Button>
+					<Button variant="navigation" size="navigation-compact" className="min-h-9" asChild>
+						<EnvironmentNavLink to="/settings/credentials" end>
+							<KeyRound />
+							<span>{t("global.title")}</span>
+						</EnvironmentNavLink>
+					</Button>
+				</nav>
+			</ScrollArea>
 		</>
 	);
 }
 
-function WorkspaceSidebar({
-	entryId: logicalEntryId,
-	active,
-}: {
-	entryId: string;
-	active: boolean;
-}) {
+function WorkspaceSidebar({ entryId, active }: { entryId: string; active: boolean }) {
 	const { t } = useTranslation();
-	const { projectName, worktreeId } = useParams();
+	const { projectName } = useParams();
 	const { search } = useLocation();
 	const navigate = useNavigate();
-	const { workspace, overview, available, contextEntryId: entryId } = useWorkspace(logicalEntryId);
+	const { workspace, overview, available } = useWorkspace(entryId);
 	const projects = overview.data?.projects ?? [];
 	const [createOpen, setCreateOpen] = useState(false);
 	const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
@@ -275,56 +248,29 @@ function WorkspaceSidebar({
 					{workspace?.root}
 				</p>
 			</div>
-			<nav
-				className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pb-3"
-				aria-label={t("navigation.workspace")}
-			>
-				<Button variant="navigation" size="navigation-compact" asChild>
-					<EnvironmentNavLink to={workspacePath(logicalEntryId, worktreeId)} end>
-						<LayoutDashboard data-icon="inline-start" />
-						<span>{t("navigation.overview")}</span>
-					</EnvironmentNavLink>
-				</Button>
-				<Button variant="navigation" size="navigation-compact" asChild>
-					<EnvironmentNavLink
-						to={
-							new URLSearchParams(search).get("group")
-								? `/projects/${encodeURIComponent(new URLSearchParams(search).get("group")!)}/issues`
-								: `/workspaces/${encodeURIComponent(logicalEntryId)}/issues`
-						}
-					>
-						<ClipboardList />
-						<span>{t("linear.issues")}</span>
-					</EnvironmentNavLink>
-				</Button>
-				{overview.error && (
-					<Button variant="outline" onClick={() => void overview.mutate()}>
-						{t("workspaces.retry")}
+			<ScrollArea className="flex-1">
+				<nav className="flex flex-col gap-1 px-3 pb-3" aria-label={t("navigation.workspace")}>
+					<Button variant="navigation" size="navigation-compact" asChild>
+						<EnvironmentNavLink to={workspacePath(entryId)} end>
+							<LayoutDashboard data-icon="inline-start" />
+							<span>{t("navigation.overview")}</span>
+						</EnvironmentNavLink>
 					</Button>
-				)}
-				<Button variant="navigation" size="navigation-compact" asChild>
-					<EnvironmentNavLink to={`${workspacePath(entryId)}/git/worktrees`}>
-						<GitBranch />
-						<span>{t("git.title")}</span>
-					</EnvironmentNavLink>
-				</Button>
-				{workspace && workspace.status !== "uninitialized" && (
-					<>
+					{overview.error && (
+						<Button variant="outline" onClick={() => void overview.mutate()}>
+							{t("workspaces.retry")}
+						</Button>
+					)}
+					{workspace && workspace.status !== "uninitialized" && (
 						<Button variant="navigation" size="navigation-compact" asChild>
 							<EnvironmentNavLink to={workspaceVariablesPath(entryId, projectName)}>
 								<KeyRound />
 								<span>{t("navigation.environmentVariables")}</span>
 							</EnvironmentNavLink>
 						</Button>
-						<Button variant="navigation" size="navigation-compact" asChild>
-							<EnvironmentNavLink to={workspaceKnowledgePath(entryId)}>
-								<BookOpen />
-								<span>{t("openviking.title")}</span>
-							</EnvironmentNavLink>
-						</Button>
-					</>
-				)}
-			</nav>
+					)}
+				</nav>
+			</ScrollArea>
 			{available && (
 				<div className="flex shrink-0 flex-col gap-2 border-t border-border p-3">
 					<Button

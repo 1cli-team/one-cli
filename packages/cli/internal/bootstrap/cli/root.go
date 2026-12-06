@@ -12,8 +12,6 @@ import (
 	addcmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/add"
 	createcmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/create"
 	execcmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/exec"
-	gatewaycmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/gateway"
-	groupcmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/group"
 	hookscmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/hooks"
 	initcmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/init"
 	localecmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/locale"
@@ -30,12 +28,6 @@ import (
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 )
 
-// Plugin contributes both shared capabilities and command lifecycle hooks.
-type Plugin interface {
-	plugins.Plugin
-	lifecycle.Plugin
-}
-
 type Application struct {
 	root      *cobra.Command
 	lifecycle *lifecycle.Lifecycle
@@ -45,15 +37,16 @@ type Application struct {
 // NewApplication constructs a command tree without opening credentials or
 // making network requests. An empty plugin list is a valid core-only CLI.
 // Application owns a single invocation; construct a fresh instance for each run.
-func NewApplication(installed ...Plugin) (*Application, error) {
-	shared := make([]plugins.Plugin, len(installed))
-	hooks := make([]lifecycle.Plugin, len(installed))
-	for i, plugin := range installed {
-		shared[i], hooks[i] = plugin, plugin
-	}
-	deps, err := bootstrap.ComposePlugins(shared...)
+func NewApplication(installed ...plugins.Plugin) (*Application, error) {
+	deps, err := bootstrap.ComposePlugins(installed...)
 	if err != nil {
 		return nil, err
+	}
+	var hooks []lifecycle.Plugin
+	for _, plugin := range installed {
+		if cliPlugin, ok := plugin.(lifecycle.Plugin); ok {
+			hooks = append(hooks, cliPlugin)
+		}
 	}
 	phases, err := lifecycle.New(hooks...)
 	if err != nil {
@@ -75,7 +68,6 @@ func NewApplication(installed ...Plugin) (*Application, error) {
 		execcmd.Commands(deps.Loaders, deps.Runtime, deps.Global),
 		runcmd.Commands(deps.Loaders, deps.Runtime),
 		templatescmd.Commands(),
-		{groupcmd.Command(deps.Groups), gatewaycmd.Command()},
 	}
 	for _, commands := range groups {
 		root.AddCommand(commands...)

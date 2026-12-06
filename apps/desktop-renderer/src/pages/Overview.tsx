@@ -194,7 +194,7 @@ function WorkspaceModulePicker({
 				<ComboboxPrimitive.Empty className="p-3 text-sm text-muted-foreground empty:hidden">
 					{t("projectInspector.noMatchingModules")}
 				</ComboboxPrimitive.Empty>
-				<ComboboxList className="max-h-[min(19rem,calc(var(--available-height)-3.25rem))]">
+				<ComboboxList viewportClassName="max-h-[min(19rem,calc(var(--available-height)-3.25rem))]">
 					{({ directory, icon: Icon, items }: ModuleGroup) => (
 						<ComboboxPrimitive.Group key={directory} items={items} className="px-1 pb-1">
 							<ComboboxPrimitive.GroupLabel className="px-2 py-1 font-mono text-xs text-muted-foreground">

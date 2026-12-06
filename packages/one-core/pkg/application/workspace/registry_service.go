@@ -13,6 +13,7 @@ import (
 	"time"
 
 	workspacecore "github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	registryport "github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/workspaceregistry"
 )
 
@@ -52,26 +53,19 @@ type WorkspaceRegistryResponse struct {
 // ProjectCount reflect the current manifest when it can be read; LastSeenAt
 // remains the durable observation timestamp.
 type RegisteredWorkspace struct {
-	EntryID      string                        `json:"entryId"`
-	ID           string                        `json:"id,omitempty"`
-	Name         string                        `json:"name"`
-	Root         string                        `json:"root"`
-	Status       string                        `json:"status"`
-	ProjectCount int                           `json:"projectCount"`
-	LastSeenAt   time.Time                     `json:"lastSeenAt"`
-	GitCommonDir string                        `json:"gitCommonDir,omitempty"`
-	WorktreeID   string                        `json:"worktreeId,omitempty"`
-	Worktrees    []RegisteredWorktree          `json:"worktrees,omitempty"`
-	Aliases      []workspacecore.RegistryAlias `json:"aliases,omitempty"`
+	EntryID      string            `json:"entryId"`
+	ID           string            `json:"id,omitempty"`
+	Name         string            `json:"name"`
+	Root         string            `json:"root"`
+	Status       string            `json:"status"`
+	ProjectCount int               `json:"projectCount"`
+	LastSeenAt   time.Time         `json:"lastSeenAt"`
+	Aliases      []RegisteredAlias `json:"aliases,omitempty"`
 }
 
-type RegisteredWorktree struct {
-	ID           string `json:"id"`
-	Root         string `json:"root"`
-	Branch       string `json:"branch"`
-	Main         bool   `json:"main"`
-	Status       string `json:"status"`
-	ProjectCount int    `json:"projectCount"`
+type RegisteredAlias struct {
+	EntryID     string `json:"entryId"`
+	Unavailable bool   `json:"unavailable,omitempty"`
 }
 
 // ResolvedWorkspace is the trusted server-side result of resolving an opaque
@@ -85,17 +79,15 @@ type ResolvedWorkspace struct {
 // RegistryService owns the machine-local Workspace observation, listing and
 // trusted-resolution use cases.
 type RegistryService struct {
-	repository       registryport.Repository
-	worktreeIdentity func(string) (string, error)
-	git              registryport.GitInspector
-	legacyGit        func() ([]registryport.LegacyRepository, error)
+	repository registryport.Repository
+	git        registryport.GitInspector
+	legacyGit  func() ([]registryport.LegacyRepository, error)
 }
 
 // RegistryOptions supplies optional repository identity discovery.
 type RegistryOptions struct {
-	WorktreeIdentity func(string) (string, error)
-	Git              registryport.GitInspector
-	LegacyGit        func() ([]registryport.LegacyRepository, error)
+	Git       registryport.GitInspector
+	LegacyGit func() ([]registryport.LegacyRepository, error)
 }
 
 // NewRegistryService constructs the Workspace registry use-case boundary.
@@ -108,15 +100,14 @@ func NewRegistryService(
 	}
 	service := &RegistryService{repository: repository}
 	if len(options) > 0 {
-		service.worktreeIdentity = options[0].WorktreeIdentity
 		service.git = options[0].Git
 		service.legacyGit = options[0].LegacyGit
 	}
 	return service, nil
 }
 
-// Observe validates root as a One Workspace and atomically records that it
-// was seen by source (for example "create" or "desktop"). Existing paths are
+// Observe registers a local directory, including one awaiting initialization.
+// It atomically records the observation source ("create" or "desktop"). Existing paths are
 // idempotent. When a uniquely matching identity has disappeared from its old
 // root, the entry is moved and keeps its EntryID.
 func (s *RegistryService) Observe(
@@ -124,26 +115,31 @@ func (s *RegistryService) Observe(
 	root string,
 	source string,
 ) (RegisteredWorkspace, error) {
+	return s.registerDirectory(ctx, root, source, "")
+}
+
+// Relocate keeps the selected registration's ID when its directory moves.
+func (s *RegistryService) Relocate(ctx context.Context, entryID, root string) (RegisteredWorkspace, error) {
+	if entryID == "" {
+		return RegisteredWorkspace{}, ErrRegistryEntryNotFound
+	}
+	return s.registerDirectory(ctx, root, "relocate", entryID)
+}
+
+func (s *RegistryService) registerDirectory(ctx context.Context, root, source, relocateID string) (RegisteredWorkspace, error) {
 	canonicalRoot, err := canonicalRegistryRoot(root)
 	if err != nil {
 		return RegisteredWorkspace{}, fmt.Errorf("%w: %v", ErrRegistryEntryUnavailable, err)
 	}
-	if _, err := s.load(ctx); err != nil {
-		return RegisteredWorkspace{}, err
-	}
 	inspection := inspectWorkspaceRoot(canonicalRoot)
-	gitRoot := false
-	if s.git != nil {
-		_, err := s.git(ctx, canonicalRoot)
-		gitRoot = err == nil
+	if !inspection.isDirectory {
+		return RegisteredWorkspace{}, i18n.Errorf("workspace.directory_unavailable", canonicalRoot, ErrRegistryEntryUnavailable)
 	}
-	if inspection.status == WorkspaceStatusMissing || (inspection.status == WorkspaceStatusInvalid && !gitRoot) || (inspection.status == WorkspaceStatusUninitialized && !gitRoot) {
-		return RegisteredWorkspace{}, fmt.Errorf(
-			"%w: workspace %q has status %s",
-			ErrRegistryEntryUnavailable,
-			canonicalRoot,
-			inspection.status,
-		)
+	gitDir := ""
+	if s.git != nil {
+		if info, err := s.git(ctx, canonicalRoot); err == nil {
+			gitDir = info.CommonDir
+		}
 	}
 
 	now := time.Now().UTC()
@@ -156,25 +152,36 @@ func (s *RegistryService) Observe(
 	err = s.repository.Update(ctx, func(registry *workspacecore.Registry) error {
 		registry.Version = workspacecore.RegistrySchemaVersion
 
-		for index := range registry.Workspaces {
-			for _, tree := range registry.Workspaces[index].Worktrees {
-				if rootsReferToSamePath(tree.Root, canonicalRoot) {
-					registry.Workspaces[index].LastSeenAt = now
-					if registry.Workspaces[index].WorkspaceID == "" && workspaceID != "" {
-						registry.Workspaces[index].WorkspaceID = workspaceID
-					}
-					registry.Workspaces[index].LastSeenBy = source
-					observedEntryID = registry.Workspaces[index].EntryID
-					return nil
-				}
+		if s.needsRegistryUpgrade(*registry) {
+			if err := s.upgradeRegistry(registry); err != nil {
+				return err
+			}
+		}
+		var target *workspacecore.RegistryEntry
+		if relocateID != "" {
+			var ok bool
+			target, ok = findRegistryEntry(*registry, relocateID)
+			if !ok {
+				return ErrRegistryEntryNotFound
 			}
 		}
 		for index := range registry.Workspaces {
-			if rootsReferToSamePath(registry.Workspaces[index].Root, canonicalRoot) {
-				updateObservedEntry(&registry.Workspaces[index], canonicalRoot, workspaceID, name, source, now)
-				observedEntryID = registry.Workspaces[index].EntryID
-				return nil
+			entry := &registry.Workspaces[index]
+			if rootsReferToSamePath(entry.Root, canonicalRoot) {
+				if target != nil && target != entry {
+					return i18n.Errorf("workspace.directory_already_registered", canonicalRoot, entry.Name, ErrRegistryEntryIdentityConflict)
+				}
+				target = entry
+				break
 			}
+		}
+		if target != nil {
+			if inspection.status == WorkspaceStatusInvalid {
+				workspaceID, name = target.WorkspaceID, target.Name
+			}
+			updateObservedEntry(target, canonicalRoot, workspaceID, name, source, gitDir, now)
+			observedEntryID = target.EntryID
+			return nil
 		}
 
 		if workspaceID != "" {
@@ -187,7 +194,7 @@ func (s *RegistryService) Observe(
 			if len(matchingIndexes) == 1 {
 				index := matchingIndexes[0]
 				if registryRootMissing(registry.Workspaces[index].Root) {
-					updateObservedEntry(&registry.Workspaces[index], canonicalRoot, workspaceID, name, source, now)
+					updateObservedEntry(&registry.Workspaces[index], canonicalRoot, workspaceID, name, source, gitDir, now)
 					observedEntryID = registry.Workspaces[index].EntryID
 					return nil
 				}
@@ -203,6 +210,7 @@ func (s *RegistryService) Observe(
 			WorkspaceID:  workspaceID,
 			Name:         name,
 			Root:         canonicalRoot,
+			GitCommonDir: gitDir,
 			RegisteredAt: now,
 			LastSeenAt:   now,
 			LastSeenBy:   strings.TrimSpace(source),
@@ -215,23 +223,7 @@ func (s *RegistryService) Observe(
 		return RegisteredWorkspace{}, err
 	}
 
-	registry, err := s.load(ctx)
-	if err != nil {
-		return RegisteredWorkspace{}, err
-	}
-	entry, checkout, ok := findRegistryEntry(registry, observedEntryID)
-	if !ok {
-		return RegisteredWorkspace{}, ErrRegistryEntryNotFound
-	}
-	longest := 0
-	for _, tree := range entry.Worktrees {
-		relative, err := filepath.Rel(tree.Root, canonicalRoot)
-		if err == nil && filepath.IsLocal(relative) && len(tree.Root) > longest {
-			checkout = tree.ID
-			longest = len(tree.Root)
-		}
-	}
-	return s.location(ctx, entry.EntryID+"~"+checkout)
+	return s.location(ctx, observedEntryID)
 }
 
 // List returns every registered Workspace with a live status computed from
@@ -265,8 +257,7 @@ func (s *RegistryService) List(
 			return WorkspaceRegistryResponse{}, err
 		}
 	}
-	response, _ := s.inspectRegistry(ctx, registry, canonicalCurrent)
-	return response, nil
+	return s.inspectRegistry(ctx, registry, canonicalCurrent), nil
 }
 
 func registryHasDefinitelyMissingRoot(registry workspacecore.Registry) bool {
@@ -297,7 +288,7 @@ func cloneWorkspaceRegistry(registry workspacecore.Registry) workspacecore.Regis
 	cloned := registry
 	cloned.Workspaces = append([]workspacecore.RegistryEntry(nil), registry.Workspaces...)
 	for index := range cloned.Workspaces {
-		cloned.Workspaces[index].Worktrees = append([]workspacecore.RegistryWorktree(nil), registry.Workspaces[index].Worktrees...)
+		cloned.Workspaces[index].LegacyWorktrees = append([]workspacecore.LegacyRegistryWorktree(nil), registry.Workspaces[index].LegacyWorktrees...)
 		cloned.Workspaces[index].Aliases = append([]workspacecore.RegistryAlias(nil), registry.Workspaces[index].Aliases...)
 	}
 	if cloned.Workspaces == nil {
@@ -380,7 +371,7 @@ func (s *RegistryService) Forget(ctx context.Context, entryID string) error {
 	if err != nil {
 		return err
 	}
-	entry, _, ok := findRegistryEntry(registry, entryID)
+	entry, ok := findRegistryEntry(registry, entryID)
 	if !ok {
 		return ErrRegistryEntryNotFound
 	}
@@ -432,11 +423,13 @@ func updateObservedEntry(
 	workspaceID string,
 	name string,
 	source string,
+	gitDir string,
 	now time.Time,
 ) {
 	entry.WorkspaceID = workspaceID
 	entry.Name = name
 	entry.Root = root
+	entry.GitCommonDir = gitDir
 	if entry.RegisteredAt.IsZero() {
 		entry.RegisteredAt = now
 	}
@@ -445,10 +438,11 @@ func updateObservedEntry(
 }
 
 type rootInspection struct {
-	status   string
-	id       string
-	name     string
-	manifest *workspacecore.Manifest
+	isDirectory bool
+	status      string
+	id          string
+	name        string
+	manifest    *workspacecore.Manifest
 }
 
 func inspectWorkspaceRoot(root string) rootInspection {
@@ -462,20 +456,19 @@ func inspectWorkspaceRoot(root string) rootInspection {
 	if !info.IsDir() {
 		return rootInspection{status: WorkspaceStatusInvalid}
 	}
+	inspection := rootInspection{isDirectory: true, status: WorkspaceStatusInvalid}
 	if _, err := os.Stat(workspacecore.ManifestPath(root)); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return rootInspection{status: WorkspaceStatusUninitialized}
+			inspection.status = WorkspaceStatusUninitialized
 		}
-		return rootInspection{status: WorkspaceStatusInvalid}
+		return inspection
 	}
 	manifest, err := workspacecore.ReadManifest(root)
 	if err != nil || manifest == nil {
-		return rootInspection{status: WorkspaceStatusInvalid}
+		return inspection
 	}
-	inspection := rootInspection{
-		status:   WorkspaceStatusIdentityMissing,
-		manifest: manifest,
-	}
+	inspection.status = WorkspaceStatusIdentityMissing
+	inspection.manifest = manifest
 	if manifest.Workspace != nil {
 		inspection.id = strings.TrimSpace(manifest.Workspace.ID)
 		inspection.name = strings.TrimSpace(manifest.Workspace.Name)
@@ -490,12 +483,11 @@ func (s *RegistryService) inspectRegistry(
 	ctx context.Context,
 	registry workspacecore.Registry,
 	currentRoot string,
-) (WorkspaceRegistryResponse, map[string]*workspacecore.Manifest) {
+) WorkspaceRegistryResponse {
 	response := WorkspaceRegistryResponse{
 		Schema:     WorkspaceRegistrySchema,
 		Workspaces: make([]RegisteredWorkspace, 0, len(registry.Workspaces)),
 	}
-	manifests := make(map[string]*workspacecore.Manifest, len(registry.Workspaces))
 	identityIndexes := make(map[string][]int)
 
 	for _, entry := range registry.Workspaces {
@@ -508,8 +500,9 @@ func (s *RegistryService) inspectRegistry(
 			Status:       inspection.status,
 			LastSeenAt:   entry.LastSeenAt,
 			ProjectCount: 0,
-			GitCommonDir: entry.GitCommonDir,
-			Aliases:      entry.Aliases,
+		}
+		for _, alias := range entry.Aliases {
+			registered.Aliases = append(registered.Aliases, RegisteredAlias{EntryID: alias.EntryID, Unavailable: alias.LegacyWorktreeID != ""})
 		}
 		if registered.Name == "" {
 			registered.Name = fallbackWorkspaceName(entry.Root)
@@ -520,7 +513,6 @@ func (s *RegistryService) inspectRegistry(
 				registered.Name = inspection.name
 			}
 			registered.ProjectCount = len(inspection.manifest.Projects)
-			manifests[entry.EntryID] = inspection.manifest
 			if inspection.id != "" {
 				index := len(response.Workspaces)
 				identityIndexes[inspection.id] = append(identityIndexes[inspection.id], index)
@@ -528,52 +520,6 @@ func (s *RegistryService) inspectRegistry(
 			storedID := strings.TrimSpace(entry.WorkspaceID)
 			if storedID != "" && inspection.id != "" && storedID != inspection.id {
 				registered.Status = WorkspaceStatusIdentityConflict
-			}
-		}
-		branches := make(map[string]registryport.GitWorktree)
-		if s.git != nil && entry.GitCommonDir != "" {
-			info, err := s.git(ctx, entry.GitCommonDir)
-			if err == nil {
-				for _, tree := range info.Worktrees {
-					branches[tree.ID] = tree
-				}
-			}
-		}
-		for index, tree := range entry.Worktrees {
-			state := inspectWorkspaceRoot(tree.Root)
-			if state.id != "" && entry.WorkspaceID != "" && state.id != entry.WorkspaceID {
-				state.status = WorkspaceStatusIdentityConflict
-			}
-			gitTree := branches[tree.ID]
-			count := 0
-			if state.manifest != nil {
-				count = len(state.manifest.Projects)
-			}
-			registered.Worktrees = append(registered.Worktrees, RegisteredWorktree{ID: tree.ID, Root: tree.Root, Branch: gitTree.Branch, Main: index == 0, Status: state.status, ProjectCount: count})
-		}
-		if len(registered.Worktrees) > 0 {
-			selected := registered.Worktrees[0]
-			if selected.Status == WorkspaceStatusMissing {
-				for _, tree := range registered.Worktrees {
-					if tree.Status == WorkspaceStatusReady {
-						selected = tree
-						break
-					}
-				}
-			}
-			registered.WorktreeID = selected.ID
-			registered.Root = selected.Root
-			registered.Status = selected.Status
-			registered.ProjectCount = selected.ProjectCount
-			if selected.Root != entry.Root {
-				manifests[entry.EntryID] = inspectWorkspaceRoot(selected.Root).manifest
-			}
-		}
-		if currentRoot != "" {
-			for _, tree := range entry.Worktrees {
-				if rootsReferToSamePath(tree.Root, currentRoot) {
-					response.CurrentEntryID = entry.EntryID
-				}
 			}
 		}
 		if currentRoot != "" && rootsReferToSamePath(entry.Root, currentRoot) {
@@ -588,7 +534,7 @@ func (s *RegistryService) inspectRegistry(
 		if len(indexes) < 2 {
 			continue
 		}
-		if s.sharedWorktreeIdentity(response.Workspaces, indexes) {
+		if s.sameRepositoryWorkspace(ctx, response.Workspaces, indexes) {
 			continue
 		}
 		for _, index := range indexes {
@@ -610,7 +556,7 @@ func (s *RegistryService) inspectRegistry(
 		}
 		return left.EntryID < right.EntryID
 	})
-	return response, manifests
+	return response
 }
 
 func canonicalRegistryRoot(root string) (string, error) {
@@ -661,22 +607,30 @@ func fallbackWorkspaceName(root string) string {
 	return name
 }
 
-// Only Git-verified worktrees at the same manifest location can share identity.
-func (s *RegistryService) sharedWorktreeIdentity(entries []RegisteredWorkspace, indexes []int) bool {
-	if s.worktreeIdentity == nil {
+// Independently opened directories can share a manifest ID only when Git
+// verifies they belong to the same repository and relative manifest path.
+func (s *RegistryService) sameRepositoryWorkspace(ctx context.Context, entries []RegisteredWorkspace, indexes []int) bool {
+	if s.git == nil {
 		return false
 	}
-	identity := ""
+	var common, relative string
 	for _, index := range indexes {
 		entry := entries[index]
 		if entry.Status != WorkspaceStatusReady {
 			return false
 		}
-		current, err := s.worktreeIdentity(entry.Root)
-		if err != nil || current == "" || (identity != "" && current != identity) {
+		repo, err := s.git(ctx, entry.Root)
+		if err != nil || repo.Bare {
 			return false
 		}
-		identity = current
+		path, err := filepath.Rel(repo.Root, entry.Root)
+		if err != nil || !filepath.IsLocal(path) {
+			return false
+		}
+		if common != "" && (repo.CommonDir != common || path != relative) {
+			return false
+		}
+		common, relative = repo.CommonDir, path
 	}
 	return true
 }
@@ -686,29 +640,15 @@ func (s *RegistryService) location(ctx context.Context, requested string) (Regis
 	if err != nil {
 		return RegisteredWorkspace{}, err
 	}
-	entry, checkout, ok := findRegistryEntry(registry, requested)
+	entry, ok := findRegistryEntry(registry, requested)
 	if !ok {
 		return RegisteredWorkspace{}, ErrRegistryEntryNotFound
 	}
-	response, _ := s.inspectRegistry(ctx, registry, "")
+	response := s.inspectRegistry(ctx, registry, "")
 	for _, item := range response.Workspaces {
-		if item.EntryID != entry.EntryID {
-			continue
-		}
-		if checkout == "" {
+		if item.EntryID == entry.EntryID {
 			return item, nil
 		}
-		for _, tree := range item.Worktrees {
-			if tree.ID != checkout {
-				continue
-			}
-			item.Root, item.ProjectCount, item.WorktreeID = tree.Root, tree.ProjectCount, tree.ID
-			if item.Status != WorkspaceStatusIdentityConflict {
-				item.Status = tree.Status
-			}
-			return item, nil
-		}
-		return RegisteredWorkspace{}, ErrRegistryEntryUnavailable
 	}
 	return RegisteredWorkspace{}, ErrRegistryEntryNotFound
 }
@@ -723,12 +663,8 @@ func (s *RegistryService) Initialize(ctx context.Context, id, name string) (Regi
 	}
 	if s.git != nil {
 		info, err := s.git(ctx, location.Root)
-		if err == nil {
-			for _, tree := range info.Worktrees {
-				if tree.Bare && rootsReferToSamePath(tree.Root, location.Root) {
-					return RegisteredWorkspace{}, ErrRegistryEntryUnavailable
-				}
-			}
+		if err == nil && info.Bare {
+			return RegisteredWorkspace{}, ErrRegistryEntryUnavailable
 		}
 	}
 	workspaceID := location.ID

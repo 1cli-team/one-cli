@@ -1,4 +1,5 @@
 import * as React from "react";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
 function Table({
@@ -7,16 +8,17 @@ function Table({
 	...props
 }: React.ComponentProps<"table"> & { containerClassName?: string }) {
 	return (
-		<div
+		<ScrollArea
 			data-slot="table-container"
-			className={cn("relative w-full overflow-x-auto", containerClassName)}
+			orientation="both"
+			className={cn("w-full", containerClassName)}
 		>
 			<table
 				data-slot="table"
 				className={cn("w-full caption-bottom text-sm", className)}
 				{...props}
 			/>
-		</div>
+		</ScrollArea>
 	);
 }
 

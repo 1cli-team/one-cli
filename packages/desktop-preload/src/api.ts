@@ -20,11 +20,9 @@ export interface DesktopAPI {
   >;
   getBackendConnection(): Promise<Connection>;
   onBackendState(callback: () => void): () => void;
-  onGatewayExecution(callback: (id: string) => void): () => void;
   retryBackend(): Promise<void>;
   confirmHealth(generation: string): Promise<void>;
   chooseWorkspace(): Promise<string | null>;
-  openDirectory(path: string): Promise<void>;
   openExternal(url: string): Promise<void>;
   setNativeLocale(locale: string): Promise<void>;
   setNativeTheme(theme: "light" | "dark"): Promise<void>;

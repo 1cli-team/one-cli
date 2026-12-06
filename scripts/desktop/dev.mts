@@ -2,7 +2,6 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { prepareDesktopGateway } from "../gateway.mts";
 import type { DesktopConfig } from "./config.mts";
 
 export async function startDesktop(config: DesktopConfig) {
@@ -47,18 +46,6 @@ export async function startDesktop(config: DesktopConfig) {
   process.once("SIGINT", close);
   process.once("SIGTERM", close);
   try {
-    const gateway = config.env.ONE_DESKTOP_DEV_GATEWAY === "1"
-      ? await prepareDesktopGateway()
-      : undefined;
-    if (closing) return;
-    if (gateway) {
-      const child = launch(gateway.binary, gateway.args, config.root, gateway.env);
-      const gatewayStopped = (reason: string | number) => stopWithError(
-        new Error(`Local Gateway stopped (${reason}).\n本机 Gateway 已停止（${reason}）。`),
-      );
-      child.once("error", (error) => gatewayStopped(error.message));
-      child.once("exit", (code, signal) => gatewayStopped(code ?? signal ?? ""));
-    }
     const rendererURL = "http://127.0.0.1:5173";
     const vite = launch(
       process.execPath,

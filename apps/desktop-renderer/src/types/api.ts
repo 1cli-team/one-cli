@@ -128,15 +128,6 @@ export type WorkspaceRegistryStatus =
 	| "identity-conflict"
 	| "uninitialized";
 
-export interface WorkspaceWorktree {
-	id: string;
-	root: string;
-	branch: string;
-	main: boolean;
-	status: WorkspaceRegistryStatus;
-	projectCount: number;
-}
-
 export interface WorkspaceRegistryEntry {
 	entryId: string;
 	id?: string;
@@ -145,10 +136,7 @@ export interface WorkspaceRegistryEntry {
 	status: WorkspaceRegistryStatus;
 	projectCount: number;
 	lastSeenAt: string;
-	gitCommonDir?: string;
-	worktreeId?: string;
-	worktrees?: WorkspaceWorktree[];
-	aliases?: { entryId: string; worktreeId?: string }[];
+	aliases?: { entryId: string; unavailable?: boolean }[];
 }
 
 export interface WorkspacesResponse {

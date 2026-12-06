@@ -10,11 +10,7 @@ import (
 	catalog "github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/backend"
 	creationmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/creation"
 	environmentmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/environment"
-	gitmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/git"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/issuetracking"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/knowledge"
 	skillsmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/skills"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/workspacegroups"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/prompt"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins"
 	runtimeport "github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/runtime"
@@ -25,19 +21,15 @@ import (
 // application services, cohesive feature modules, or narrow real ports;
 // vertical modules may compose their built-in adapters internally.
 type Dependencies struct {
-	Knowledge     knowledge.Backend
-	IssueTracking *issuetracking.Service
-	Git           *gitmodule.Service
-	Runtime       runtimeport.Provider
-	Catalog       *catalog.Catalog
-	Creation      *creationmodule.Service
-	Environments  *environmentmodule.Service
-	Manifest      *manifestapp.Service
-	Loaders       *secrets.Registry
-	Global        secrets.GlobalLoader
-	Workspaces    *workspaceapp.Service
-	Registry      *workspaceapp.RegistryService
-	Groups        *workspacegroups.Service
+	Runtime      runtimeport.Provider
+	Catalog      *catalog.Catalog
+	Creation     *creationmodule.Service
+	Environments *environmentmodule.Service
+	Manifest     *manifestapp.Service
+	Loaders      *secrets.Registry
+	Global       secrets.GlobalLoader
+	Workspaces   *workspaceapp.Service
+	Registry     *workspaceapp.RegistryService
 }
 
 // ComposePlugins builds an isolated application from explicitly installed plugins.
@@ -48,30 +40,12 @@ func ComposePlugins(installed ...plugins.Plugin) (Dependencies, error) {
 	}
 	backendCatalog, environments := pluginRegistry.Catalog, pluginRegistry.Environments
 	manifest := mustManifestService(backendCatalog)
-	var registryOptions workspaceapp.RegistryOptions
-	if pluginRegistry.Git != nil {
-		registryOptions.WorktreeIdentity = pluginRegistry.Git.WorkspaceIdentity
-		registryOptions.Git = pluginRegistry.Git.InspectWorkspaceRepository
-		registryOptions.LegacyGit = gitmodule.LegacyRepositories
-	}
-	registry := mustWorkspaceRegistryService(registryOptions)
-	var gitService *gitmodule.Service
-	if pluginRegistry.Git != nil {
-		gitService = gitmodule.NewService(pluginRegistry.Git, registry)
-	}
+	registry := mustWorkspaceRegistryService()
 	creation := mustCreationService(backendCatalog, registry)
-	groups := workspacegroups.NewService(registry)
-	var issues *issuetracking.Service
-	if pluginRegistry.IssueTracking != nil {
-		issues = issuetracking.New(pluginRegistry.IssueTracking, groups)
-	}
 
 	return Dependencies{
-		Knowledge:     pluginRegistry.Knowledge,
-		Git:           gitService,
-		IssueTracking: issues,
-		Runtime:       miseruntime.Provider{},
-		Catalog:       backendCatalog,
+		Runtime: miseruntime.Provider{},
+		Catalog: backendCatalog,
 
 		Creation:     creation,
 		Environments: environments,
@@ -80,7 +54,6 @@ func ComposePlugins(installed ...plugins.Plugin) (Dependencies, error) {
 		Global:       pluginRegistry.Global,
 		Workspaces:   workspaceapp.NewService(),
 		Registry:     registry,
-		Groups:       groups,
 	}, nil
 }
 
@@ -92,12 +65,15 @@ func mustManifestService(backendCatalog *catalog.Catalog) *manifestapp.Service {
 	return service
 }
 
-func mustWorkspaceRegistryService(options workspaceapp.RegistryOptions) *workspaceapp.RegistryService {
+func mustWorkspaceRegistryService() *workspaceapp.RegistryService {
 	repository, err := workspaceregistrylocal.New()
 	if err != nil {
 		panic(err)
 	}
-	service, err := workspaceapp.NewRegistryService(repository, options)
+	service, err := workspaceapp.NewRegistryService(repository, workspaceapp.RegistryOptions{
+		Git:       workspaceregistrylocal.InspectWorkspaceRepository,
+		LegacyGit: workspaceregistrylocal.LegacyRepositories,
+	})
 	if err != nil {
 		panic(err)
 	}

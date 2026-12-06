@@ -29,10 +29,6 @@ type Resolution struct {
 // ChinaMirrorEnv opts a child process into One's public environment preset.
 const ChinaMirrorEnv = "ONE_CHINA_MIRROR"
 
-func WithChinaMirror(env []string) []string {
-	return set(slices.Clone(env), ChinaMirrorEnv, "1")
-}
-
 // Resolve adds defaults to one child environment, never to os.Environ or tool
 // configuration files. Explicit settings are inspected without evaluating any
 // mise templates, plugins or shell commands.

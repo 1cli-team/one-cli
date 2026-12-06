@@ -1,6 +1,7 @@
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
 function AlertDialog({ ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Root>) {
@@ -35,12 +36,15 @@ function AlertDialogOverlay({
 
 function AlertDialogContent({
 	className,
+	contentClassName,
+	children,
 	size = "default",
 	onOpenAutoFocus,
 	onCloseAutoFocus,
 	...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
 	size?: "default" | "sm" | "wide";
+	contentClassName?: string;
 }) {
 	const returnFocusRef = React.useRef<HTMLElement | null>(null);
 
@@ -67,11 +71,15 @@ function AlertDialogContent({
 					}
 				}}
 				className={cn(
-					"group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-5 max-h-[calc(100dvh-4rem)] overflow-y-auto rounded-lg border border-border bg-card p-6 shadow-lg duration-200 outline-none data-[size=sm]:max-w-xs data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[size=default]:ud-sm:max-w-[26.25rem] data-[size=wide]:ud-sm:max-w-[min(calc(100vw-4rem),67.5rem)]",
+					"group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-lg border border-border bg-card shadow-lg duration-200 outline-none data-[size=sm]:max-w-xs data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[size=default]:ud-sm:max-w-[26.25rem] data-[size=wide]:ud-sm:max-w-[min(calc(100vw-4rem),67.5rem)]",
 					className,
 				)}
 				{...props}
-			/>
+			>
+				<ScrollArea className="max-h-[var(--dialog-content-height,calc(100dvh-4rem))]">
+					<div className={cn("grid min-w-0 gap-5 p-6", contentClassName)}>{children}</div>
+				</ScrollArea>
+			</AlertDialogPrimitive.Content>
 		</AlertDialogPortal>
 	);
 }

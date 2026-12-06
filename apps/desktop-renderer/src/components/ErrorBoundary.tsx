@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-layout";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface ErrorBoundaryState {
 	hasError: boolean;
@@ -80,53 +81,60 @@ const DefaultErrorFallback: React.FC<{
 	const { t } = useTranslation();
 
 	return (
-		<div className="window-fallback flex min-h-dvh items-center justify-center bg-background px-6 py-10 text-foreground">
-			<section className="flex w-full max-w-2xl flex-col gap-4 rounded-lg border border-border bg-card p-6">
-				<PageHeader
-					title={t("errorBoundary.title")}
-					description={t("errorBoundary.body")}
-					status={<AlertTriangle aria-hidden="true" className="size-5 text-error-foreground" />}
-					actions={<LanguageSwitcher />}
-				/>
-				<div className="flex flex-col gap-6">
-					{errorId ? (
-						<div className="text-sm">
-							<span className="text-muted-foreground">{t("errorBoundary.errorId")} </span>
-							<code className="font-mono text-foreground">{errorId}</code>
-						</div>
-					) : null}
+		<ScrollArea className="window-fallback h-dvh bg-background text-foreground">
+			<div className="flex min-h-dvh items-center justify-center px-6 py-10">
+				<section className="flex w-full max-w-2xl flex-col gap-4 rounded-lg border border-border bg-card p-6">
+					<PageHeader
+						title={t("errorBoundary.title")}
+						description={t("errorBoundary.body")}
+						status={<AlertTriangle aria-hidden="true" className="size-5 text-error-foreground" />}
+						actions={<LanguageSwitcher />}
+					/>
+					<div className="flex flex-col gap-6">
+						{errorId ? (
+							<div className="text-sm">
+								<span className="text-muted-foreground">{t("errorBoundary.errorId")} </span>
+								<code className="font-mono text-foreground">{errorId}</code>
+							</div>
+						) : null}
 
-					{isDev && error ? (
-						<div className="flex flex-col gap-3">
-							<p className="text-sm font-medium text-destructive">
-								{t("errorBoundary.devDetails")}
-							</p>
-							<pre className="max-h-80 overflow-auto rounded-lg border border-border bg-card p-4 font-mono text-xs leading-6 text-muted-foreground">
-								{error.message}
-								{error.stack ? `\n\nStack trace:\n${error.stack}` : ""}
-							</pre>
-						</div>
-					) : null}
+						{isDev && error ? (
+							<div className="flex flex-col gap-3">
+								<p className="text-sm font-medium text-destructive">
+									{t("errorBoundary.devDetails")}
+								</p>
+								<ScrollArea
+									orientation="both"
+									className="max-h-80 rounded-lg border border-border bg-card"
+								>
+									<pre className="p-4 font-mono text-xs leading-6 text-muted-foreground">
+										{error.message}
+										{error.stack ? `\n\nStack trace:\n${error.stack}` : ""}
+									</pre>
+								</ScrollArea>
+							</div>
+						) : null}
 
-					<div className="flex flex-wrap gap-3">
-						<Button onClick={resetError}>
-							<RotateCcw />
-							{t("errorBoundary.reload")}
-						</Button>
-						<Button
-							variant="outline"
-							onClick={() => {
-								window.location.hash = "#/";
-								window.location.reload();
-							}}
-						>
-							<Home />
-							{t("errorBoundary.home")}
-						</Button>
+						<div className="flex flex-wrap gap-3">
+							<Button onClick={resetError}>
+								<RotateCcw />
+								{t("errorBoundary.reload")}
+							</Button>
+							<Button
+								variant="outline"
+								onClick={() => {
+									window.location.hash = "#/";
+									window.location.reload();
+								}}
+							>
+								<Home />
+								{t("errorBoundary.home")}
+							</Button>
+						</div>
 					</div>
-				</div>
-			</section>
-		</div>
+				</section>
+			</div>
+		</ScrollArea>
 	);
 };
 

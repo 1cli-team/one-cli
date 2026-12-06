@@ -84,9 +84,10 @@ function buildProcesses(config: DesktopConfig) {
   run`pnpm --filter @one-desktop/preload build`;
   run`pnpm --filter @one-desktop/renderer build`;
   run`pnpm --filter @one-desktop/main build`;
-  cpSync(resolve(config.desktop, "dist"), resolve(config.native, "build/renderer"), {
-    recursive: true,
-  });
+  const rendererDirectory = resolve(config.native, "build/renderer");
+  // Older hashed chunks would otherwise be included by Electron Builder's build/**/* pattern.
+  rmSync(rendererDirectory, { recursive: true, force: true });
+  cpSync(resolve(config.desktop, "dist"), rendererDirectory, { recursive: true });
   mkdirSync(resolve(config.native, "build/preload"), { recursive: true });
   cpSync(
     resolve(config.root, "packages/desktop-preload/dist/index.cjs"),

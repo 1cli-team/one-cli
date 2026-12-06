@@ -219,7 +219,7 @@ export function DesktopWelcome() {
 				if (!value) done();
 			}}
 		>
-			<DialogContent className="max-h-[90dvh] overflow-auto ud-sm:max-w-2xl">
+			<DialogContent className="max-h-[90dvh] ud-sm:max-w-2xl">
 				<DialogHeader>
 					<DialogTitle>{t("desktop.welcome")}</DialogTitle>
 					<DialogDescription>{t("desktop.welcomeHint")}</DialogDescription>

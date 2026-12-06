@@ -1,5 +1,6 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
 	InputGroup,
 	InputGroupAddon,
@@ -52,13 +53,18 @@ function ComboboxContent({
 	);
 }
 
-function ComboboxList({ className, ...props }: ComboboxPrimitive.List.Props) {
+function ComboboxList({
+	viewportClassName,
+	...props
+}: ComboboxPrimitive.List.Props & { viewportClassName?: string }) {
 	return (
-		<ComboboxPrimitive.List
-			data-slot="combobox-list"
-			className={cn("max-h-[min(24rem,var(--available-height))] overflow-y-auto p-1", className)}
-			{...props}
-		/>
+		<ScrollArea
+			viewportProps={{
+				className: cn("max-h-[min(24rem,var(--available-height))] p-1", viewportClassName),
+			}}
+		>
+			<ComboboxPrimitive.List data-slot="combobox-list" {...props} />
+		</ScrollArea>
 	);
 }
 

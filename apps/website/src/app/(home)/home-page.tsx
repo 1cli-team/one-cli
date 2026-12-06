@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
 	ArrowRight,
 	CheckCircle2,
@@ -764,7 +765,7 @@ export function LocalizedHomePage({ lang }: { lang: Locale }) {
 
 	return (
 		<DesktopDownloadDialog lang={lang}>
-			<main className="min-h-screen w-full bg-[#0a0a0a] text-[#fafaf9]">
+			<main id="home" className="min-h-dvh w-full bg-[#0a0a0a] text-[#fafaf9]">
 				<script {...jsonLdScriptProps([websiteJsonLd(lang), softwareApplicationJsonLd(lang)])} />
 				<HomeNav lang={lang} text={text} />
 				<Hero lang={lang} text={text} />
@@ -784,7 +785,7 @@ function HomeNav({ lang, text }: { lang: Locale; text: HomeText }) {
 		<header className="sticky top-0 z-30 border-b border-[#292524] bg-[#0a0a0a]/92 backdrop-blur-xl">
 			<div className="mx-auto flex h-[60px] w-full max-w-[1440px] items-center justify-between gap-3 px-4 md:h-16 md:gap-4 md:px-5 lg:px-20">
 				<Link
-					href={localizedHomePath(lang)}
+					href={`${localizedHomePath(lang)}#home`}
 					className="inline-flex w-fit items-center"
 					aria-label={text.nav.home}
 				>
@@ -873,11 +874,13 @@ function WorkflowSection({ text }: { text: HomeText }) {
 					/>
 				</div>
 				<div className="border-t border-[#292524] lg:grid lg:grid-cols-[292px_minmax(0,1fr)]">
-					<aside className="sticky top-16 hidden h-[calc(100vh-4rem)] overflow-y-auto border-r border-[#292524] lg:block">
-						<WorkflowSidebarNav items={workflowNavItems} />
+					<aside className="sticky top-16 hidden h-[calc(100dvh-4rem)] border-r border-[#292524] lg:block">
+						<ScrollArea className="h-full">
+							<WorkflowSidebarNav items={workflowNavItems} />
+						</ScrollArea>
 					</aside>
-					<div className="lg:hidden">
-						<div className="flex gap-2 overflow-x-auto border-b border-[#292524] px-5 py-4">
+					<ScrollArea orientation="horizontal" className="border-b border-[#292524] lg:hidden">
+						<div className="flex w-max min-w-full gap-2 px-5 py-4">
 							{workflowCommands.map(({ command, Icon, slug }) => (
 								<a
 									key={command}
@@ -889,7 +892,7 @@ function WorkflowSection({ text }: { text: HomeText }) {
 								</a>
 							))}
 						</div>
-					</div>
+					</ScrollArea>
 					<div>
 						{workflowCommands.map((item, index) => (
 							<section
@@ -1377,14 +1380,16 @@ function CodePanel({
 					<HomeCopyButton value={copyValue} label={copyLabel} copiedLabel={copiedLabel} />
 				) : null}
 			</div>
-			<pre
-				className={[
-					"max-w-full overflow-x-auto p-4 font-mono text-sm leading-6 text-stone-200",
-					compact ? "whitespace-pre-wrap break-words" : "",
-				].join(" ")}
-			>
-				{code}
-			</pre>
+			<ScrollArea orientation="horizontal">
+				<pre
+					className={[
+						"max-w-full p-4 font-mono text-sm leading-6 text-stone-200",
+						compact ? "whitespace-pre-wrap break-words" : "",
+					].join(" ")}
+				>
+					{code}
+				</pre>
+			</ScrollArea>
 		</div>
 	);
 }

@@ -85,7 +85,7 @@ func TestChinaMirrorChildUsesPublicDefaultsWithoutSaving(t *testing.T) {
 		t.Fatal(err)
 	}
 	base := []string{"npm_config_registry=https://npm.internal/"}
-	result, err := Resolve(dir, WithChinaMirror(base))
+	result, err := Resolve(dir, append(base, ChinaMirrorEnv+"=1"))
 	if err != nil {
 		t.Fatal(err)
 	}

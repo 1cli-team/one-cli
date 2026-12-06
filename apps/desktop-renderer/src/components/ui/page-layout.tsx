@@ -3,6 +3,7 @@ import { AlertCircle, Search, type LucideIcon } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { cn } from "@/lib/utils";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 export function PageContent({
 	children,
@@ -18,15 +19,20 @@ export function PageContent({
 			{children}
 		</div>
 	);
-	return scroll ? <div className="h-full overflow-y-auto p-4 ud-md:p-6">{content}</div> : content;
+	return scroll ? (
+		<ScrollArea className="h-full" viewportProps={{ className: "p-4 ud-md:p-6" }}>
+			{content}
+		</ScrollArea>
+	) : (
+		content
+	);
 }
 
 export function PageTabList({ className, ...props }: ComponentProps<typeof Tabs.List>) {
 	return (
-		<Tabs.List
-			className={cn("flex gap-1 overflow-x-auto border-b border-border", className)}
-			{...props}
-		/>
+		<ScrollArea orientation="horizontal" className="border-b border-border">
+			<Tabs.List className={cn("flex gap-1", className)} {...props} />
+		</ScrollArea>
 	);
 }
 

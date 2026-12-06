@@ -3,7 +3,6 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useSessionSWRConfig } from "@/lib/desktop/cache";
-import { workspaceGroupsKey } from "@/api/workspace-groups";
 import { preserveEnvironment } from "@/features/environment-context/environment";
 import { Button } from "@/components/ui/button";
 import {
@@ -43,9 +42,9 @@ export function InitializeWorkspace({ workspace }: { workspace: WorkspaceRegistr
 		setError("");
 		try {
 			const result = await initializeWorkspace(workspace.entryId, name);
-			await Promise.all([mutate(workspacesKey), mutate(workspaceGroupsKey)]);
+			await mutate(workspacesKey);
 			setOpen(false);
-			navigate(preserveEnvironment(workspacePath(result.entryId, result.worktreeId), search));
+			navigate(preserveEnvironment(workspacePath(result.entryId), search));
 		} catch (error) {
 			setError((error as Error).message);
 		} finally {
@@ -120,10 +119,10 @@ export function InitializeWorkspace({ workspace }: { workspace: WorkspaceRegistr
 								disabled={busy}
 								onClick={() => setOpen(false)}
 							>
-								{t("git.cancel")}
+								{t("form.cancel")}
 							</Button>
 							<Button type="submit" disabled={busy}>
-								{busy ? t("git.working") : t("workspaces.initialize")}
+								{busy ? t("desktop.working") : t("workspaces.initialize")}
 							</Button>
 						</DialogFooter>
 					</form>

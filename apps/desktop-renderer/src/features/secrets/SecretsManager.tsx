@@ -404,7 +404,7 @@ export const SecretsManager: React.FC<{
 					{!showLoading && !showError && result.data && result.data.keys.length > 0 ? (
 						<>
 							<Table
-								containerClassName="min-h-0 overflow-auto rounded-lg border border-border bg-card"
+								containerClassName="rounded-lg border border-border bg-card"
 								className="min-w-[32rem] table-fixed"
 							>
 								<colgroup>

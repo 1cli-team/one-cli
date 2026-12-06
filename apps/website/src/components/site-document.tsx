@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { htmlLang, type Locale } from "@/i18n";
 import { defaultDescription, siteName, siteUrl } from "@/lib/seo";
 import "@/app/globals.css";
@@ -18,7 +19,11 @@ export const siteMetadata: Metadata = {
 export function SiteDocument({ locale, children }: { locale: Locale; children: ReactNode }) {
 	return (
 		<html lang={htmlLang[locale]} className="font-sans">
-			<body className="flex flex-col min-h-screen">{children}</body>
+			<body>
+				<ScrollArea className="h-dvh" viewportProps={{ id: "site-scroll-viewport" }}>
+					{children}
+				</ScrollArea>
+			</body>
 		</html>
 	);
 }

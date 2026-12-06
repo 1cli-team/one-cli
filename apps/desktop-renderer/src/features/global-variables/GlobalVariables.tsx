@@ -409,7 +409,7 @@ function VariableBrowser({ location }: { location: GlobalLocation }) {
 					<ErrorNotice>{error || message(detail.error)}</ErrorNotice>
 				)}
 				<Table
-					containerClassName="min-h-0 overflow-auto rounded-lg border border-border bg-card"
+					containerClassName="rounded-lg border border-border bg-card"
 					className="min-w-[32rem] table-fixed"
 				>
 					<colgroup>

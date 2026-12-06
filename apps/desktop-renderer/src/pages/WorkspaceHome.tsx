@@ -1,11 +1,9 @@
-import { workspaceGroupsKey } from "@/api/workspace-groups";
-import { useSessionSWRConfig } from "@/lib/desktop/cache";
 import { useSearchParams } from "react-router-dom";
 import { workspacePath } from "@/router/paths";
-import { OpenWorkspace } from "@/lib/desktop/OpenWorkspace";
+import { OpenWorkspace } from "@/features/workspace-navigation/OpenWorkspace";
 import { ProjectCard, ProjectCardGrid } from "@/components/ProjectCards";
 import { PageContent, PageHeader, PageToolbar, StatePanel } from "@/components/ui/page-layout";
-import { AlertTriangle, FolderGit2, FolderPlus, RefreshCw, Search, Trash2, X } from "lucide-react";
+import { AlertTriangle, Folder, FolderPlus, RefreshCw, Search, Trash2, X } from "lucide-react";
 import type React from "react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -32,10 +30,6 @@ import {
 } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import {
-	isGitRepositoryWithoutManifest,
-	workspaceDisplayStatus,
-} from "@/features/workspace-navigation/workspace-status";
 import { useToast } from "@/hooks/useToast";
 import type { WorkspaceRegistryEntry } from "@/types/api";
 
@@ -47,22 +41,22 @@ const WorkspaceCard: React.FC<{ workspace: WorkspaceRegistryEntry; onForget(): v
 	const countUnavailable =
 		(workspace.status === "missing" || workspace.status === "invalid") &&
 		workspace.projectCount === 0;
-	const status = workspaceDisplayStatus(workspace);
+	const { status } = workspace;
 	const forgetLabel = t("workspaces.forget.action", { name: workspace.name });
 	return (
 		<ProjectCard
 			to={workspacePath(workspace.entryId)}
-			icon={FolderGit2}
+			icon={Folder}
 			title={workspace.name}
 			summary={
 				<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-					<span>
-						{isGitRepositoryWithoutManifest(workspace)
-							? t("git.repository")
-							: countUnavailable
+					{status !== "uninitialized" && (
+						<span>
+							{countUnavailable
 								? `— ${t("workspaces.home.projects", { count: 0 })}`
 								: t("workspaces.home.projectCount", { count: workspace.projectCount })}
-					</span>
+						</span>
+					)}
 					{status !== "ready" && (
 						<Badge
 							variant={status === "invalid" ? "error" : status === "missing" ? "muted" : "warning"}
@@ -92,7 +86,6 @@ export const WorkspaceHome: React.FC = () => {
 	const { t } = useTranslation();
 	const toast = useToast();
 	const registry = useSWR(workspacesKey, getWorkspaces);
-	const { mutate } = useSessionSWRConfig();
 	const [searchParams, setSearchParams] = useSearchParams();
 	const query = searchParams.get("q") ?? "";
 	function setQuery(value: string) {
@@ -143,7 +136,6 @@ export const WorkspaceHome: React.FC = () => {
 						: current,
 				{ revalidate: false },
 			);
-			await mutate(workspaceGroupsKey, undefined, { revalidate: true, throwOnError: false });
 			toast.success(t("workspaces.forget.done", { name: workspaceToForget.name }));
 			setWorkspaceToForget(null);
 		} catch (error) {

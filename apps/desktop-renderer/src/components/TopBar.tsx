@@ -1,5 +1,3 @@
-import useSWR from "swr";
-import { getWorkspaceGroups, workspaceGroupsKey } from "@/api/workspace-groups";
 import { Menu, MoonStar, SunMedium } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useMatch } from "react-router-dom";
@@ -17,50 +15,21 @@ import { EnvironmentLink } from "@/features/environment-context/EnvironmentLink"
 import { EnvironmentSelector } from "@/features/environment-context/EnvironmentSelector";
 import { useWorkspace } from "@/features/workspace-navigation/useWorkspace";
 import { useThemeStore } from "@/lib/stores/theme";
-import { WorktreeSelector } from "@/features/workspace-navigation/WorktreeSelector";
 import { workspacePath } from "@/router/paths";
 export { ManifestSaveControl } from "@/features/manifest-draft/ManifestSaveControl";
 
 export function TopBar({ homeTo, onOpenNavigation }: { homeTo: string; onOpenNavigation(): void }) {
 	const { t } = useTranslation();
 	const { mode, toggle } = useThemeStore();
-	const { pathname, search } = useLocation();
-	const groupMatch = useMatch("/projects/:groupId/*");
-	const groupId = groupMatch?.params.groupId || new URLSearchParams(search).get("group");
-	const groups = useSWR(groupId ? workspaceGroupsKey : null, getWorkspaceGroups, {
-		revalidateOnFocus: true,
-	});
-	const group = groups.data?.groups.find((item) => item.id === groupId);
+	const { pathname } = useLocation();
 	const match = useMatch("/workspaces/:entryId/*");
 	const settingsMatch = useMatch("/settings/*");
-	const baseWorktreesMatch = useMatch("/workspaces/:entryId/git/worktrees");
-	const checkoutWorktreesMatch = useMatch(
-		"/workspaces/:entryId/worktrees/:worktreeId/git/worktrees",
-	);
-	const worktreesMatch = baseWorktreesMatch || checkoutWorktreesMatch;
-	const baseVariablesMatch = useMatch("/workspaces/:entryId/environment-variables/:projectName?");
-	const checkoutVariablesMatch = useMatch(
-		"/workspaces/:entryId/worktrees/:worktreeId/environment-variables/:projectName?",
-	);
-	const variablesMatch = baseVariablesMatch || checkoutVariablesMatch;
-	const knowledgeMatch = useMatch("/workspaces/:entryId/knowledge");
-	const checkoutKnowledgeMatch = useMatch("/workspaces/:entryId/worktrees/:worktreeId/knowledge");
-	const workspacePageTitle = worktreesMatch
-		? t("git.title")
-		: variablesMatch
-			? t("navigation.environmentVariables")
-			: knowledgeMatch || checkoutKnowledgeMatch
-				? t("openviking.title")
-				: undefined;
+	const variablesMatch = useMatch("/workspaces/:entryId/environment-variables/:projectName?");
+	const workspacePageTitle = variablesMatch ? t("navigation.environmentVariables") : undefined;
 	const { workspace, overview, available } = useWorkspace(match?.params.entryId);
 	const themeLabel = t(mode === "light" ? "sidebar.themeToDark" : "sidebar.themeToLight");
 	const titles: Record<string, string> = {
-		"/settings/linear": t("linear.settings"),
-		"/settings/gateway": t("gateway.settings"),
-		"/settings/openviking": t("openviking.settings"),
-		"/settings/code-hosts": t("codeHosts.settings"),
-		"/gateway": t("gateway.monitor"),
-		"/": t("groups.title"),
+		"/": t("workspaces.home.title"),
 		"/workspaces": t("workspaces.home.title"),
 		"/settings/credentials": t("global.title"),
 		"/settings": t("sidebar.settings"),
@@ -85,14 +54,7 @@ export function TopBar({ homeTo, onOpenNavigation }: { homeTo: string; onOpenNav
 							<>
 								<BreadcrumbItem>
 									<BreadcrumbLink asChild>
-										<EnvironmentLink to={homeTo}>
-											{group?.name ??
-												t(
-													homeTo.startsWith("/workspaces")
-														? "groups.allWorkspaces"
-														: "groups.allProjects",
-												)}
-										</EnvironmentLink>
+										<EnvironmentLink to={homeTo}>{t("navigation.allWorkspaces")}</EnvironmentLink>
 									</BreadcrumbLink>
 								</BreadcrumbItem>
 								<BreadcrumbSeparator />
@@ -120,18 +82,6 @@ export function TopBar({ homeTo, onOpenNavigation }: { homeTo: string; onOpenNav
 									</>
 								)}
 							</>
-						) : groupMatch ? (
-							<>
-								<BreadcrumbItem>
-									<BreadcrumbLink asChild>
-										<EnvironmentLink to="/">{t("groups.title")}</EnvironmentLink>
-									</BreadcrumbLink>
-								</BreadcrumbItem>
-								<BreadcrumbSeparator />
-								<BreadcrumbItem>
-									<BreadcrumbPage>{group?.name ?? t("groups.title")}</BreadcrumbPage>
-								</BreadcrumbItem>
-							</>
 						) : settingsMatch && pathname !== "/settings" ? (
 							<>
 								<BreadcrumbItem>
@@ -156,7 +106,6 @@ export function TopBar({ homeTo, onOpenNavigation }: { homeTo: string; onOpenNav
 				{match && available && (
 					<EnvironmentSelector environments={overview.data?.workspace?.environments} />
 				)}
-				{match?.params.entryId && <WorktreeSelector entryId={match.params.entryId} />}
 				<div className="flex items-center gap-1">
 					<LanguageSwitcher />
 					<Button

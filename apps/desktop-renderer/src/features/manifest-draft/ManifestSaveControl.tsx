@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { ErrorNotice } from "@/components/ui/page-layout";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
 import { useManifestDraftStore } from "@/features/manifest-draft/manifest-draft-store";
 import {
@@ -112,7 +113,11 @@ export const ManifestSaveControl: React.FC<{ entryId: string }> = ({ entryId }) 
 			</Button>
 
 			<AlertDialog open={open} onOpenChange={(next) => !saving && setOpen(next)}>
-				<AlertDialogContent size="wide" className="max-h-[92dvh] flex flex-col">
+				<AlertDialogContent
+					size="wide"
+					className="[--dialog-content-height:92dvh]"
+					contentClassName="flex max-h-(--dialog-content-height) flex-col"
+				>
 					<AlertDialogHeader>
 						<div className="flex items-start gap-3">
 							<div className="mt-0.5 grid size-6 shrink-0 place-items-center text-muted-foreground">
@@ -155,9 +160,10 @@ export const ManifestSaveControl: React.FC<{ entryId: string }> = ({ entryId }) 
 								</span>
 							))}
 					</div>
-					<div
-						ref={diffViewport}
-						className="min-h-0 flex-1 overflow-auto rounded-lg border border-border bg-background font-mono text-xs leading-5"
+					<ScrollArea
+						orientation="both"
+						viewportProps={{ ref: diffViewport }}
+						className="flex-auto rounded-lg border border-border bg-background font-mono text-xs leading-5"
 					>
 						{previewing ? (
 							<div className="flex min-h-40 items-center justify-center gap-2 text-muted-foreground">
@@ -194,7 +200,7 @@ export const ManifestSaveControl: React.FC<{ entryId: string }> = ({ entryId }) 
 								</div>
 							</div>
 						) : null}
-					</div>
+					</ScrollArea>
 
 					{error ? (
 						<ErrorNotice

@@ -3,6 +3,7 @@ import { XIcon } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
@@ -41,12 +42,14 @@ function DialogContent({
 	className,
 	children,
 	placement = "center",
+	scroll = true,
 	showCloseButton = true,
 	onOpenAutoFocus,
 	onCloseAutoFocus,
 	...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
 	placement?: "center" | "right";
+	scroll?: boolean;
 	showCloseButton?: boolean;
 }) {
 	const { t } = useTranslation();
@@ -80,7 +83,7 @@ function DialogContent({
 					}
 				}}
 				className={cn(
-					"fixed z-50 grid w-full gap-4 overflow-y-auto border border-border bg-card p-6 shadow-lg duration-200 ease-ui outline-none",
+					"fixed z-50 grid w-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden border border-border bg-card shadow-lg duration-200 ease-ui outline-none",
 					placement === "right"
 						? "inset-y-0 right-0 content-start rounded-none data-[state=closed]:slide-out-to-right data-[state=closed]:ease-in data-[state=open]:slide-in-from-right data-[state=open]:ease-out motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=open]:animate-in"
 						: "top-1/2 left-1/2 max-h-[calc(100dvh-4rem)] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 ud-sm:max-w-[37.5rem]",
@@ -88,7 +91,13 @@ function DialogContent({
 				)}
 				{...props}
 			>
-				{children}
+				{scroll ? (
+					<ScrollArea>
+						<div className="grid min-w-0 gap-4 p-6">{children}</div>
+					</ScrollArea>
+				) : (
+					children
+				)}
 				{showCloseButton && (
 					<DialogPrimitive.Close
 						data-slot="dialog-close"

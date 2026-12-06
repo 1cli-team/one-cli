@@ -2,44 +2,22 @@ import { DesktopSettings } from "@/lib/desktop/DesktopSettings";
 import { AlertTriangle, ArrowLeft, FolderX, RefreshCw } from "lucide-react";
 import type React from "react";
 import { useTranslation } from "react-i18next";
-import {
-	Navigate,
-	type RouteObject,
-	useLocation,
-	useMatch,
-	useParams,
-	useNavigate,
-} from "react-router-dom";
+import { Navigate, type RouteObject, useLocation, useMatch, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { PageContent, PageHeader, StatePanel } from "@/components/ui/page-layout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EnvironmentLink } from "@/features/environment-context/EnvironmentLink";
-import { OpenVikingSettings } from "@/features/openviking/OpenVikingSettings";
-import { KnowledgePage } from "@/features/openviking/KnowledgePage";
 import { Overview } from "@/pages/Overview";
 import { App } from "@/App";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { useWorkspace } from "@/features/workspace-navigation/useWorkspace";
 import { WorkspaceOverview } from "@/features/workspace-navigation/WorkspaceOverview";
-import {
-	legacyWorkspaceLocation,
-	workspaceContext,
-	workspacePath,
-	workspaceVariablesPath,
-} from "./paths";
+import { legacyWorkspaceLocation, workspacePath, workspaceVariablesPath } from "./paths";
 import { AccountSettings } from "@/features/infisical-session/AccountSettings";
 import { GlobalVariables } from "@/features/global-variables/GlobalVariables";
-import { CodeHostSettings } from "@/features/code-hosts/CodeHostSettings";
-import { GatewaySettings } from "@/features/gateway/GatewaySettings";
-import { GatewayMonitor } from "@/features/gateway/GatewayMonitor";
-import { LinearSettings } from "@/features/linear/LinearSettings";
-import { IssuesPage } from "@/features/linear/IssuesPage";
 
-import { AddWorkspaceDialog } from "@/features/workspace-navigation/AddWorkspaceDialog";
-import { useState } from "react";
-import { Worktrees } from "@/features/git/Worktrees";
+import { OpenWorkspace } from "@/features/workspace-navigation/OpenWorkspace";
 import { preserveEnvironment } from "@/features/environment-context/environment";
-import { WorkspaceGroupsPage } from "@/features/workspace-groups/WorkspaceGroupsPage";
 import { WorkspaceHome } from "@/pages/WorkspaceHome";
 import type { WorkspaceRegistryEntry } from "@/types/api";
 
@@ -56,7 +34,7 @@ const NotFoundRoute: React.FC = () => {
 				description={t("notFound.description")}
 			>
 				<Button asChild>
-					<EnvironmentLink to="/">
+					<EnvironmentLink to="/workspaces">
 						<ArrowLeft />
 						{t("workspaces.unknown.back")}
 					</EnvironmentLink>
@@ -72,16 +50,15 @@ const LegacySettingsRedirect: React.FC = () => {
 };
 
 const LegacyWorkspaceRedirect: React.FC = () => {
-	const { entryId = "", worktreeId, projectName } = useParams();
+	const { entryId = "", projectName } = useParams();
 	const { search } = useLocation();
-	const context = workspaceContext(entryId, worktreeId);
-	const location = legacyWorkspaceLocation(context, search);
+	const location = legacyWorkspaceLocation(entryId, search);
 	return (
 		<Navigate
 			replace
 			to={
 				projectName
-					? { ...location, pathname: workspaceVariablesPath(context, projectName) }
+					? { ...location, pathname: workspaceVariablesPath(entryId, projectName) }
 					: location
 			}
 		/>
@@ -93,9 +70,7 @@ const LegacyGlobalRedirect: React.FC<{ to: string }> = ({ to }) => {
 	return <Navigate replace to={{ pathname: to, search }} />;
 };
 
-const WorkspaceRoute: React.FC<{ view?: "overview" | "variables" | "knowledge" }> = ({
-	view = "overview",
-}) => {
+const WorkspaceRoute: React.FC<{ view?: "overview" | "variables" }> = ({ view = "overview" }) => {
 	const { entryId = "", projectName } = useParams();
 	const { search } = useLocation();
 	const { registry, workspace, overview, contextEntryId, available } = useWorkspace(entryId);
@@ -133,16 +108,6 @@ const WorkspaceRoute: React.FC<{ view?: "overview" | "variables" | "knowledge" }
 				<WorkspaceStatusPage workspace={workspace} />
 			</WorkspaceStateLayout>
 		);
-	if (view === "knowledge") {
-		if (workspace.status === "identity-conflict") {
-			return (
-				<WorkspaceStateLayout>
-					<WorkspaceStatusPage workspace={workspace} />
-				</WorkspaceStateLayout>
-			);
-		}
-		return <KnowledgePage key={contextEntryId} entryId={contextEntryId} />;
-	}
 	if (overview.error)
 		return (
 			<WorkspaceStateLayout>
@@ -209,9 +174,6 @@ const WorkspaceRegistryError: React.FC<{ onRetry(): void }> = ({ onRetry }) => {
 
 const WorkspaceStatusPage: React.FC<{ workspace: WorkspaceRegistryEntry }> = ({ workspace }) => {
 	const { t } = useTranslation();
-	const { search } = useLocation();
-	const [relocating, setRelocating] = useState(false);
-	const navigate = useNavigate();
 	return (
 		<>
 			<PageHeader
@@ -225,30 +187,9 @@ const WorkspaceStatusPage: React.FC<{ workspace: WorkspaceRegistryEntry }> = ({ 
 				description={t(`workspaces.state.${workspace.status}.description`)}
 			>
 				<p className="w-full text-xs text-muted-foreground">{t("workspaces.forget.pageHint")}</p>
-				{workspace.gitCommonDir && (
-					<Button variant="outline" asChild>
-						<EnvironmentLink to={`${workspacePath(workspace.entryId)}/git/worktrees`}>
-							{t("git.title")}
-						</EnvironmentLink>
-					</Button>
-				)}
-				{workspace.status === "missing" && (
-					<Button variant="outline" onClick={() => setRelocating(true)}>
-						{t("git.locateRepository")}
-					</Button>
-				)}
-				{relocating && (
-					<AddWorkspaceDialog
-						workspace={workspace}
-						onClose={() => setRelocating(false)}
-						onSaved={(entry) => {
-							setRelocating(false);
-							navigate(preserveEnvironment(workspacePath(entry.entryId, entry.worktreeId), search));
-						}}
-					/>
-				)}
+				{workspace.status === "missing" && <OpenWorkspace workspace={workspace} />}
 				<Button asChild variant="outline">
-					<EnvironmentLink to="/">
+					<EnvironmentLink to="/workspaces">
 						<ArrowLeft />
 						{t("workspaces.unknown.back")}
 					</EnvironmentLink>
@@ -290,7 +231,7 @@ const UnknownWorkspace: React.FC = () => {
 			description={t("workspaces.unknown.description")}
 		>
 			<Button asChild variant="outline">
-				<EnvironmentLink to="/">{t("workspaces.unknown.back")}</EnvironmentLink>
+				<EnvironmentLink to="/workspaces">{t("workspaces.unknown.back")}</EnvironmentLink>
 			</Button>
 		</StatePanel>
 	);
@@ -304,12 +245,10 @@ export const routes: RouteObject[] = [
 			</ErrorBoundary>
 		),
 		children: [
-			{ index: true, element: <WorkspaceGroupsPage /> },
-			{ path: "projects/:groupId", element: <WorkspaceGroupsPage /> },
-			{ path: "projects/:groupId/issues", element: <IssuesPage /> },
+			{ index: true, element: <LegacyGlobalRedirect to="/workspaces" /> },
+			{ path: "projects/:id", element: <LegacyGlobalRedirect to="/workspaces" /> },
 			{ path: "workspaces", element: <WorkspaceHome /> },
-			{ path: "gateway", element: <GatewayMonitor /> },
-			{ path: "git/repositories", element: <Navigate replace to="/" /> },
+			{ path: "git/repositories", element: <LegacyGlobalRedirect to="/workspaces" /> },
 			{ path: "git/repositories/:repositoryId", element: <LegacyRepositoryRedirect /> },
 			{ path: "credentials", element: <LegacyGlobalRedirect to="/settings/credentials" /> },
 			{
@@ -319,10 +258,6 @@ export const routes: RouteObject[] = [
 					{ path: "general", element: <AccountSettings /> },
 					{ path: "desktop", element: <DesktopSettings /> },
 					{ path: "credentials", element: <GlobalVariables /> },
-					{ path: "linear", element: <LinearSettings /> },
-					{ path: "gateway", element: <GatewaySettings /> },
-					{ path: "openviking", element: <OpenVikingSettings /> },
-					{ path: "code-hosts", element: <CodeHostSettings /> },
 					{ path: ":domain/:backend", element: <LegacySettingsRedirect /> },
 				],
 			},
@@ -335,20 +270,6 @@ export const routes: RouteObject[] = [
 						path: "environment-variables/:projectName?",
 						element: <WorkspaceRoute view="variables" />,
 					},
-					{ path: "git/worktrees", element: <Worktrees /> },
-					{ path: "knowledge", element: <WorkspaceRoute view="knowledge" /> },
-					{ path: "issues", element: <IssuesPage /> },
-					{ path: "worktrees/:worktreeId", element: <WorkspaceRoute /> },
-					{
-						path: "worktrees/:worktreeId/projects/:projectName",
-						element: <LegacyWorkspaceRedirect />,
-					},
-					{
-						path: "worktrees/:worktreeId/environment-variables/:projectName?",
-						element: <WorkspaceRoute view="variables" />,
-					},
-					{ path: "worktrees/:worktreeId/git/worktrees", element: <Worktrees /> },
-					{ path: "worktrees/:worktreeId/knowledge", element: <WorkspaceRoute view="knowledge" /> },
 				],
 			},
 			{ path: "workspace/:entryId", element: <LegacyWorkspaceRedirect /> },
@@ -368,5 +289,5 @@ function LegacyRepositoryRedirect() {
 		return (
 			<PageContent>{registry.isLoading ? <WorkspaceLoading /> : <UnknownWorkspace />}</PageContent>
 		);
-	return <Navigate replace to={`${workspacePath(contextEntryId)}/git/worktrees`} />;
+	return <Navigate replace to={workspacePath(contextEntryId)} />;
 }

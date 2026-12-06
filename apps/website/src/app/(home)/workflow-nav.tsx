@@ -25,6 +25,9 @@ export function WorkflowSidebarNav({ items }: { items: WorkflowNavItem[] }) {
 	const [activeSlug, setActiveSlug] = useState(items[0]?.slug ?? "");
 
 	useEffect(() => {
+		const viewport = document.getElementById("site-scroll-viewport");
+		if (!viewport) return;
+
 		const updateActiveSlug = () => {
 			let nextSlug = items[0]?.slug ?? "";
 
@@ -41,11 +44,11 @@ export function WorkflowSidebarNav({ items }: { items: WorkflowNavItem[] }) {
 		};
 
 		updateActiveSlug();
-		window.addEventListener("scroll", updateActiveSlug, { passive: true });
+		viewport.addEventListener("scroll", updateActiveSlug, { passive: true });
 		window.addEventListener("hashchange", updateActiveSlug);
 
 		return () => {
-			window.removeEventListener("scroll", updateActiveSlug);
+			viewport.removeEventListener("scroll", updateActiveSlug);
 			window.removeEventListener("hashchange", updateActiveSlug);
 		};
 	}, [items]);
