@@ -229,6 +229,9 @@ func (s *Service) AddProject(
 
 func enclosingWorkspace(targetDir string) string {
 	current := filepath.Clean(targetDir)
+	if abs, err := filepath.Abs(current); err == nil {
+		current = abs
+	}
 	for {
 		if workspace.HasManifest(current) {
 			return current

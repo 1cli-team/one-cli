@@ -39,6 +39,10 @@ type InitInput struct {
 	// Session pins all remote work to the caller's snapshot. When omitted, Init
 	// captures the current session once before contacting Infisical.
 	Session *session.Session
+	// ProjectVerified indicates the caller already verified project metadata and
+	// environment access (e.g. via ProjectWithSession), avoiding a redundant
+	// secret listing that would pull root plaintext values into memory.
+	ProjectVerified bool
 	// BeforeWrite rejects stale Dashboard requests after remote work and before
 	// publishing any local changes. The caller holds the manifest lock.
 	BeforeWrite func() error
@@ -138,8 +142,10 @@ func Init(ctx context.Context, projectRoot string, in InitInput) (*InitResult, e
 		created = true
 	} else if !in.SkipVerify {
 		// Branch 1 / Branch-2-rewrite: validate the explicit / cached id.
-		if err := client.VerifyProjectExists(cfg.DefaultEnvOrFallback()); err != nil {
-			return nil, err
+		if !in.ProjectVerified {
+			if err := client.VerifyProjectExists(cfg.DefaultEnvOrFallback()); err != nil {
+				return nil, err
+			}
 		}
 		authStatus = "verified"
 	}

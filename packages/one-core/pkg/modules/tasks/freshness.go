@@ -61,6 +61,14 @@ func patternTimes(directory, pattern string) ([]time.Time, error) {
 		if err != nil {
 			return err
 		}
+		if entry.IsDir() && path != root {
+			switch entry.Name() {
+			case ".git", "node_modules":
+				if !strings.Contains(filepath.ToSlash(absolute), "/"+entry.Name()+"/") && !strings.HasSuffix(filepath.ToSlash(absolute), "/"+entry.Name()) {
+					return filepath.SkipDir
+				}
+			}
+		}
 		if expression.MatchString(filepath.ToSlash(path)) || !strings.ContainsAny(absolute, "*?[") {
 			info, err := entry.Info()
 			if err != nil {

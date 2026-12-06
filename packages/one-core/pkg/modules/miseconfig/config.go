@@ -380,9 +380,20 @@ var goToolchain = regexp.MustCompile(`(?m)^toolchain\s+go(\d+\.\d+\.\d+)\s*$`)
 
 func compareVersions(a, b string) int {
 	aa, bb := strings.Split(a, "."), strings.Split(b, ".")
+	part := func(parts []string, index int) int {
+		if index >= len(parts) {
+			return 0
+		}
+		raw := parts[index]
+		digits := 0
+		for digits < len(raw) && raw[digits] >= '0' && raw[digits] <= '9' {
+			digits++
+		}
+		v, _ := strconv.Atoi(raw[:digits])
+		return v
+	}
 	for i := range 3 {
-		x, _ := strconv.Atoi(aa[i])
-		y, _ := strconv.Atoi(bb[i])
+		x, y := part(aa, i), part(bb, i)
 		if x < y {
 			return -1
 		}

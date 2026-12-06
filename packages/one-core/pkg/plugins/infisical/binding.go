@@ -85,6 +85,7 @@ func (p *Plugin) BindWorkspace(ctx context.Context, input environment.BindWorksp
 		if !contains(initInput.Environments, "dev") {
 			return nil, i18n.Errorf("manifest.dev_required")
 		}
+		initInput.ProjectVerified = true
 	}
 	result, err := remote.Init(ctx, projectRoot, initInput)
 	if err != nil {

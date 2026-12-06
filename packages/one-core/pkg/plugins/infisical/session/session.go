@@ -192,7 +192,10 @@ func Request(ctx context.Context, s *Session, method, path string, body io.Reade
 		}
 		return networkFailure(req, e)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+		_ = resp.Body.Close()
+	}()
 	if resp.StatusCode == 401 {
 		return &requestFailure{cause: cliErrors.New(cliErrors.INFISICAL_AUTH_FAILED, i18n.T("infisical.relogin")), key: "infisical.relogin"}
 	}

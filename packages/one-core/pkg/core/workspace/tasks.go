@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -44,6 +45,9 @@ func DiscoverTasks(root string, p Project, read func(string) ([]byte, error)) ([
 		if err != nil {
 			return nil, err
 		}
+		if raw == nil {
+			return nil, os.ErrNotExist
+		}
 		var pkg struct {
 			Scripts        map[string]string `json:"scripts"`
 			PackageManager string            `json:"packageManager"`
@@ -64,6 +68,9 @@ func DiscoverTasks(root string, p Project, read func(string) ([]byte, error)) ([
 		raw, err := read(source)
 		if err != nil {
 			return nil, err
+		}
+		if raw == nil {
+			return nil, os.ErrNotExist
 		}
 		project, err := ParsePythonProject(raw)
 		if err != nil {
@@ -164,7 +171,9 @@ func DiscoverTasks(root string, p Project, read func(string) ([]byte, error)) ([
 				tasks = append(tasks, nested...)
 			}
 			for i := range tasks {
-				tasks[i].Inputs = append(tasks[i].Inputs, file)
+				if !slices.Contains(tasks[i].Inputs, file) {
+					tasks[i].Inputs = append(tasks[i].Inputs, file)
+				}
 			}
 			return tasks, nil
 		}

@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
 
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
@@ -17,9 +16,6 @@ import (
 // session and returns the ID and name accepted by Infisical.
 func (c *Client) CreateProjectContext(ctx context.Context, projectName string) (string, string, error) {
 	token := c.accessToken
-	if token == "" && c.sdk != nil {
-		token = c.sdk.Auth().GetAccessToken()
-	}
 	if token == "" {
 		return "", "", cliErrors.New(cliErrors.INFISICAL_AUTH_FAILED,
 			i18n.T("infisical.token_missing"))
@@ -43,7 +39,7 @@ func (c *Client) CreateProjectContext(ctx context.Context, projectName string) (
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("User-Agent", "one-cli/"+clientVersion)
 
-	httpClient := &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	httpClient := &http.Client{Transport: sharedHTTPTransport, Timeout: remoteRequestTimeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := httpClient.Do(req)
 	if err != nil {
 		if isNetworkError(err) {

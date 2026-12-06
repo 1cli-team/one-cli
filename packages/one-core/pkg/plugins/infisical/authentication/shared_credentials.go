@@ -160,13 +160,13 @@ func (s *SharedCredentialsService) start(ctx context.Context, current *session.S
 			return nil
 		})
 		if publishErr != nil {
+			latest, reqErr := session.Require()
 			s.mu.Lock()
-			defer s.mu.Unlock()
-			latest, err := session.Require()
-			if generation == s.generation && err == nil && sameIdentity(latest.Info, current.Info) && latest.Token == current.Token {
+			if generation == s.generation && reqErr == nil && sameIdentity(latest.Info, current.Info) && latest.Token == current.Token {
 				s.state = preparationResult(nil, publishErr)
 				s.failure = publishErr
 			}
+			s.mu.Unlock()
 		}
 	}()
 }

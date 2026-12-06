@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	sdk "github.com/infisical/go-sdk"
+	secretsapi "github.com/infisical/go-sdk/packages/api/secrets"
 	"github.com/infisical/go-sdk/packages/models"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/localdb"
@@ -154,36 +154,36 @@ func ValidateGlobalPath(raw string) (string, error) {
 	}
 	return path.Clean(raw), nil
 }
-func globalClient(ctx context.Context, env string) (*Client, *GlobalLocation, string, error) {
+func globalClient(ctx context.Context, env string) (*Client, *GlobalLocation, *RemoteProject, string, error) {
 	s, e := session.Require()
 	if e != nil {
-		return nil, nil, "", e
+		return nil, nil, nil, "", e
 	}
 	location, e := LoadGlobalLocation()
 	if e != nil {
-		return nil, nil, "", e
+		return nil, nil, nil, "", e
 	}
 	if location == nil {
-		return nil, nil, "", i18n.Errorf("global.location_required")
+		return nil, nil, nil, "", i18n.Errorf("global.location_required")
 	}
 	if location.SiteURL != s.SiteURL || location.UserID != s.UserID || (s.OrganizationID != "" && location.OrganizationID != s.OrganizationID) {
-		return nil, nil, "", i18n.Errorf("global.location_mismatch")
+		return nil, nil, nil, "", i18n.Errorf("global.location_mismatch")
 	}
 	p, e := projectFor(ctx, s, location.ProjectID)
 	if e != nil {
-		return nil, nil, "", e
+		return nil, nil, nil, "", e
 	}
 	if p.OrganizationID != location.OrganizationID {
-		return nil, nil, "", i18n.Errorf("global.organization_changed")
+		return nil, nil, nil, "", i18n.Errorf("global.organization_changed")
 	}
 	if env == "" {
 		env = location.DefaultEnvironment
 	}
 	if e = validateRemoteEnvironment(p, env); e != nil {
-		return nil, nil, "", e
+		return nil, nil, nil, "", e
 	}
 	c, e := NewClient(ctx, &WorkspaceConfig{SiteURL: s.SiteURL, ProjectID: p.ID}, &Credentials{AccessToken: s.Token})
-	return c, location, env, e
+	return c, location, p, env, e
 }
 
 type GlobalEntry struct {
@@ -203,17 +203,17 @@ func ListGlobal(ctx context.Context, env, folder string) (*GlobalListing, error)
 	if e != nil {
 		return nil, e
 	}
-	c, l, env, e := globalClient(ctx, env)
+	c, l, _, env, e := globalClient(ctx, env)
 	if e != nil {
 		return nil, e
 	}
-	dirs, e := c.sdk.Folders().List(sdk.ListFoldersOptions{ProjectID: l.ProjectID, Environment: env, Path: folder})
+	dirs, e := c.listFolders(env, folder)
 	if e != nil {
-		return nil, mapAPIError(e)
+		return nil, e
 	}
-	values, e := c.sdk.Secrets().List(sdk.ListSecretsOptions{ProjectID: l.ProjectID, Environment: env, SecretPath: folder, Recursive: false, ExpandSecretReferences: false})
+	values, e := c.listSecrets(env, folder, false, false)
 	if e != nil {
-		return nil, mapAPIError(e)
+		return nil, e
 	}
 	result := &GlobalListing{Location: l, Environment: env, Path: folder, Folders: []string{}, Variables: []GlobalEntry{}}
 	for _, d := range dirs {
@@ -237,7 +237,7 @@ func GlobalSecret(ctx context.Context, action, env, folder, key, value string) (
 	if e != nil {
 		return nil, e
 	}
-	c, _, env, e := globalClient(ctx, env)
+	c, _, _, env, e := globalClient(ctx, env)
 	if e != nil {
 		return nil, e
 	}
@@ -270,12 +270,17 @@ func CreateGlobalFolder(ctx context.Context, env, folder, name string) error {
 	if e != nil {
 		return e
 	}
-	c, l, env, e := globalClient(ctx, env)
+	c, _, _, env, e := globalClient(ctx, env)
 	if e != nil {
 		return e
 	}
-	_, e = c.sdk.Folders().Create(sdk.CreateFolderOptions{ProjectID: l.ProjectID, Environment: env, Path: folder, Name: name})
-	return mapAPIError(e)
+	if e = c.createFolder(env, folder, name); e != nil {
+		if c.ctx.Err() != nil {
+			return c.ctx.Err()
+		}
+		return mapAPIError(e)
+	}
+	return nil
 }
 func GlobalValues(ctx context.Context, env, folder string, keys []string) (map[string]string, error) {
 	if env == "" || folder == "" {
@@ -285,7 +290,7 @@ func GlobalValues(ctx context.Context, env, folder string, keys []string) (map[s
 	if e != nil {
 		return nil, e
 	}
-	c, l, env, e := globalClient(ctx, env)
+	c, _, _, env, e := globalClient(ctx, env)
 	if e != nil {
 		return nil, e
 	}
@@ -304,9 +309,9 @@ func GlobalValues(ctx context.Context, env, folder string, keys []string) (map[s
 		}
 		return vars, nil
 	}
-	values, e := c.sdk.Secrets().List(sdk.ListSecretsOptions{ProjectID: l.ProjectID, Environment: env, SecretPath: folder, Recursive: false, ExpandSecretReferences: false})
+	values, e := c.listSecrets(env, folder, false, false)
 	if e != nil {
-		return nil, mapAPIError(e)
+		return nil, e
 	}
 	for _, v := range values {
 		vars[v.SecretKey] = v.SecretValue
@@ -315,20 +320,20 @@ func GlobalValues(ctx context.Context, env, folder string, keys []string) (map[s
 }
 
 func (c *Client) retrieveGlobalSecret(env, folder, key string) (*models.Secret, error) {
-	v, err := c.sdk.Secrets().Retrieve(sdk.RetrieveSecretOptions{ProjectID: c.cfg.ProjectID, Environment: env, SecretPath: folder, SecretKey: key, ExpandSecretReferences: false})
+	res, err := secretsapi.CallRetrieveSecretV3(nil, c.http, secretsapi.RetrieveSecretV3RawRequest{ProjectID: c.cfg.ProjectID, Environment: env, SecretPath: folder, SecretKey: key, ExpandSecretReferences: false})
 	if err != nil {
+		if c.ctx.Err() != nil {
+			return nil, c.ctx.Err()
+		}
 		return nil, mapAPIError(err)
 	}
+	v := res.Secret
 	return &v, nil
 }
 func GlobalSummary(ctx context.Context) (*GlobalLocation, []RemoteEnvironment, error) {
-	_, location, _, err := globalClient(ctx, "")
+	_, location, project, _, err := globalClient(ctx, "")
 	if err != nil {
 		return nil, nil, err
 	}
-	p, err := Project(ctx, location.ProjectID)
-	if err != nil {
-		return nil, nil, err
-	}
-	return location, p.Environments, nil
+	return location, project.Environments, nil
 }

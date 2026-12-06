@@ -24,6 +24,9 @@ func newLogWriter(s *logStore) *logWriter {
 	s.writers = append(s.writers, w)
 	return w
 }
+
+const maxPendingLineBytes = 16 << 10
+
 func (w *logWriter) Write(b []byte) (int, error) {
 	n := len(b)
 	for len(b) > 0 {
@@ -43,6 +46,15 @@ func (w *logWriter) Write(b []byte) (int, error) {
 	}
 	if len(w.pending) > 0 {
 		line, _ := w.render()
+		// Compact long carriage-return progress lines so repeated updates stay
+		// O(1) and cannot accumulate unbounded memory before a newline arrives.
+		if len(w.pending) > maxPendingLineBytes {
+			compacted := []byte(line.text)
+			if len(compacted) > maxPendingLineBytes {
+				compacted = compacted[len(compacted)-maxPendingLineBytes:]
+			}
+			w.pending = compacted
+		}
 		w.store.setPending(w, line)
 	} else {
 		w.store.setPending(w, logLine{})

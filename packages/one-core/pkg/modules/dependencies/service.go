@@ -303,17 +303,20 @@ func (s Service) prepareNode(ctx context.Context, in Input, fallback string) err
 			return err
 		}
 	}
-	before, err := nodeFingerprint(in, versions.String())
-	if err != nil {
-		return err
-	}
-	marker := fmt.Sprintf("node-dependencies/%x", sha256.Sum256([]byte(in.Root)))
-	previous, err := localdb.Get(ctx, marker)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	if !nativeCheck && string(previous) == before && nodeInstalled(in) {
-		return nil
+	var marker string
+	if !nativeCheck {
+		before, err := nodeFingerprint(in, versions.String())
+		if err != nil {
+			return err
+		}
+		marker = fmt.Sprintf("node-dependencies/%x", sha256.Sum256([]byte(in.Root)))
+		previous, err := localdb.Get(ctx, marker)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		if string(previous) == before && nodeInstalled(in) {
+			return nil
+		}
 	}
 	args := NodeInstallCommand(in.Root, manager)
 	if in.Development {

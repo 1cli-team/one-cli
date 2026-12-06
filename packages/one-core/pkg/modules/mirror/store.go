@@ -35,9 +35,20 @@ func loadSelection(raw []byte, err error) (*Config, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, wrapConfigReadError(err)
 	}
-	return decodeConfig(raw)
+	c, err := decodeConfig(raw)
+	if err != nil {
+		return nil, wrapConfigReadError(err)
+	}
+	return c, nil
+}
+func wrapConfigReadError(err error) error {
+	path, pathErr := Path()
+	if pathErr != nil || path == "" {
+		return err
+	}
+	return i18n.Errorf("mirror.config_read", path, err)
 }
 func decodeConfig(raw []byte) (*Config, error) {
 	var c Config

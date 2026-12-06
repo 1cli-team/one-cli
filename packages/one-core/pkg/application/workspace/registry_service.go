@@ -316,8 +316,40 @@ func registryRootDefinitelyMissingWithStat(root string, stat func(string) error)
 	volumeRoot := string(filepath.Separator)
 	if volume := filepath.VolumeName(root); volume != "" {
 		volumeRoot = volume + string(filepath.Separator)
+	} else if mountRoot := unixMountRoot(root); mountRoot != "" {
+		// On macOS/Linux, external and network mounts live under /Volumes, /mnt,
+		// /media, or /run/media rather than a separate VolumeName. Never prune an
+		// entry whose mount directory itself is currently unavailable.
+		volumeRoot = mountRoot
 	}
 	return stat(volumeRoot) == nil
+}
+
+func unixMountRoot(root string) string {
+	clean := filepath.ToSlash(filepath.Clean(root))
+	parts := strings.Split(strings.TrimPrefix(clean, "/"), "/")
+	if len(parts) < 2 {
+		return ""
+	}
+	switch parts[0] {
+	case "Volumes", "mnt":
+		if parts[1] == "" {
+			return ""
+		}
+		return filepath.FromSlash("/" + parts[0] + "/" + parts[1])
+	case "media":
+		if len(parts) >= 3 && parts[1] != "" && parts[2] != "" {
+			return filepath.FromSlash("/media/" + parts[1] + "/" + parts[2])
+		}
+		if parts[1] != "" {
+			return filepath.FromSlash("/media/" + parts[1])
+		}
+	case "run":
+		if len(parts) >= 4 && parts[1] == "media" && parts[2] != "" && parts[3] != "" {
+			return filepath.FromSlash("/run/media/" + parts[2] + "/" + parts[3])
+		}
+	}
+	return ""
 }
 
 // Resolve turns only an opaque registered entry ID into a trusted root and
