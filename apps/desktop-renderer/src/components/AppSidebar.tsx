@@ -256,6 +256,12 @@ function WorkspaceSidebar({ entryId, active }: { entryId: string; active: boolea
 							<span>{t("navigation.overview")}</span>
 						</EnvironmentNavLink>
 					</Button>
+					<Button variant="navigation" size="navigation-compact" asChild>
+						<EnvironmentNavLink to="/settings/credentials" end>
+							<KeyRound />
+							<span>{t("global.title")}</span>
+						</EnvironmentNavLink>
+					</Button>
 					{overview.error && (
 						<Button variant="outline" onClick={() => void overview.mutate()}>
 							{t("workspaces.retry")}
