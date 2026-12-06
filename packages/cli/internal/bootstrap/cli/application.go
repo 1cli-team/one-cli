@@ -83,17 +83,12 @@ func (app *Application) Execute(ctx context.Context, version string, args []stri
 	if isBareInvocation(args) {
 		root, err := workspace.ResolveProjectRoot("")
 		if err != nil {
-			return err
+			return emitError(err)
 		}
 		if workspace.HasManifest(root) {
 			summary, err := workspace.BuildSummary(root)
 			if err != nil {
-				var cliErr *output.Error
-				if errors.As(err, &cliErr) {
-					output.EmitError(cliErr)
-					return cliErr
-				}
-				return err
+				return emitError(err)
 			}
 			available := map[string]bool{}
 			if w, e := execution.ResolveWorkspaceScope(execution.NewScope(ctx, root)); e == nil {
@@ -181,8 +176,23 @@ func (app *Application) renderRootHelp() {
 }
 
 func isHelpInvocation(args []string) bool {
-	if first, _ := firstPositional(args); first == "" && len(args) > 0 && args[0] == "help" {
-		return true
+	first, hasFirst := firstPositional(args)
+	if !hasFirst {
+		for _, arg := range args {
+			if arg == "--" {
+				break
+			}
+			if arg == "help" || arg == "--help" || arg == "-h" || arg == "--version" || arg == "-v" {
+				return true
+			}
+		}
+		return false
+	}
+	// Passthrough commands (DisableFlagParsing) forward --help/-h to external
+	// child processes, so they must still run with SignalContext and lifecycle.
+	switch first {
+	case "skills", "mise", "hk":
+		return false
 	}
 	for _, arg := range args {
 		if arg == "--" {

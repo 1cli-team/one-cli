@@ -16,21 +16,32 @@ type browserSession struct {
 }
 
 func (s *browserSession) hasCookie(r *http.Request) bool {
-	cookie, err := r.Cookie(s.cookieName)
-	return err == nil && subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(s.token)) == 1
+	// Inspect every cookie matching cookieName so a sibling loopback service
+	// setting a more specific Path cannot shadow our session cookie (cookie tossing).
+	for _, cookie := range r.CookiesNamed(s.cookieName) {
+		if subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(s.token)) == 1 {
+			return true
+		}
+	}
+	return false
+}
+func setAPISecurityHeaders(w http.ResponseWriter) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Referrer-Policy", "no-referrer")
 }
 func (s *browserSession) exchange(w http.ResponseWriter, r *http.Request) {
+	setAPISecurityHeaders(w)
 	if r.Header.Get("Origin") != s.origin {
 		w.WriteHeader(http.StatusForbidden)
 		return
 	}
-	w.Header().Set("Cache-Control", "no-store")
 	var body struct {
 		Ticket string `json:"ticket"`
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 2048)
 	if err := decodeJSON(r, &body); err != nil {
-		w.WriteHeader(http.StatusBadRequest)
+		writeDecodeError(w, err)
 		return
 	}
 	s.mu.Lock()
@@ -45,7 +56,7 @@ func (s *browserSession) exchange(w http.ResponseWriter, r *http.Request) {
 }
 func (s *browserSession) authenticate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
+		setAPISecurityHeaders(w)
 		origin := r.Header.Get("Origin")
 		if (origin != "" && origin != s.origin) || (r.Method != http.MethodGet && r.Method != http.MethodHead && origin != s.origin) {
 			w.WriteHeader(http.StatusForbidden)

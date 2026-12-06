@@ -24,12 +24,16 @@ func dashboardFiles() http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
 			w.WriteHeader(http.StatusMethodNotAllowed)
 			return
 		}
 		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
 		if name != "" {
 			if info, err := fs.Stat(files, name); err == nil && !info.IsDir() {
+				if name == "index.html" {
+					w.Header().Set("Cache-Control", "no-cache")
+				}
 				static.ServeHTTP(w, r)
 				return
 			}
@@ -38,6 +42,7 @@ func dashboardFiles() http.Handler {
 				return
 			}
 		}
+		w.Header().Set("Cache-Control", "no-cache")
 		clone := r.Clone(r.Context())
 		clone.URL.Path = "/"
 		static.ServeHTTP(w, clone)

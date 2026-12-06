@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"net/http"
+	"strings"
 	"sync"
 
 	remote "github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical"
@@ -11,6 +12,7 @@ import (
 func registerSessionRoutes(mux *http.ServeMux, opts MuxOpts) {
 	var mu sync.Mutex
 	var attempt *session.Attempt
+	var attemptSite string
 	mux.HandleFunc("GET /session", func(w http.ResponseWriter, r *http.Request) {
 		setNoStore(w)
 		info, e := session.Status()
@@ -20,9 +22,19 @@ func registerSessionRoutes(mux *http.ServeMux, opts MuxOpts) {
 		}
 		result := map[string]any{"session": info, "sharedCredentials": opts.SharedCredentials.State(info)}
 		mu.Lock()
-		defer mu.Unlock()
-		if attempt != nil {
-			_, err, done := attempt.Result()
+		currentAttempt := attempt
+		if currentAttempt != nil {
+			_, err, done := currentAttempt.Result()
+			if done && ((err == nil && !info.LoggedIn) || (err != nil && info.LoggedIn)) {
+				// Reconcile stale attempt after an external CLI login or logout.
+				attempt = nil
+				attemptSite = ""
+				currentAttempt = nil
+			}
+		}
+		mu.Unlock()
+		if currentAttempt != nil {
+			_, err, done := currentAttempt.Result()
 			state := "waiting"
 			if done {
 				state = "complete"
@@ -31,9 +43,9 @@ func registerSessionRoutes(mux *http.ServeMux, opts MuxOpts) {
 				state = "failed"
 				result["error"] = err.Error()
 			}
-			result["login"] = map[string]string{"status": state, "url": attempt.URL}
+			result["login"] = map[string]string{"status": state, "url": currentAttempt.URL}
 		}
-		writeJSON(w, 200, result)
+		writeJSON(w, http.StatusOK, result)
 	})
 	mux.HandleFunc("POST /session/login", func(w http.ResponseWriter, r *http.Request) {
 		setNoStore(w)
@@ -41,51 +53,89 @@ func registerSessionRoutes(mux *http.ServeMux, opts MuxOpts) {
 			SiteURL string `json:"siteUrl"`
 		}
 		if e := decodeJSON(r, &body); e != nil {
-			writeBadPayload(w, e.Error())
+			writeDecodeError(w, e)
 			return
 		}
+		requestedSite := strings.TrimSpace(body.SiteURL)
+		var prev *session.Attempt
 		mu.Lock()
-		defer mu.Unlock()
 		if attempt != nil {
 			_, _, done := attempt.Result()
-			if !done {
-				writeJSON(w, 200, map[string]string{"url": attempt.URL})
+			if !done && attemptSite == requestedSite {
+				url := attempt.URL
+				mu.Unlock()
+				writeJSON(w, http.StatusOK, map[string]string{"url": url})
 				return
 			}
+			if !done {
+				prev = attempt
+				attempt = nil
+				attemptSite = ""
+			}
+		}
+		mu.Unlock()
+		if prev != nil {
+			prev.Cancel()
+			_, _ = prev.Wait()
 		}
 		a, e := session.Start(opts.Lifecycle, body.SiteURL)
 		if e != nil {
 			writeServiceError(w, e)
 			return
 		}
-		attempt = a
-		writeJSON(w, 200, map[string]string{"url": a.URL})
+		mu.Lock()
+		var superseded *session.Attempt
+		if attempt != nil {
+			_, _, done := attempt.Result()
+			if !done {
+				superseded = a
+				a = attempt
+			} else {
+				attempt = a
+				attemptSite = requestedSite
+			}
+		} else {
+			attempt = a
+			attemptSite = requestedSite
+		}
+		url := a.URL
+		mu.Unlock()
+		if superseded != nil {
+			superseded.Cancel()
+			_, _ = superseded.Wait()
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"url": url})
 	})
 	mux.HandleFunc("DELETE /session/login", func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
-		defer mu.Unlock()
-		if attempt != nil {
-			attempt.Cancel()
-			attempt = nil
+		prev := attempt
+		attempt = nil
+		attemptSite = ""
+		mu.Unlock()
+		if prev != nil {
+			prev.Cancel()
+			_, _ = prev.Wait()
 		}
 		setNoStore(w)
-		writeJSON(w, 200, map[string]bool{"cancelled": true})
+		writeJSON(w, http.StatusOK, map[string]bool{"cancelled": true})
 	})
 	mux.HandleFunc("DELETE /session", func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
-		defer mu.Unlock()
-		if attempt != nil {
-			attempt.Cancel()
-			attempt = nil
+		prev := attempt
+		attempt = nil
+		attemptSite = ""
+		mu.Unlock()
+		if prev != nil {
+			prev.Cancel()
+			_, _ = prev.Wait()
 		}
-		opts.SharedCredentials.Stop()
 		if e := session.Logout(); e != nil {
 			writeServiceError(w, e)
 			return
 		}
 		opts.SharedCredentials.Stop()
 		setNoStore(w)
-		writeJSON(w, 200, map[string]bool{"loggedIn": false})
+		writeJSON(w, http.StatusOK, map[string]bool{"loggedIn": false})
 	})
 	mux.HandleFunc("GET /infisical/projects", func(w http.ResponseWriter, r *http.Request) {
 		setNoStore(w)

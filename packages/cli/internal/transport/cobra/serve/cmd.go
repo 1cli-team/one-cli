@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 
 	"github.com/pkg/browser"
@@ -25,6 +26,8 @@ type result struct {
 }
 
 func (r result) RenderTTY(w io.Writer) { fmt.Fprintln(w, r.URL) }
+
+var browserStreamsOnce sync.Once
 
 func Commands(deps bootstrap.Dependencies) []*cobra.Command {
 	var host string
@@ -56,14 +59,21 @@ func Commands(deps bootstrap.Dependencies) []*cobra.Command {
 				return err
 			}
 		}
+		var openWG sync.WaitGroup
+		defer openWG.Wait()
 		return dashboard.Run(ctx, opts, host, port, entryID, func(link string) {
 			output.Emit(result{"one-cli/serve/v1", link})
 			if open && output.IsTTY() {
-				browser.Stdout = io.Discard
-				browser.Stderr = io.Discard
+				browserStreamsOnce.Do(func() {
+					browser.Stdout = io.Discard
+					browser.Stderr = io.Discard
+				})
+				errOut := cmd.ErrOrStderr()
+				openWG.Add(1)
 				go func() {
+					defer openWG.Done()
 					if e := browser.OpenURL(link); e != nil {
-						fmt.Fprintln(cmd.ErrOrStderr(), i18n.T("serve.open_failed"))
+						fmt.Fprintln(errOut, i18n.T("serve.open_failed"))
 					}
 				}()
 			}

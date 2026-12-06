@@ -26,16 +26,17 @@ func handleBindWorkspaceEnvironment(opts MuxOpts) http.HandlerFunc {
 			Create    bool   `json:"create"`
 		}
 		if err := decodeJSON(r, &input); err != nil {
-			writeBadPayload(w, err.Error())
+			writeDecodeError(w, err)
 			return
 		}
-		if strings.TrimSpace(input.Revision) == "" || (input.Create == (strings.TrimSpace(input.ProjectID) != "")) {
+		projectID := strings.TrimSpace(input.ProjectID)
+		if strings.TrimSpace(input.Revision) == "" || (input.Create == (projectID != "")) {
 			writeBadPayload(w, i18n.T("env.bind.request_invalid"))
 			return
 		}
 		binding, err := opts.EnvironmentService.BindWorkspace(r.Context(), environmentmodule.BindWorkspaceInput{
 			Scope: execution.NewScope(r.Context(), opts.WorkspaceRoot), Revision: input.Revision,
-			ProjectID: input.ProjectID, Create: input.Create,
+			ProjectID: projectID, Create: input.Create,
 		})
 		if err != nil {
 			writeServiceError(w, err)
@@ -53,7 +54,7 @@ func handlePutWorkspaceManifest(opts MuxOpts) http.HandlerFunc {
 		}
 		var body manifestapp.ApplyManifestInput
 		if err := decodeJSON(r, &body); err != nil {
-			writeBadPayload(w, err.Error())
+			writeDecodeError(w, err)
 			return
 		}
 		result, err := opts.ManifestService.ApplyManifestDraft(r.Context(), opts.WorkspaceRoot, body)
@@ -73,7 +74,7 @@ func handlePreviewWorkspaceManifest(opts MuxOpts) http.HandlerFunc {
 		}
 		var body manifestapp.PreviewManifestInput
 		if err := decodeJSON(r, &body); err != nil {
-			writeBadPayload(w, err.Error())
+			writeDecodeError(w, err)
 			return
 		}
 		result, err := opts.ManifestService.PreviewManifestDraft(r.Context(), opts.WorkspaceRoot, body)

@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -103,6 +104,9 @@ func buildMux(opts MuxOpts) http.Handler {
 	registerWorkspacesRoutes(api, opts)
 	registerDirectoryRoutes(api, opts)
 
+	if opts.session == nil {
+		opts.session = &browserSession{ticket: rand.Text(), token: rand.Text(), proof: rand.Text(), cookieName: "one_dashboard"}
+	}
 	root := http.NewServeMux()
 	root.Handle("/api/", opts.session.authenticate(http.StripPrefix("/api", api)))
 	root.HandleFunc("POST /api/browser-session", opts.session.exchange)
@@ -118,6 +122,7 @@ func buildMux(opts MuxOpts) http.Handler {
 func hostCheck(opts MuxOpts, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, ok := opts.ExpectedHosts[r.Host]; !ok {
+			setAPISecurityHeaders(w)
 			writeError(w, http.StatusMisdirectedRequest, cliErrors.SERVE_BIND_FORBIDDEN,
 				i18n.T("serve.host_invalid"), map[string]any{"got": r.Host})
 			return

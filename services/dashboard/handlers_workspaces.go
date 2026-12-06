@@ -7,40 +7,60 @@ package dashboard
 import (
 	"errors"
 	"net/http"
+	"path/filepath"
 
 	workspaceapp "github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/workspace"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 )
 
 func registerWorkspacesRoutes(mux *http.ServeMux, opts MuxOpts) {
 	mux.HandleFunc("GET /workspaces", handleListWorkspaces(opts))
 	mux.HandleFunc("DELETE /workspaces/{entryId}", handleForgetWorkspace(opts))
 	mux.HandleFunc("PUT /workspaces/{entryId}/location", func(w http.ResponseWriter, r *http.Request) {
+		entryID := r.PathValue("entryId")
+		if opts.RegistryService == nil {
+			writeWorkspaceRegistryErr(w, entryID, workspaceapp.ErrRegistryEntryNotFound)
+			return
+		}
 		var input struct {
 			Path string `json:"path"`
 		}
 		if err := decodeJSON(r, &input); err != nil {
-			writeError(w, http.StatusBadRequest, cliErrors.ONE_CLI_ERROR, err.Error(), nil)
+			writeDecodeError(w, err)
 			return
 		}
-		result, err := opts.RegistryService.Relocate(r.Context(), r.PathValue("entryId"), input.Path)
+		if isUNCPath(input.Path) {
+			writeError(w, http.StatusBadRequest, cliErrors.SERVE_PAYLOAD_INVALID, i18n.T("serve.unc_path_forbidden"), nil)
+			return
+		}
+		if !filepath.IsAbs(input.Path) {
+			writeError(w, http.StatusBadRequest, cliErrors.SERVE_PAYLOAD_INVALID, i18n.T("serve.absolute_path"), nil)
+			return
+		}
+		result, err := opts.RegistryService.Relocate(r.Context(), entryID, input.Path)
 		if err != nil {
-			writeWorkspaceRegistryErr(w, r.PathValue("entryId"), err)
+			writeWorkspaceRegistryErr(w, entryID, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, result)
 	})
 	mux.HandleFunc("POST /workspaces/{entryId}/initialize", func(w http.ResponseWriter, r *http.Request) {
+		entryID := r.PathValue("entryId")
+		if opts.RegistryService == nil {
+			writeWorkspaceRegistryErr(w, entryID, workspaceapp.ErrRegistryEntryNotFound)
+			return
+		}
 		var input struct {
 			Name string `json:"name"`
 		}
 		if err := decodeJSON(r, &input); err != nil {
-			writeError(w, http.StatusBadRequest, cliErrors.ONE_CLI_ERROR, err.Error(), nil)
+			writeDecodeError(w, err)
 			return
 		}
-		result, err := opts.RegistryService.Initialize(r.Context(), r.PathValue("entryId"), input.Name)
+		result, err := opts.RegistryService.Initialize(r.Context(), entryID, input.Name)
 		if err != nil {
-			writeWorkspaceRegistryErr(w, r.PathValue("entryId"), err)
+			writeWorkspaceRegistryErr(w, entryID, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, result)
@@ -157,7 +177,7 @@ func writeWorkspaceRegistryErr(w http.ResponseWriter, entryID string, err error)
 	switch {
 	case errors.Is(err, workspaceapp.ErrRegistryEntryNotFound):
 		writeError(w, http.StatusNotFound, cliErrors.ONE_CLI_ERROR,
-			"workspace registry entry was not found.", context)
+			i18n.T("serve.workspace_not_found"), context)
 	case errors.Is(err, workspaceapp.ErrRegistryUnavailable),
 		errors.Is(err, workspaceapp.ErrRegistryIdentityConflict):
 		writeError(w, http.StatusConflict, cliErrors.ONE_CLI_ERROR, err.Error(), context)

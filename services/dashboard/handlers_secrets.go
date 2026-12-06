@@ -6,6 +6,7 @@ import (
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/execution"
 	environmentmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/environment"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 )
 
 type createSecretRequest struct {
@@ -71,11 +72,11 @@ func handleCreateSecret(opts MuxOpts) http.HandlerFunc {
 		setNoStore(w)
 		var body createSecretRequest
 		if err := decodeJSON(r, &body); err != nil {
-			writeBadPayload(w, err.Error())
+			writeDecodeError(w, err)
 			return
 		}
 		if strings.TrimSpace(body.Key) == "" {
-			writeBadPayload(w, "key is required")
+			writeBadPayload(w, i18n.T("serve.secret_key_required"))
 			return
 		}
 		applySecretSet(w, r, opts, body.Key, body.Value, false)
@@ -93,7 +94,7 @@ func handleUpdateSecret(opts MuxOpts) http.HandlerFunc {
 		setNoStore(w)
 		var body updateSecretRequest
 		if err := decodeJSON(r, &body); err != nil {
-			writeBadPayload(w, err.Error())
+			writeDecodeError(w, err)
 			return
 		}
 		applySecretSet(w, r, opts, r.PathValue("key"), body.Value, true)
@@ -134,6 +135,9 @@ func applySecretSet(
 func handleDeleteSecret(opts MuxOpts) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !requireSecretWorkspace(w, opts) {
+			return
+		}
+		if !requireInfisicalSecretBackend(w, r, opts) {
 			return
 		}
 		setNoStore(w)

@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"net/http"
+	"sync"
 
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
@@ -9,6 +10,7 @@ import (
 )
 
 func registerPreferencesRoutes(mux *http.ServeMux, _ MuxOpts) {
+	var mu sync.Mutex
 	mux.HandleFunc("GET /preferences", getPreferences)
 	mux.HandleFunc("PUT /preferences", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
@@ -16,39 +18,45 @@ func registerPreferencesRoutes(mux *http.ServeMux, _ MuxOpts) {
 			Theme  *string `json:"theme"`
 		}
 		if err := decodeJSON(r, &body); err != nil {
-			writeError(w, 400, cliErrors.SERVE_PAYLOAD_INVALID, err.Error(), nil)
+			writeDecodeError(w, err)
 			return
 		}
 		if body.Locale == nil && body.Theme == nil {
-			writeError(w, 400, cliErrors.SERVE_PAYLOAD_INVALID, i18n.T("preferences.missing"), nil)
+			writeError(w, http.StatusBadRequest, cliErrors.SERVE_PAYLOAD_INVALID, i18n.T("preferences.missing"), nil)
 			return
 		}
+		mu.Lock()
 		p, err := preferences.Load()
 		if err != nil {
+			mu.Unlock()
 			writeServiceError(w, err)
 			return
 		}
 		if body.Locale != nil {
 			if !preferences.IsValidLocale(*body.Locale) {
-				writeError(w, 400, cliErrors.PREFERENCES_INVALID, i18n.T("preferences.locale_invalid"), nil)
+				mu.Unlock()
+				writeError(w, http.StatusBadRequest, cliErrors.PREFERENCES_INVALID, i18n.T("preferences.locale_invalid"), nil)
 				return
 			}
 			p.Locale = *body.Locale
 		}
 		if body.Theme != nil {
 			if !preferences.IsValidTheme(*body.Theme) {
-				writeError(w, 400, cliErrors.PREFERENCES_INVALID, i18n.T("preferences.theme_invalid"), nil)
+				mu.Unlock()
+				writeError(w, http.StatusBadRequest, cliErrors.PREFERENCES_INVALID, i18n.T("preferences.theme_invalid"), nil)
 				return
 			}
 			p.Theme = *body.Theme
 		}
 		if err = preferences.Save(p); err != nil {
+			mu.Unlock()
 			writeServiceError(w, err)
 			return
 		}
 		if body.Locale != nil {
 			_ = i18n.Init(i18n.Resolve(p.Locale))
 		}
+		mu.Unlock()
 		getPreferences(w, r)
 	})
 }

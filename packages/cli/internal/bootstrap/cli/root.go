@@ -223,16 +223,18 @@ func knownSubcommand(root *cobra.Command, name string) bool {
 // We scan os.Args manually because subcommand arg validation can call
 // output.IsJSON() before cobra has parsed the flag set.
 func detectOutputMode(args []string) {
+	mode := output.ModeAuto
 	if v := scanOutputValue(args); v != "" {
 		switch strings.ToLower(v) {
 		case "json":
-			output.SetMode(output.ModeJSON)
+			mode = output.ModeJSON
 		case "yaml":
-			output.SetMode(output.ModeYAML)
+			mode = output.ModeYAML
 		case "text":
-			output.SetMode(output.ModeTTY)
+			mode = output.ModeTTY
 		}
 	}
+	output.SetMode(mode)
 }
 
 // scanOutputValue extracts the value of -o / --output from args,
@@ -254,8 +256,8 @@ func scanOutputValue(args []string) string {
 		if a == "--" {
 			break
 		}
-		if a == "skills" && first == "skills" {
-			break // All following flags belong to the upstream Skills CLI.
+		if (a == "skills" || a == "mise" || a == "hk") && a == first {
+			break // All following flags belong to the upstream passthrough CLI.
 		}
 		switch {
 		case a == "-o" || a == "--output":

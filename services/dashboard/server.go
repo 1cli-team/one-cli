@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/localdb"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical/authentication"
 )
 
@@ -27,15 +28,26 @@ func Run(ctx context.Context, opts MuxOpts, host string, port int, entryID strin
 	if port < 0 || port > 65535 {
 		return i18n.Errorf("serve.port_invalid")
 	}
+	defer localdb.Pin()()
 	ln, err := net.Listen("tcp", net.JoinHostPort(ip.String(), strconv.Itoa(port)))
 	if err != nil {
 		return err
 	}
 	defer ln.Close()
+	tcpAddr := ln.Addr().(*net.TCPAddr)
 	address := ln.Addr().String()
+	expectedHosts := map[string]struct{}{address: {}}
 	origin := "http://" + address
-	opts.ExpectedHosts = map[string]struct{}{address: {}}
-	opts.session = &browserSession{origin: origin, ticket: rand.Text(), token: rand.Text(), proof: rand.Text(), cookieName: "one_dashboard_" + strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)}
+	if tcpAddr.Port == 80 {
+		hostOnly := ip.String()
+		if ip.To4() == nil {
+			hostOnly = "[" + hostOnly + "]"
+		}
+		expectedHosts[hostOnly] = struct{}{}
+		origin = "http://" + hostOnly
+	}
+	opts.ExpectedHosts = expectedHosts
+	opts.session = &browserSession{origin: origin, ticket: rand.Text(), token: rand.Text(), proof: rand.Text(), cookieName: "one_dashboard_" + strconv.Itoa(tcpAddr.Port)}
 	opts.Lifecycle = ctx
 	shared := authentication.NewSharedCredentialsService()
 	opts.SharedCredentials = shared
@@ -43,7 +55,15 @@ func Run(ctx context.Context, opts MuxOpts, host string, port int, entryID strin
 	done := make(chan struct{})
 	go func() { defer close(done); shared.Run(authCtx) }()
 	defer func() { cancel(); <-done }()
-	server := &http.Server{Handler: buildMux(opts), BaseContext: func(net.Listener) context.Context { return ctx }, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
+	// Keep BaseContext uncanceled so server.Shutdown(drain) gives in-flight writes
+	// the full 5-second grace window instead of aborting r.Context() immediately.
+	server := &http.Server{
+		Handler:           buildMux(opts),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    16 << 10,
+	}
 	defer server.Close()
 	path := "/workspaces"
 	if entryID != "" {
@@ -52,7 +72,9 @@ func Run(ctx context.Context, opts MuxOpts, host string, port int, entryID strin
 	launchURL := origin + path + "#launch=" + opts.session.ticket
 	serving := make(chan error, 1)
 	go func() { serving <- server.Serve(ln) }()
-	ready(launchURL)
+	if ready != nil {
+		ready(launchURL)
+	}
 	select {
 	case <-ctx.Done():
 		drain, stop := context.WithTimeout(context.Background(), 5*time.Second)
