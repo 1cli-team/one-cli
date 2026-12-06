@@ -18,7 +18,7 @@ export const siteMetadata: Metadata = {
 
 export function SiteDocument({ locale, children }: { locale: Locale; children: ReactNode }) {
 	return (
-		<html lang={htmlLang[locale]} className="font-sans">
+		<html lang={htmlLang[locale]} className="dark font-sans">
 			<body>
 				<ScrollArea className="h-dvh" viewportProps={{ id: "site-scroll-viewport" }}>
 					{children}

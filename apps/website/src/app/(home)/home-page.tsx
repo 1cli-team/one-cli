@@ -182,14 +182,14 @@ const homeCopy = {
 					body: "通过 one login 在浏览器登录 Infisical，再用 one env 管理模块变量。新工作区可先直接运行，需要托管变量时再绑定。",
 					bullets: [
 						["浏览器登录", "登录会话保存在本机 SQLite 数据库，使用 one whoami 查看状态。"],
-						["模块变量", "首次保存变量时初始化工作区绑定，按环境与模块目录组织变量。"],
+						["模块变量", "先用 one env bind 绑定项目，再按环境与模块目录组织变量。"],
 						["共享凭据", "在浏览器 Dashboard 中配置共享凭据，通过 one exec --global 显式注入。"],
 					],
 					href: agentSkillUrl,
 					cta: "查看 AI Skill",
 					sample: "one env set API_URL -p web",
 					output: [
-						"先通过 one login 登录",
+						"先通过 one login 登录并用 one env bind 绑定项目",
 						"在终端隐藏输入变量值",
 						"运行模块时从 Infisical 拉取并注入变量",
 					],
@@ -248,25 +248,46 @@ const homeCopy = {
 				{
 					icon: Sparkles,
 					title: "命令帮助说明怎么操作",
-					body: "agent 通过 `one help --all` 和子命令的 `--help` 确认当前版本支持的命令、参数和用法，再执行工作区操作。",
+					body: (
+						<>
+							agent 通过 <InlineCode>one help --all</InlineCode> 和子命令的{" "}
+							<InlineCode>--help</InlineCode> 确认当前版本支持的命令、参数和用法，再执行工作区操作。
+						</>
+					),
 					chip: "one help --all",
 				},
 				{
 					icon: ClipboardCheck,
 					title: "Manifest 记录模块信息",
-					body: "`one.manifest.toml` 记录工作区身份、模块路径、工具链和 Infisical 绑定。agent 先读这份事实，再决定进入哪个模块、调用哪个命令。",
+					body: (
+						<>
+							<InlineCode>one.manifest.toml</InlineCode> 记录工作区身份、模块路径、工具链和
+							Infisical 绑定。agent 先读这份事实，再决定进入哪个模块、调用哪个命令。
+						</>
+					),
 					chip: "one.manifest.toml",
 				},
 				{
 					icon: Wrench,
 					title: "工作区说明由团队维护",
-					body: "one create 按当前 CLI 语言生成 AGENTS.md。之后由团队维护，添加模块不会覆盖已有内容。",
+					body: (
+						<>
+							<InlineCode>one create</InlineCode> 按当前 CLI 语言生成{" "}
+							<InlineCode>AGENTS.md</InlineCode>。之后由团队维护，添加模块不会覆盖已有内容。
+						</>
+					),
 					chip: "AGENTS.md",
 				},
 				{
 					icon: FileJson2,
 					title: "错误给出下一步",
-					body: "命令支持 JSON 输出，错误包含 `code`、`context` 和 `remediation[]`。agent 不需要解析自由文本，可以按结构化信息选择恢复动作。",
+					body: (
+						<>
+							命令支持 JSON 输出，错误包含 <InlineCode>code</InlineCode>、
+							<InlineCode>context</InlineCode> 和 <InlineCode>remediation[]</InlineCode>。agent
+							不需要解析自由文本，可以按结构化信息选择恢复动作。
+						</>
+					),
 					chip: "error.remediation[]",
 				},
 			],
@@ -520,7 +541,7 @@ const homeCopy = {
 						],
 						[
 							"MODULE VARIABLES",
-							"Saving the first variable initializes the binding. Organize values by environment and module folder.",
+							"Connect a project with one env bind, then organize values by environment and module folder.",
 						],
 						[
 							"SHARED CREDENTIALS",
@@ -531,7 +552,7 @@ const homeCopy = {
 					cta: "View the AI skill",
 					sample: "one env set API_URL -p web",
 					output: [
-						"sign in first with one login",
+						"sign in with one login and bind with one env bind",
 						"enter the value in a hidden terminal prompt",
 						"fetch and inject variables from Infisical when the module runs",
 					],
@@ -607,25 +628,49 @@ const homeCopy = {
 				{
 					icon: Sparkles,
 					title: "Command help explains usage",
-					body: "Agents use `one help --all` and subcommand `--help` to check the commands, options, and usage supported by the installed version before acting.",
+					body: (
+						<>
+							Agents use <InlineCode>one help --all</InlineCode> and subcommand{" "}
+							<InlineCode>--help</InlineCode> to check the commands, options, and usage supported by
+							the installed version before acting.
+						</>
+					),
 					chip: "one help --all",
 				},
 				{
 					icon: ClipboardCheck,
 					title: "Manifest records module details",
-					body: "`one.manifest.toml` records workspace identity, module paths, toolchains, and the Infisical binding. Agents read those facts before choosing a module or command.",
+					body: (
+						<>
+							<InlineCode>one.manifest.toml</InlineCode> records workspace identity, module paths,
+							toolchains, and the Infisical binding. Agents read those facts before choosing a
+							module or command.
+						</>
+					),
 					chip: "one.manifest.toml",
 				},
 				{
 					icon: Wrench,
 					title: "Teams own workspace instructions",
-					body: "one create generates AGENTS.md in the current CLI language. Teams maintain it afterward; adding modules does not overwrite it.",
+					body: (
+						<>
+							<InlineCode>one create</InlineCode> generates <InlineCode>AGENTS.md</InlineCode> in
+							the current CLI language. Teams maintain it afterward; adding modules does not
+							overwrite it.
+						</>
+					),
 					chip: "AGENTS.md",
 				},
 				{
 					icon: FileJson2,
 					title: "Errors include next steps",
-					body: "Commands support JSON output, and errors include `code`, `context`, and `remediation[]`. Agents can choose a recovery action without parsing free text.",
+					body: (
+						<>
+							Commands support JSON output, and errors include <InlineCode>code</InlineCode>,{" "}
+							<InlineCode>context</InlineCode>, and <InlineCode>remediation[]</InlineCode>. Agents
+							can choose a recovery action without parsing free text.
+						</>
+					),
 					chip: "error.remediation[]",
 				},
 			],
@@ -926,21 +971,35 @@ function WorkflowSection({ text }: { text: HomeText }) {
 										))}
 									</div>
 									<div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
-										<Link
-											href={item.href}
-											className="no-style inline-flex h-10 w-fit min-w-[136px] items-center justify-center gap-2 whitespace-nowrap rounded-md bg-[#ea580c] px-4 text-sm font-semibold text-white transition hover:bg-[#c2410c]"
-										>
-											<span className="relative z-10">{item.cta}</span>
-											<ArrowRight className="relative z-10 size-4" />
-										</Link>
-										{"secondaryCta" in item && item.secondaryHref === "templates" ? (
+										{item.href.startsWith("http") ? (
+											<a
+												href={item.href}
+												target="_blank"
+												rel="noreferrer"
+												className="no-style inline-flex h-10 w-fit min-w-[136px] items-center justify-center gap-2 whitespace-nowrap rounded-md bg-[#ea580c] px-4 text-sm font-semibold text-white transition hover:bg-[#c2410c]"
+											>
+												<span className="relative z-10">{item.cta}</span>
+												<ArrowRight className="relative z-10 size-4" />
+											</a>
+										) : (
 											<Link
+												href={item.href}
+												className="no-style inline-flex h-10 w-fit min-w-[136px] items-center justify-center gap-2 whitespace-nowrap rounded-md bg-[#ea580c] px-4 text-sm font-semibold text-white transition hover:bg-[#c2410c]"
+											>
+												<span className="relative z-10">{item.cta}</span>
+												<ArrowRight className="relative z-10 size-4" />
+											</Link>
+										)}
+										{"secondaryCta" in item && item.secondaryHref === "templates" ? (
+											<a
 												href={templatesUrl}
+												target="_blank"
+												rel="noreferrer"
 												className="no-style inline-flex h-10 w-fit items-center justify-center gap-2 whitespace-nowrap rounded-md border border-white/10 px-4 text-sm font-semibold text-stone-100 transition hover:border-orange-500/60 hover:bg-white/5"
 											>
 												<span>{item.secondaryCta}</span>
 												<ArrowRight className="size-4" />
-											</Link>
+											</a>
 										) : null}
 										<span className="inline-flex items-center gap-2 px-2 py-2 font-mono text-xs text-stone-500">
 											<Github className="size-4" />
@@ -1156,13 +1215,15 @@ function StartWaysSection({ text }: { text: HomeText }) {
 							))}
 						</div>
 						<div className="mt-auto pt-8">
-							<Link
+							<a
 								href={templatesHref}
+								target="_blank"
+								rel="noreferrer"
 								className="inline-flex h-10 w-fit items-center justify-center gap-2 rounded-md border border-white/10 px-4 text-sm font-semibold text-stone-100 transition hover:border-orange-500/60 hover:bg-white/5"
 							>
 								{text.startWays.template.cta}
 								<ArrowRight className="size-4" />
-							</Link>
+							</a>
 						</div>
 					</div>
 					<div className="flex min-h-[420px] flex-col p-6 lg:p-7">
@@ -1199,13 +1260,15 @@ function StartWaysSection({ text }: { text: HomeText }) {
 							))}
 						</div>
 						<div className="mt-auto pt-8">
-							<Link
+							<a
 								href={aiGuideHref}
+								target="_blank"
+								rel="noreferrer"
 								className="inline-flex h-10 w-fit items-center justify-center gap-2 rounded-md border border-white/10 px-4 text-sm font-semibold text-stone-100 transition hover:border-orange-500/60 hover:bg-white/5"
 							>
 								{text.startWays.ai.cta}
 								<ArrowRight className="size-4" />
-							</Link>
+							</a>
 						</div>
 					</div>
 				</div>
@@ -1321,6 +1384,14 @@ function FooterLinks({ title, links }: { title: string; links: [string, string][
 				),
 			)}
 		</nav>
+	);
+}
+
+function InlineCode({ children }: { children: string }) {
+	return (
+		<code className="rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[0.85em] text-stone-200">
+			{children}
+		</code>
 	);
 }
 

@@ -32,14 +32,16 @@ main() {
     : "${ONE_INSTALL_DIR:=$HOME/.local/bin}"
     : "${ONE_FORCE:=0}"
     : "${ONE_SKIP_VERIFY:=0}"
+    TMP=""
+    STAGED=""
 
     detect_platform
     resolve_version
     preflight
     download_and_verify
     install_binary
-    check_path
     "$ONE_INSTALL_DIR/one" --version
+    check_path
 }
 
 # ----- helpers --------------------------------------------------------------
@@ -90,10 +92,10 @@ resolve_version() {
         fi
     fi
     ONE_VERSION=$(printf '%s' "$ONE_VERSION" | tr -d '[:space:]')
-    case "$ONE_VERSION" in
-        v[0-9]*) ;;
-        *) err "invalid version format: '$ONE_VERSION' (expected vX.Y.Z)"; exit 1 ;;
-    esac
+    if [[ ! "$ONE_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.+][0-9A-Za-z._-]+)?$ ]]; then
+        err "invalid version format: '$ONE_VERSION' (expected vX.Y.Z)"
+        exit 1
+    fi
 }
 
 # current_version prints the version of an already-installed binary at
@@ -106,22 +108,28 @@ current_version() {
     out=$("$bin" --version 2>/dev/null | head -n1 | tr -d '[:space:]') || { printf ''; return; }
     [[ -n "$out" ]] || { printf ''; return; }
     case "$out" in
-        v*) printf '%s' "$out" ;;
-        *)  printf 'v%s' "$out" ;;
+        v*) ;;
+        *)  out="v$out" ;;
     esac
+    if [[ ! "$out" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.+][0-9A-Za-z._-]+)?$ ]]; then
+        printf ''
+        return
+    fi
+    printf '%s' "$out"
 }
 
 # version_compare returns:
 #   0 if v1 == v2
 #   1 if v1 >  v2
 #   2 if v1 <  v2
-# Pre-release suffixes (e.g. "-rc1") are stripped — the base X.Y.Z is
-# what we compare. Pin via ONE_VERSION if you need finer control.
+# Pre-release and build suffixes (e.g. "-rc1", "+meta") are stripped —
+# the base X.Y.Z is what we compare. Pin via ONE_VERSION if you need finer control.
 version_compare() {
     local v1="${1#v}" v2="${2#v}"
-    v1="${v1%%-*}"; v2="${v2%%-*}"
-    local IFS=.
-    local -a a1=($v1) a2=($v2)
+    v1="${v1%%[-+]*}"; v2="${v2%%[-+]*}"
+    local -a a1 a2
+    IFS=. read -r -a a1 <<< "$v1"
+    IFS=. read -r -a a2 <<< "$v2"
     local i n1 n2
     for i in 0 1 2; do
         n1="${a1[$i]:-0}"; n2="${a2[$i]:-0}"
@@ -181,7 +189,7 @@ preflight() {
         fi
     fi
 
-    for cmd in curl tar mktemp awk grep; do
+    for cmd in curl tar mktemp awk; do
         if ! command -v "$cmd" >/dev/null 2>&1; then
             err "required command not found: $cmd"
             exit 1
@@ -207,7 +215,7 @@ download_and_verify() {
     checksum_url="${ONE_RELEASE_BASE_URL%/}/$ONE_VERSION/checksums.txt"
 
     TMP=$(mktemp -d -t one-cli-installer.XXXXXX)
-    trap 'rm -rf "$TMP"' EXIT
+    trap 'rm -rf "${TMP:-}" ${STAGED:+"$STAGED"}' EXIT
 
     info "downloading $archive ($ONE_VERSION, $OS/$ARCH)"
     if ! curl -fsSL --retry 3 -o "$TMP/$archive" "$archive_url"; then
@@ -225,16 +233,26 @@ download_and_verify() {
         err "failed to download $checksum_url"
         exit 1
     fi
-    expected=$(grep "  $archive\$" "$TMP/checksums.txt" | awk '{print $1}')
-    if [[ -z "$expected" ]]; then
-        # Fall back to single-space (some sha tools emit one space).
-        expected=$(grep " $archive\$" "$TMP/checksums.txt" | awk '{print $1}')
-    fi
+    expected=$(awk -v target="$archive" '
+        {
+            sub(/\r$/, "")
+            file = $2
+            sub(/^\*/, "", file)
+            if (NF == 2 && file == target) {
+                print tolower($1)
+                exit
+            }
+        }
+    ' "$TMP/checksums.txt")
     if [[ -z "$expected" ]]; then
         err "no checksum entry for $archive in checksums.txt"
         exit 1
     fi
-    actual=$($SHA256_CMD "$TMP/$archive" | awk '{print $1}')
+    if [[ ! "$expected" =~ ^[a-f0-9]{64}$ ]]; then
+        err "invalid checksum entry for $archive in checksums.txt"
+        exit 1
+    fi
+    actual=$($SHA256_CMD "$TMP/$archive" | awk '{print tolower($1)}')
     if [[ "$expected" != "$actual" ]]; then
         err "checksum mismatch for $archive:"
         err "  expected $expected"
@@ -255,8 +273,11 @@ install_binary() {
     fi
 
     mkdir -p "$ONE_INSTALL_DIR"
-    mv -f "$TMP/one" "$target"
-    chmod +x "$target"
+    STAGED=$(mktemp "$ONE_INSTALL_DIR/.one.tmp.XXXXXX")
+    cp "$TMP/one" "$STAGED"
+    chmod +x "$STAGED"
+    mv -f "$STAGED" "$target"
+    STAGED=""
     green "one-cli: installed $target ($ONE_VERSION)"
 }
 
@@ -273,7 +294,6 @@ check_path() {
     warn "  bash: echo 'export PATH=\"$ONE_INSTALL_DIR:\$PATH\"' >> ~/.bashrc"
     warn ""
     warn "Then start a new shell and run: one --version"
-    exit 0
 }
 
 main "$@"

@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Copy } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export function HomeCopyButton({
 	value,
@@ -15,12 +15,23 @@ export function HomeCopyButton({
 	className?: string;
 }) {
 	const [copied, setCopied] = useState(false);
+	const timerRef = useRef<number | null>(null);
+
+	useEffect(() => {
+		return () => {
+			if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+		};
+	}, []);
 
 	async function handleCopy() {
 		try {
 			await navigator.clipboard.writeText(value);
 			setCopied(true);
-			window.setTimeout(() => setCopied(false), 1400);
+			if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+			timerRef.current = window.setTimeout(() => {
+				timerRef.current = null;
+				setCopied(false);
+			}, 1400);
 		} catch {
 			setCopied(false);
 		}

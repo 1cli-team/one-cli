@@ -13,6 +13,7 @@ type BufferGeometry = import("three").BufferGeometry;
 type WorkspaceResources = {
 	geometries: Map<string, BufferGeometry>;
 	surfaceTextures: Map<string, Texture>;
+	maxAnisotropy: number;
 };
 
 export type ModuleId =
@@ -214,9 +215,18 @@ type WorkspaceUpdate = {
 	focusResponse: number;
 };
 
-export function createWorkspace(THREE: Three, lang: Locale, onTextureReady?: () => void) {
+export function createWorkspace(
+	THREE: Three,
+	lang: Locale,
+	onTextureReady?: () => void,
+	maxAnisotropy = 4,
+) {
 	// Share immutable assets within this workspace; each module keeps its own fading materials.
-	const resources: WorkspaceResources = { geometries: new Map(), surfaceTextures: new Map() };
+	const resources: WorkspaceResources = {
+		geometries: new Map(),
+		surfaceTextures: new Map(),
+		maxAnisotropy: Math.max(1, Math.min(4, maxAnisotropy)),
+	};
 	const group = new THREE.Group();
 	group.position.set(-0.14, 0.02, 0.02);
 	group.scale.setScalar(sceneScale);
@@ -786,11 +796,12 @@ function createSurfaceTexture(
 	seed: number,
 	resources: WorkspaceResources,
 ) {
-	const key = `${color}:${seed}`;
+	// Share one surface texture per base color to avoid duplicating large procedural canvases per module.
+	const key = `${color}`;
 	const cached = resources.surfaceTextures.get(key);
 	if (cached) return cached;
 	const canvas = document.createElement("canvas");
-	const size = 512;
+	const size = 256;
 	canvas.width = size;
 	canvas.height = size;
 
@@ -811,7 +822,7 @@ function createSurfaceTexture(
 		ctx.fillStyle = sheen;
 		ctx.fillRect(0, 0, size, size);
 
-		for (let index = 0; index < 1600; index += 1) {
+		for (let index = 0; index < 400; index += 1) {
 			const x = Math.floor(pseudoRandom(seed, index) * size);
 			const y = Math.floor(pseudoRandom(seed + 23, index) * size);
 			const alpha = 0.015 + pseudoRandom(seed + 41, index) * 0.045;
@@ -821,7 +832,7 @@ function createSurfaceTexture(
 		}
 
 		ctx.lineWidth = 1;
-		for (let index = 0; index < 12; index += 1) {
+		for (let index = 0; index < 8; index += 1) {
 			const y = pseudoRandom(seed + 83, index) * size;
 			const alpha = 0.012 + pseudoRandom(seed + 101, index) * 0.03;
 			ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
@@ -834,7 +845,7 @@ function createSurfaceTexture(
 
 	const texture = new THREE.CanvasTexture(canvas);
 	texture.colorSpace = THREE.SRGBColorSpace;
-	texture.anisotropy = 12;
+	texture.anisotropy = resources.maxAnisotropy;
 	texture.magFilter = THREE.LinearFilter;
 	texture.minFilter = THREE.LinearMipmapLinearFilter;
 	texture.wrapS = THREE.RepeatWrapping;
@@ -995,7 +1006,7 @@ function createLogoMark(
 	const group = new THREE.Group();
 	const texture = new THREE.TextureLoader().load("/brand/icon.svg", (loadedTexture) => {
 		loadedTexture.colorSpace = THREE.SRGBColorSpace;
-		loadedTexture.anisotropy = 16;
+		loadedTexture.anisotropy = resources.maxAnisotropy;
 		loadedTexture.generateMipmaps = false;
 		loadedTexture.magFilter = THREE.LinearFilter;
 		loadedTexture.minFilter = THREE.LinearFilter;
@@ -1003,7 +1014,7 @@ function createLogoMark(
 		onTextureReady?.();
 	});
 	texture.colorSpace = THREE.SRGBColorSpace;
-	texture.anisotropy = 16;
+	texture.anisotropy = resources.maxAnisotropy;
 	texture.generateMipmaps = false;
 	texture.magFilter = THREE.LinearFilter;
 	texture.minFilter = THREE.LinearFilter;
@@ -1077,9 +1088,10 @@ function createWordPlane(
 	}
 
 	const canvas = document.createElement("canvas");
-	const scale = 7;
-	canvas.width = measuredWidth * scale;
-	canvas.height = measuredHeight * scale;
+	const maxTextureSize = 2048;
+	const scale = Math.min(3, maxTextureSize / measuredWidth, maxTextureSize / measuredHeight);
+	canvas.width = Math.max(1, Math.round(measuredWidth * scale));
+	canvas.height = Math.max(1, Math.round(measuredHeight * scale));
 
 	const ctx = canvas.getContext("2d");
 	if (ctx) {
@@ -1101,7 +1113,7 @@ function createWordPlane(
 	}
 
 	const texture = new THREE.CanvasTexture(canvas);
-	texture.anisotropy = 16;
+	texture.anisotropy = resources.maxAnisotropy;
 	texture.colorSpace = THREE.SRGBColorSpace;
 	texture.generateMipmaps = false;
 	texture.magFilter = THREE.LinearFilter;
@@ -1171,8 +1183,10 @@ function updateScene(
 	const boardTurnEase = easeInOutCubic(smoothStep(0, 1, activeMix));
 	const focusEase = easeInOutCubic(smoothStep(0.08, 1, activeMix));
 
-	root.rotation.x = THREE.MathUtils.degToRad(lerp(0.75 + pointerY * 1.5, -0.7, boardTurnEase));
-	root.rotation.y = THREE.MathUtils.degToRad(lerp(pointerX * 1.5, 0, boardTurnEase));
+	const tiltX = reducedMotion ? 0 : pointerY * 1.5;
+	const tiltY = reducedMotion ? 0 : pointerX * 1.5;
+	root.rotation.x = THREE.MathUtils.degToRad(lerp(0.75 + tiltX, -0.7, boardTurnEase));
+	root.rotation.y = THREE.MathUtils.degToRad(lerp(tiltY, 0, boardTurnEase));
 	root.rotation.z = THREE.MathUtils.degToRad(lerp(0, -1.25, boardTurnEase));
 	root.position.set(-0.14, lerp(0.02, -0.01, boardTurnEase), 0.02 + boardTurnEase * 0.025);
 

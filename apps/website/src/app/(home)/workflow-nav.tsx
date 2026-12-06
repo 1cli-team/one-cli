@@ -28,7 +28,9 @@ export function WorkflowSidebarNav({ items }: { items: WorkflowNavItem[] }) {
 		const viewport = document.getElementById("site-scroll-viewport");
 		if (!viewport) return;
 
+		let rafId = 0;
 		const updateActiveSlug = () => {
+			rafId = 0;
 			let nextSlug = items[0]?.slug ?? "";
 
 			for (const item of items) {
@@ -42,13 +44,18 @@ export function WorkflowSidebarNav({ items }: { items: WorkflowNavItem[] }) {
 
 			setActiveSlug(nextSlug);
 		};
+		const scheduleUpdate = () => {
+			if (rafId !== 0) return;
+			rafId = window.requestAnimationFrame(updateActiveSlug);
+		};
 
 		updateActiveSlug();
-		viewport.addEventListener("scroll", updateActiveSlug, { passive: true });
+		viewport.addEventListener("scroll", scheduleUpdate, { passive: true });
 		window.addEventListener("hashchange", updateActiveSlug);
 
 		return () => {
-			viewport.removeEventListener("scroll", updateActiveSlug);
+			if (rafId !== 0) window.cancelAnimationFrame(rafId);
+			viewport.removeEventListener("scroll", scheduleUpdate);
 			window.removeEventListener("hashchange", updateActiveSlug);
 		};
 	}, [items]);

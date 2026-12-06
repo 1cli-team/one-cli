@@ -45,7 +45,6 @@ export function HomeHeroCanvas({ ariaLabel, lang = "zh" }: HomeHeroCanvasProps) 
 				setReady(true);
 			} catch (error) {
 				console.warn("One CLI hero animation could not initialize WebGL.", error);
-				if (!disposed) setReady(true);
 			}
 		};
 		void initialize();
@@ -99,7 +98,7 @@ function mountScene(
 		canvas,
 		alpha: true,
 		antialias: true,
-		powerPreference: "high-performance",
+		powerPreference: "default",
 	});
 	renderer.outputColorSpace = THREE.SRGBColorSpace;
 	renderer.setClearColor(0x000000, 0);
@@ -141,7 +140,8 @@ function mountScene(
 	rim.position.set(4.4, -1.8, 3.6);
 	scene.add(rim);
 
-	const workspace = createWorkspace(THREE, lang, requestRender);
+	const maxAnisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+	const workspace = createWorkspace(THREE, lang, requestRender, maxAnisotropy);
 	scene.add(workspace.group, workspace.amberPulse);
 	const brand = new THREE.Group();
 	workspace.group.add(brand);
@@ -300,8 +300,14 @@ function mountScene(
 			hoverPending = false;
 			canvas.style.cursor = hoveredId ? "pointer" : "default";
 		}
-		pointer.x += (pointer.targetX - pointer.x) * 0.08;
-		pointer.y += (pointer.targetY - pointer.y) * 0.08;
+		const pointerResponse = reducedMotion ? 1 : 1 - Math.exp(-5 * delta);
+		if (reducedMotion) {
+			pointer.x = 0;
+			pointer.y = 0;
+		} else {
+			pointer.x += (pointer.targetX - pointer.x) * pointerResponse;
+			pointer.y += (pointer.targetY - pointer.y) * pointerResponse;
+		}
 		activeMix += ((activeId ? 1 : 0) - activeMix) * focusResponse;
 
 		const landing = brandDisposed ? 1 : cubic(smooth(1.85, 2.8, elapsed));
@@ -455,7 +461,7 @@ function mountScene(
 	};
 	const onContextRestored = () => {
 		contextLost = false;
-		if (!brandDisposed) {
+		if (!brandDisposed && !reducedMotion) {
 			environment?.dispose();
 			environment = createEnvironment();
 			material.envMap = environment.texture;

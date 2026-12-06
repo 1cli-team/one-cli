@@ -6,6 +6,11 @@ export const siteName = "One CLI";
 export const defaultDescription =
 	"One CLI helps people and AI create workspaces, run module tasks, and manage variables and development services.";
 
+const defaultDescriptionByLocale: Record<Locale, string> = {
+	zh: "One CLI 帮助人和 AI 创建工作区、运行模块任务，并统一管理环境变量与开发服务。",
+	en: defaultDescription,
+};
+
 type PageMetadataInput = {
 	title: string;
 	description?: string;
@@ -77,7 +82,7 @@ export function websiteJsonLd(locale: Locale) {
 		name: siteName,
 		url: siteUrl,
 		inLanguage: htmlLang[locale],
-		description: defaultDescription,
+		description: defaultDescriptionByLocale[locale],
 		publisher: organizationJsonLd(),
 	};
 }
@@ -92,7 +97,7 @@ export function softwareApplicationJsonLd(locale: Locale) {
 		operatingSystem: "macOS, Linux, Windows",
 		url: siteUrl,
 		inLanguage: htmlLang[locale],
-		description: defaultDescription,
+		description: defaultDescriptionByLocale[locale],
 		offers: {
 			"@type": "Offer",
 			price: "0",
