@@ -2,18 +2,15 @@ package mirror
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
-	"time"
 
-	"github.com/gofrs/flock"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/fsutil"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/userdirs"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/localdb"
 )
 
 type Selection struct {
@@ -27,30 +24,21 @@ type Config struct {
 	Tools   *Selection `json:"tools,omitempty"`
 }
 
-func Path() (string, error) {
-	dir, err := userdirs.Config()
-	return filepath.Join(dir, "mirrors.json"), err
-}
-
+func Path() (string, error) { return localdb.Path() }
 func Load() (*Config, error) {
-	path, err := Path()
-	if err != nil {
-		return nil, err
-	}
-	raw, err := os.ReadFile(path)
+	ctx := context.Background()
+	raw, err := localdb.Get(ctx, "mirrors")
+	return loadSelection(raw, err)
+}
+func loadSelection(raw []byte, err error) (*Config, error) {
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, i18n.Errorf("mirror.config_read", path, err)
+		return nil, err
 	}
-	c, err := decodeConfig(raw)
-	if err != nil {
-		return nil, i18n.Errorf("mirror.config_read", path, err)
-	}
-	return c, nil
+	return decodeConfig(raw)
 }
-
 func decodeConfig(raw []byte) (*Config, error) {
 	var c Config
 	if err := json.Unmarshal(raw, &c); err != nil {
@@ -124,7 +112,7 @@ func validate(c Config) error {
 	return nil
 }
 
-// Select changes only one group under the file lock. Both operations are offline.
+// Select changes only one group in a database transaction. Both operations are offline.
 func Select(ctx context.Context, group, id string, dryRun bool) (*Config, error) {
 	p, ok := preset(group, id)
 	if !ok {
@@ -144,15 +132,20 @@ func Reset(ctx context.Context, group string, dryRun bool) error {
 	if dryRun {
 		return nil
 	}
-	return mutate(ctx, removeConfig)
+	return localdb.Set(ctx, "mirrors", nil)
 }
 
 func changeGroup(ctx context.Context, group string, next *Selection, dryRun bool) (*Config, error) {
+	db, err := localdb.Open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
 	var result *Config
-	change := func(path string) error {
-		c, err := Load()
-		if err != nil {
-			return err
+	err = localdb.Transaction(ctx, db, func(tx *sql.Tx) error {
+		c, e := loadSelection(localdb.ReadState(ctx, tx, "mirrors"))
+		if e != nil {
+			return e
 		}
 		if c == nil {
 			c = &Config{Version: 2}
@@ -167,52 +160,13 @@ func changeGroup(ctx context.Context, group string, next *Selection, dryRun bool
 			return nil
 		}
 		if c.Env == nil && c.Tools == nil {
-			return removeConfig(path)
+			return localdb.PutState(ctx, tx, "mirrors", nil)
 		}
-		data, err := json.MarshalIndent(c, "", "  ")
-		if err != nil {
-			return err
+		raw, e := json.Marshal(c)
+		if e != nil {
+			return e
 		}
-		return fsutil.WriteAtomic(path, append(data, '\n'), 0o600)
-	}
-	if dryRun {
-		path, err := Path()
-		if err != nil {
-			return nil, err
-		}
-		err = change(path)
-		return result, err
-	}
-	err := mutate(ctx, change)
+		return localdb.PutState(ctx, tx, "mirrors", raw)
+	})
 	return result, err
-}
-
-func removeConfig(path string) error {
-	err := os.Remove(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	return err
-}
-
-func mutate(ctx context.Context, change func(string) error) error {
-	path, err := Path()
-	if err != nil {
-		return err
-	}
-	if err = os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	lock := flock.New(path + ".lock")
-	locked, err := lock.TryLockContext(ctx, 20*time.Millisecond)
-	if err != nil {
-		return err
-	}
-	if !locked {
-		return i18n.Errorf("mirror.config_busy")
-	}
-	defer lock.Unlock()
-	return change(path)
 }

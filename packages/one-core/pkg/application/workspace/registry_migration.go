@@ -4,6 +4,7 @@ import (
 	"context"
 
 	core "github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
+	registryport "github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/workspaceregistry"
 )
 
 // load upgrades legacy registration records under the same lock used to register local directories.
@@ -35,12 +36,21 @@ func (s *RegistryService) needsRegistryUpgrade(registry core.Registry) bool {
 }
 
 func (s *RegistryService) upgradeRegistry(registry *core.Registry) error {
+	var entries []registryport.LegacyRepository
 	if !registry.GitRepositoriesImported && s.legacyGit != nil {
-		entries, err := s.legacyGit()
+		var err error
+		entries, err = s.legacyGit()
 		if err != nil {
 			return err
 		}
-		for _, entry := range entries {
+	}
+	return UpgradeLegacyRegistry(registry, entries)
+}
+
+// UpgradeLegacyRegistry restores individually registered checkout identities before publishing a flat registry.
+func UpgradeLegacyRegistry(registry *core.Registry, repositories []registryport.LegacyRepository) error {
+	if !registry.GitRepositoriesImported {
+		for _, entry := range repositories {
 			known := false
 			for index, current := range registry.Workspaces {
 				if current.EntryID == entry.ID || current.GitCommonDir == entry.CommonDir {

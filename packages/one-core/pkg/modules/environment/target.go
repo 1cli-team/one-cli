@@ -13,7 +13,7 @@ type BindWorkspaceInput struct {
 	Scope     execution.Scope
 	ProjectID string
 	Create    bool
-	// Revision is required by Desktop callers, and omitted by the CLI.
+	// Revision is required by Dashboard callers, and omitted by the CLI.
 	Revision string
 }
 

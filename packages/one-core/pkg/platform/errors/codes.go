@@ -219,7 +219,7 @@ var Codes = map[Code]Definition{
 	RUN_DOTENV_MISSING:    {Summary: "Reserved error code from the retired local environment workflow."},
 	RUN_USAGE_INVALID:     {Summary: "one exec arguments do not match `one exec [module] -- <cmd> [args...]`.", Remediation: []output.Remediation{{Action: "use-run-separator", Hint: "用 -- 分隔 One CLI 参数和子进程命令", Command: "one exec [module] -- <cmd> [args...]"}}},
 
-	SERVE_BIND_FORBIDDEN:    {Summary: "One Desktop rejected access to its local API.", Remediation: []output.Remediation{{Action: "restart-desktop", Hint: "Restart One Desktop to reconnect to its local API"}}},
+	SERVE_BIND_FORBIDDEN:    {Summary: "Access to the local Dashboard API was denied.", Remediation: []output.Remediation{{Action: "open-dashboard", Hint: "Open the launch link printed by one serve"}}},
 	SERVE_PAYLOAD_INVALID:   {Summary: "POST/PUT 请求体不是合法 JSON 或缺少必要字段。"},
 	SERVE_MANIFEST_CONFLICT: {Summary: "one.manifest.toml changed after the Dashboard draft was opened; the stale draft was not written.", Remediation: []output.Remediation{{Action: "reload-manifest", Hint: "重新加载 Workspace 配置，确认磁盘上的新修改后再应用草稿"}}},
 }

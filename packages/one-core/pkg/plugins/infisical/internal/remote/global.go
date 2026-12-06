@@ -2,10 +2,8 @@ package infisical
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/url"
-	"os"
 	"path"
 	"regexp"
 	"sort"
@@ -13,9 +11,8 @@ import (
 
 	sdk "github.com/infisical/go-sdk"
 	"github.com/infisical/go-sdk/packages/models"
-
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/fsutil"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/localdb"
 	session "github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical/session"
 )
 
@@ -99,73 +96,14 @@ func projectFor(ctx context.Context, s *session.Session, id string) (*RemoteProj
 	return &p, nil
 }
 
-type GlobalLocation struct {
-	SiteURL            string `json:"siteUrl"`
-	UserID             string `json:"userId"`
-	OrganizationID     string `json:"organizationId"`
-	ProjectID          string `json:"projectId"`
-	ProjectName        string `json:"projectName"`
-	DefaultEnvironment string `json:"defaultEnvironment"`
-}
-
-// Keep the active location at the top level for older clients, and retain
-// per-identity bindings in the same atomic file. No secret values are stored.
-type globalConfig struct {
-	GlobalLocation
-	Bindings []GlobalLocation `json:"bindings,omitempty"`
-}
-
-func sameLocationIdentity(a, b *GlobalLocation) bool {
-	return a.SiteURL == b.SiteURL && a.UserID == b.UserID && a.OrganizationID == b.OrganizationID
-}
-
-func loadGlobalConfig() (*globalConfig, error) {
-	p, e := session.ConfigPath("global-env.json")
-	if e != nil {
-		return nil, e
-	}
-	data, e := os.ReadFile(p)
-	if os.IsNotExist(e) {
-		return nil, nil
-	}
-	if e != nil {
-		return nil, e
-	}
-	var config globalConfig
-	if json.Unmarshal(data, &config) != nil || config.ProjectID == "" {
-		return nil, sharedBindingError("global.location_invalid")
-	}
-	return &config, nil
-}
-
-func (c *globalConfig) forSession(s *session.Session) *GlobalLocation {
-	if c == nil {
-		return nil
-	}
-	identity := GlobalLocation{SiteURL: s.SiteURL, UserID: s.UserID, OrganizationID: s.OrganizationID}
-	if sameLocationIdentity(&c.GlobalLocation, &identity) {
-		location := c.GlobalLocation
-		return &location
-	}
-	for _, binding := range c.Bindings {
-		if sameLocationIdentity(&binding, &identity) {
-			return &binding
-		}
-	}
-	return nil
-}
+type GlobalLocation = localdb.Binding
 
 func LoadGlobalLocation() (*GlobalLocation, error) {
-	config, err := loadGlobalConfig()
-	if err != nil || config == nil {
-		return nil, err
-	}
+	var site, user, org string
 	if current, err := session.Require(); err == nil {
-		if location := config.forSession(current); location != nil {
-			return location, nil
-		}
+		site, user, org = current.SiteURL, current.UserID, current.OrganizationID
 	}
-	return &config.GlobalLocation, nil
+	return localdb.LoadBinding(context.Background(), site, user, org)
 }
 func BindGlobal(ctx context.Context, projectID, env string) (*GlobalLocation, error) {
 	return withLocationLock(ctx, func() (*GlobalLocation, error) {
@@ -189,45 +127,8 @@ func saveGlobalBinding(ctx context.Context, s *session.Session, p *RemoteProject
 		return nil, e
 	}
 	location := &GlobalLocation{SiteURL: s.SiteURL, UserID: s.UserID, OrganizationID: p.OrganizationID, ProjectID: p.ID, ProjectName: p.Name, DefaultEnvironment: env}
-	config, e := loadGlobalConfig()
-	if e != nil {
-		return nil, e
-	}
-	if config == nil {
-		config = &globalConfig{}
-	}
-	bindings := []GlobalLocation{}
-	for _, binding := range append(config.Bindings, config.GlobalLocation) {
-		if binding.ProjectID == "" || sameLocationIdentity(&binding, location) {
-			continue
-		}
-		duplicate := false
-		for _, previous := range bindings {
-			if sameLocationIdentity(&previous, &binding) {
-				duplicate = true
-				break
-			}
-		}
-		if !duplicate {
-			bindings = append(bindings, binding)
-		}
-	}
-	config.GlobalLocation, config.Bindings = *location, bindings
-	file, e := session.ConfigPath("global-env.json")
-	if e != nil {
-		return nil, e
-	}
-	data, e := json.MarshalIndent(config, "", "  ")
-	if e != nil {
-		return nil, e
-	}
-	if e = session.WithUnchanged(s, func() error {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		return fsutil.WriteAtomic(file, append(data, '\n'), 0600)
-	}); e != nil {
-		return nil, e
+	if err := session.WithUnchanged(s, func() error { return localdb.SaveBinding(ctx, *location) }); err != nil {
+		return nil, err
 	}
 	return location, nil
 }

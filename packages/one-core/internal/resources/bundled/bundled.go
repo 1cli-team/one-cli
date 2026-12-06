@@ -1,5 +1,5 @@
 // Package bundled embeds templates, the template registry and agent skills.
-// Generate with mise run sync-bundled; desktop assets belong to Electron.
+// Generate with mise run sync-bundled; Dashboard assets are embedded by services/dashboard.
 package bundled
 
 import (

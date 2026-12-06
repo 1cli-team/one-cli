@@ -7,8 +7,6 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/torchstellar-team/one-cli/packages/cli/internal/lifecycle"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins"
-
 	addcmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/add"
 	createcmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/create"
 	execcmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/exec"
@@ -18,6 +16,7 @@ import (
 	mirrorcmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/mirror"
 	misecmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/mise"
 	runcmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/run"
+	servecmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/serve"
 	skillscmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/skills"
 	templatescmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/templates"
 	upgradecmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/upgrade"
@@ -26,6 +25,7 @@ import (
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/helpui"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins"
 )
 
 type Application struct {
@@ -67,6 +67,7 @@ func NewApplication(installed ...plugins.Plugin) (*Application, error) {
 		hookscmd.Commands(deps.Runtime),
 		execcmd.Commands(deps.Loaders, deps.Runtime, deps.Global),
 		runcmd.Commands(deps.Loaders, deps.Runtime),
+		servecmd.Commands(deps),
 		templatescmd.Commands(),
 	}
 	for _, commands := range groups {

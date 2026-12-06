@@ -3,5 +3,5 @@ go 1.26.0
 use (
 	./packages/cli
 	./packages/one-core
-	./services/desktop-api
+	./services/dashboard
 )

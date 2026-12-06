@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"mime"
 	"net"
@@ -17,8 +18,8 @@ import (
 	"time"
 
 	"github.com/gofrs/flock"
-
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/localdb"
 )
 
 type Attempt struct {
@@ -108,7 +109,6 @@ func Start(ctx context.Context, site string) (*Attempt, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	a := &Attempt{URL: fmt.Sprintf("%s/login?callback_port=%d", site, listener.Addr().(*net.TCPAddr).Port), done: make(chan struct{}), cancel: cancel}
-	generation, _ := ConfigPath("login-generation")
 	nonce := make([]byte, 32)
 	if _, err = rand.Read(nonce); err != nil {
 		cancel()
@@ -117,7 +117,7 @@ func Start(ctx context.Context, site string) (*Attempt, error) {
 		return nil, err
 	}
 	attemptID := hex.EncodeToString(nonce)
-	if err = sessionLock(func() error { return os.WriteFile(generation, []byte(attemptID), 0600) }); err != nil {
+	if err = sessionLock(func() error { return localdb.Set(ctx, "login-generation", []byte(attemptID)) }); err != nil {
 		cancel()
 		listener.Close()
 		lock.Unlock()
@@ -205,8 +205,11 @@ func Start(ctx context.Context, site string) (*Attempt, error) {
 			return
 		}
 		a.err = sessionLock(func() error {
-			current, e := os.ReadFile(generation)
-			if e != nil || string(current) != attemptID || ctx.Err() != nil {
+			current, e := localdb.Get(ctx, "login-generation")
+			if e != nil && !errors.Is(e, os.ErrNotExist) {
+				return i18n.Errorf("auth.store_write_failed", e)
+			}
+			if string(current) != attemptID || ctx.Err() != nil {
 				return i18n.Errorf("auth.login_cancelled")
 			}
 			return save(s)

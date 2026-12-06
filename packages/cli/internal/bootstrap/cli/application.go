@@ -56,7 +56,7 @@ func (app *Application) Execute(ctx context.Context, version string, args []stri
 
 	// Resolve the active locale (stored preference > env vars > default)
 	// and re-apply every annotated cmd.Short under the new locale.
-	// Failure to read preferences.json or to parse a locale bundle is
+	// Failure to read local preferences or to parse a locale bundle is
 	// non-fatal — we boot in DefaultLocale (en-US) and continue. The
 	// CLI's job is to run user commands, not to refuse to start over a
 	// preference file.

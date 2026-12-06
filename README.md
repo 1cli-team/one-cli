@@ -20,9 +20,22 @@ curl -fsSL https://1cli.dev/install.sh | bash
 irm https://1cli.dev/install.ps1 | iex
 ```
 
-One Desktop installers and CLI archives share the same Release. Open One Desktop to manage workspaces, accounts, module variables, and shared credentials.
+## Workspace Dashboard / 工作区 Dashboard
 
-One Desktop 安装包与 CLI 归档位于同一 Release。工作区、账号、模块变量和共享凭据通过 One Desktop 管理。
+```sh
+one serve
+one serve --port 8787 --open=false
+```
+
+Run `one serve` inside a workspace to open it in your browser, or launch it elsewhere to see all workspaces. The terminal prints a single-use link for the local listener. Ctrl+C stops it.
+
+在工作区目录运行 `one serve` 会直接打开该工作区；在其他目录启动会显示工作区列表。终端输出本机专用的一次性链接，按 Ctrl+C 停止服务。
+
+### Local data / 本机数据
+
+One stores workspace identities, settings, mirrors and Infisical sessions and bindings in `$ONE_HOME/data/one.db` (default `~/.one/data/one.db`). Close earlier One processes before the first upgrade. One imports existing records transactionally. It retains non-secret source files as a snapshot and removes the old session file after a successful commit. To return to the old version, use the pre-upgrade snapshot and sign in again. New changes belong to the database. Project manifests stay in each repository. Infisical holds secret values.
+
+工作区登记、偏好、镜像源、Infisical 会话及账号绑定统一存储在 `$ONE_HOME/data/one.db`，默认是 `~/.one/data/one.db`。首次升级前请退出旧版 One。新版在事务中导入已有数据，成功后保留非敏感旧文件作为升级时快照，并清理旧会话文件。退回旧版可使用该快照并重新登录。升级后的改动写入数据库。工作区清单随仓库保存，凭据值由 Infisical 管理。
 
 ## Download mirrors / 下载镜像
 
@@ -38,11 +51,11 @@ one mirror tools reset               # Reset tools only / 仅重置工具下载
 one mirror env reset                 # Reset runtimes/packages only / 仅重置环境与依赖
 ```
 
-`env` and `tools` are independent: selecting a runtime mirror does not change the source used to install mise. Both groups are saved in `~/.one/config/mirrors.json` (or `$ONE_HOME/config/mirrors.json`) and apply to subsequent One commands across workspaces. Selection and reset work offline before mise is installed. Plain `one mirror` first selects a group in an interactive terminal and shows both groups in non-interactive sessions. Each group supports `list`, `use`, `status`, `test`, `reset`, and `--dry-run` for changes. Use `-o json` for structured results (`one-cli/mirror/v2`).
+`env` and `tools` are independent: selecting a runtime mirror does not change the source used to install mise. Both groups are saved in `~/.one/data/one.db` (or `$ONE_HOME/data/one.db`) and apply to subsequent One commands across workspaces. Selection and reset work offline before mise is installed. Plain `one mirror` first selects a group in an interactive terminal and shows both groups in non-interactive sessions. Each group supports `list`, `use`, `status`, `test`, `reset`, and `--dry-run` for changes. Use `-o json` for structured results (`one-cli/mirror/v2`).
 
 Switching or resetting a group prints a short confirmation; `status` shows source details grouped by runtime or tool. JSON output retains the full configuration details.
 
-`env` 与 `tools` 独立保存：选择环境镜像不会改变 mise 的安装来源。两组配置保存在 `~/.one/config/mirrors.json`（或 `$ONE_HOME/config/mirrors.json`），后续跨工作区的 One 命令共用。未安装 mise 时也能离线选择和重置。交互执行 `one mirror` 先选择分组，非交互执行则显示两组状态。各组支持 `list`、`use`、`status`、`test`、`reset`，修改可用 `--dry-run` 预览。`-o json` 提供结构化结果（`one-cli/mirror/v2`）。
+`env` 与 `tools` 独立保存：选择环境镜像不会改变 mise 的安装来源。两组配置保存在 `~/.one/data/one.db`（或 `$ONE_HOME/data/one.db`），后续跨工作区的 One 命令共用。未安装 mise 时也能离线选择和重置。交互执行 `one mirror` 先选择分组，非交互执行则显示两组状态。各组支持 `list`、`use`、`status`、`test`、`reset`，修改可用 `--dry-run` 预览。`-o json` 提供结构化结果（`one-cli/mirror/v2`）。
 
 切换或重置后仅显示简短确认；`status` 按运行环境或工具分组展示来源详情。JSON 输出保留完整配置详情。
 
@@ -73,9 +86,9 @@ For compatibility, `one mirror use public|huawei` selects only `env`; ungrouped 
 one login --no-browser
 ```
 
-Open the displayed URL in your own computer's browser, sign in to Infisical, and paste the browser's CLI login token into the remote terminal's hidden prompt. SSH sessions select this mode automatically, so `one login` also works. No port forwarding is needed. Use `--site-url` for a self-hosted instance. Sign-in expires after 10 minutes and requires an interactive terminal. Credentials are stored in plaintext in `~/.one/config/session.json` (or `$ONE_HOME/config/session.json`), with file mode `0600` on Unix; no system keyring is required. Check the result with `one whoami`, and remove the local session with `one logout`. After upgrading from keyring storage, run `one login` again; existing keyring entries are neither read nor migrated.
+Open the displayed URL in your own computer's browser, sign in to Infisical, and paste the browser's CLI login token into the remote terminal's hidden prompt. SSH sessions select this mode automatically, so `one login` also works. No port forwarding is needed. Use `--site-url` for a self-hosted instance. Sign-in expires after 10 minutes and requires an interactive terminal. The local SQLite database holds the session token and restricts access to the current user. SSH login works without a system keyring. Check the result with `one whoami`, and remove the local session with `one logout`. After upgrading from keyring storage, run `one login` again; existing keyring entries are neither read nor migrated.
 
-在自己电脑的浏览器中打开终端显示的链接，登录 Infisical 后，将浏览器中的 CLI 登录令牌粘贴到远端终端的隐藏输入框。SSH 会话自动选择此模式，直接运行 `one login` 也可以，无需端口转发。自建实例可通过 `--site-url` 指定地址。登录有效期为 10 分钟，需要交互式终端。凭据以明文保存在 `~/.one/config/session.json`（或 `$ONE_HOME/config/session.json`），Unix 文件权限为 `0600`，无需系统钥匙环。完成后通过 `one whoami` 查看登录状态，使用 `one logout` 删除本地会话。从钥匙环存储版本升级后需重新运行 `one login`，旧钥匙环条目不会被读取或迁移。
+在自己电脑的浏览器中打开终端显示的链接，登录 Infisical 后，将浏览器中的 CLI 登录令牌粘贴到远端终端的隐藏输入框。SSH 会话自动选择此模式，直接运行 `one login` 也可以，无需端口转发。自建实例可通过 `--site-url` 指定地址。登录有效期为 10 分钟，需要交互式终端。本机 SQLite 数据库以当前用户专属权限保存登录令牌，SSH 登录无需系统钥匙环。完成后通过 `one whoami` 查看登录状态，使用 `one logout` 删除本地会话。从钥匙环存储版本升级后需重新运行 `one login`，旧钥匙环条目不会被读取或迁移。
 
 ## Agent entry points / AI 入口
 
@@ -150,10 +163,8 @@ Native macOS starters: [SwiftUI window app](packages/templates/swift-macos-app) 
 | --- | --- |
 | `packages/cli` | Go CLI / 命令行入口 |
 | `packages/one-core` | Shared business and platform code / 共享业务与平台能力 |
-| `services/desktop-api` | Desktop HTTP API / 桌面 HTTP 后端 |
-| `apps/desktop-renderer` | React desktop interface / 桌面界面 |
-| `services/desktop-main` | Electron native host / 原生宿主 |
-| `packages/desktop-preload` | Typed native bridge / 类型化原生桥接 |
+| `services/dashboard` | Embedded HTTP service / 内嵌 HTTP 服务 |
+| `apps/dashboard` | React browser Dashboard / 浏览器界面 |
 | `apps/website` | Next.js static homepage / 静态官网 |
 | `packages/templates` | Module templates, including Fumadocs / 模块模板，包含 Fumadocs |
 | `packages/agent-skills` | Maintained agent skills / AI 技能源码 |

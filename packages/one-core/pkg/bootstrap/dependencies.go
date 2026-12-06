@@ -71,8 +71,7 @@ func mustWorkspaceRegistryService() *workspaceapp.RegistryService {
 		panic(err)
 	}
 	service, err := workspaceapp.NewRegistryService(repository, workspaceapp.RegistryOptions{
-		Git:       workspaceregistrylocal.InspectWorkspaceRepository,
-		LegacyGit: workspaceregistrylocal.LegacyRepositories,
+		Git: workspaceregistrylocal.InspectWorkspaceRepository,
 	})
 	if err != nil {
 		panic(err)

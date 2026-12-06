@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/localdb"
 	session "github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical/session"
 )
 
@@ -35,16 +36,13 @@ func prepareSharedCredentials(ctx context.Context, expected *session.Session, ov
 		if expected.OrganizationID == "" {
 			return nil, sharedBindingError("infisical.organization_required")
 		}
-		config, err := loadGlobalConfig()
+		preferred, err := localdb.LoadBinding(ctx, expected.SiteURL, expected.UserID, expected.OrganizationID)
 		if err != nil {
 			return nil, err
 		}
-		saved := config.forSession(expected)
-		var preferred *GlobalLocation
-		if saved != nil {
-			preferred = saved
-		} else if config != nil {
-			preferred = &config.GlobalLocation
+		var saved *GlobalLocation
+		if preferred != nil && preferred.SiteURL == expected.SiteURL && preferred.UserID == expected.UserID && preferred.OrganizationID == expected.OrganizationID {
+			saved = preferred
 		}
 		// Only a successful scoped listing can establish that storage is absent.
 		projects, err := projectsFor(ctx, expected)

@@ -8,17 +8,15 @@ This file records source boundaries for maintainers and agents. Discover command
 | --- | --- |
 | `packages/cli` | `one` executable, Cobra commands, terminal input/output / CLI 入口、命令和终端交互 |
 | `packages/one-core` | Shared use cases, domain models, integrations and embedded templates/skills / 共享业务、集成、内置模板与技能 |
-| `services/desktop-api` | `one-api` executable, authenticated loopback HTTP API / 桌面 HTTP 后端 |
-| `apps/desktop-renderer` | React interface / 桌面界面 |
-| `services/desktop-main` | Electron host; bundles `one-api` and `one` / 原生能力及后端进程管理 |
-| `packages/desktop-preload` | Typed contextBridge API / 类型化原生桥接 |
+| `services/dashboard` | Loopback HTTP service and embedded browser assets / 本机 HTTP 服务与嵌入的网页资源 |
+| `apps/dashboard` | React workspace Dashboard / 工作区浏览器界面 |
 | `apps/website` | Next.js static homepage; exports to `out/` / Next.js 静态官网 |
 | `packages/templates` | Module template sources, including `nextjs-site` and `fumadocs-docs` / 模块模板源 |
 | `packages/agent-skills` | Agent guidance embedded in CLI builds / CLI 构建时内置的 AI 指引 |
 
-`go.work` contains three modules: CLI, One Core and Desktop API. Go modules inside templates remain independent fixtures.
+`go.work` contains three modules: CLI, One Core and Dashboard. Go modules inside templates remain independent fixtures.
 
-`go.work` 仅登记 CLI、One Core 和 Desktop API 三个模块；模板中的 Go 模块独立管理。
+`go.work` 仅登记 CLI、One Core 和 Dashboard 三个模块；模板中的 Go 模块独立管理。
 
 ## Go boundaries / Go 分层
 
@@ -31,31 +29,31 @@ This file records source boundaries for maintainers and agents. Discover command
 
 ## CLI lifecycle and plugins / CLI 生命周期与插件
 
-The process handles version/identity probes first, initializes One storage, and handles private update workers before constructing the application. `cli.NewApplication` composes shared capabilities and registers plugin commands without opening credentials or making remote requests. Each invocation then resolves output mode and locale, refreshes command translations, and handles help and workspace summaries locally.
+The process handles version probes first, initializes One storage, and handles private update workers before constructing the application. `cli.NewApplication` composes shared capabilities and registers plugin commands without opening credentials or making remote requests. Each invocation then resolves output mode and locale, refreshes command translations, and handles help and workspace summaries locally.
 
-进程先处理版本与身份探测，再初始化 One 存储、处理私有更新进程。`cli.NewApplication` 装配共享能力、注册插件命令，构造期间不读取凭据、不发远端请求。每次执行先解析输出格式和语言、刷新命令翻译，再处理帮助和工作区摘要。
+进程先处理版本探测，再初始化 One 存储、处理私有更新进程。`cli.NewApplication` 装配共享能力、注册插件命令，构造期间不读取凭据、不发远端请求。每次执行先解析输出格式和语言、刷新命令翻译，再处理帮助和工作区摘要。
 
 For command execution, `packages/cli/internal/lifecycle` runs `Start` for all plugins, then `BeforeCommand`, the command, `AfterCommand`, and cleanup. Start/before run in registration order; after/cleanup unwind in reverse order, including command errors, partial startup failure, and cancellation. Cleanup receives a bounded context independent of invocation cancellation. Help and local summaries do not start plugin resources. The caller owns signal handling and the final error/exit-code envelope.
 
 命令执行顺序为 `Start → BeforeCommand → 命令 → AfterCommand → 清理`。启动与执行前钩子按注册顺序运行，执行后钩子与清理逆序运行；部分启动失败、命令错误和取消均会收尾。清理使用独立且有超时的上下文。帮助和本地摘要不启动插件资源，信号与最终错误、退出码由 CLI 统一处理。
 
-`one-core/pkg/plugins.Plugin` contributes backend descriptors, `environment.Backend` implementations, secret loaders, and an optional shared-credential loader. `cli/internal/lifecycle.Plugin` registers commands, and plugins can implement optional lifecycle hooks. Each application owns its registries. Composition rejects duplicate plugin identities, backend registrations, global loaders, and command names or aliases. `NewApplication()` constructs the core CLI with an empty plugin set. The default CLI and desktop compositions install Infisical.
+`one-core/pkg/plugins.Plugin` contributes backend descriptors, `environment.Backend` implementations, secret loaders, and an optional shared-credential loader. `cli/internal/lifecycle.Plugin` registers commands, and plugins can implement optional lifecycle hooks. Each application owns its registries. Composition rejects duplicate plugin identities, backend registrations, global loaders, and command names or aliases. `NewApplication()` constructs the core CLI with an empty plugin set. The default CLI and Dashboard install Infisical.
 
-`one-core/pkg/plugins.Plugin` 提供后端描述、`environment.Backend` 实现、变量加载器和可选的共享凭据加载器。`cli/internal/lifecycle.Plugin` 负责注册命令，插件也可以实现生命周期钩子。每个应用实例拥有自己的注册表。插件标识、后端、全局加载器、命令名或别名重复时，装配会失败。`NewApplication()` 使用空插件列表构造核心 CLI，默认的 CLI 与桌面端都装配 Infisical。
+`one-core/pkg/plugins.Plugin` 提供后端描述、`environment.Backend` 实现、变量加载器和可选的共享凭据加载器。`cli/internal/lifecycle.Plugin` 负责注册命令，插件也可以实现生命周期钩子。每个应用实例拥有自己的注册表。插件标识、后端、全局加载器、命令名或别名重复时，装配会失败。`NewApplication()` 使用空插件列表构造核心 CLI，默认的 CLI 与 Dashboard都装配 Infisical。
 
-Infisical owns its remote client, session storage, workspace binding, shared credentials, and CLI `login`/`logout`/`whoami`/`env` commands. Shared code is in `one-core/pkg/plugins/infisical`, private vendor code in its `internal/remote`, and Cobra adapters in `cli/internal/plugins/infisical`. The generic environment service dispatches through an injected backend; task and arbitrary-command execution use injected loaders. Existing `[env.infisical]` manifest fields, session files, protocol values, and CLI commands remain compatible. This is a compiled-in extension boundary, not dynamic Go `.so` loading or a separately installed executable.
+Infisical owns its remote client, session storage, workspace binding, shared credentials, and CLI `login`/`logout`/`whoami`/`env` commands. Shared code is in `one-core/pkg/plugins/infisical`, private vendor code in its `internal/remote`, and Cobra adapters in `cli/internal/plugins/infisical`. The generic environment service dispatches through an injected backend; task and arbitrary-command execution use injected loaders. Existing `[env.infisical]` manifest fields, protocol values, and CLI commands remain compatible. This is a compiled-in extension boundary, not dynamic Go `.so` loading or a separately installed executable.
 
-Infisical 插件拥有远端客户端、会话存储、工作区绑定、共享凭据和账号/环境命令。通用环境服务通过注入的后端派发操作，任务和任意命令通过注入的加载器取变量。现有 `[env.infisical]`、会话文件、协议值和 CLI 命令保持兼容。插件随程序编译，不采用 Go `.so` 动态加载或独立安装的可执行文件。
+Infisical 插件拥有远端客户端、会话存储、工作区绑定、共享凭据和账号/环境命令。通用环境服务通过注入的后端派发操作，任务和任意命令通过注入的加载器取变量。现有 `[env.infisical]`、协议值和 CLI 命令保持兼容。插件随程序编译，不采用 Go `.so` 动态加载或独立安装的可执行文件。
 
-## Desktop boundary / 桌面边界
+## Browser Dashboard / 浏览器 Dashboard
 
-React calls the Go HTTP API directly. Electron owns native capabilities, backend startup, authentication handshake and child-process lifetime. The API is separate from the CLI command tree. Desktop initialization, bundling and updates are coordinated by `scripts/desktop.mts` and `services/desktop-main`.
+`one serve` starts the Go HTTP service inside the CLI process. It serves React and the authenticated API on one loopback origin. The launch URL exchanges a one-time ticket for an HTTP-only browser session. Dashboard routes use the same One Core use cases as CLI commands.
 
-React 直接访问 Go HTTP；Electron 主进程负责原生能力、后端启动、认证握手和子进程生命周期。`one create` 与 Desktop 的“打开工作区”维护本机工作区登记，敏感值按需从凭据存储读取。
+`one serve` 在 CLI 进程内启动本机 HTTP 服务，网页与 API 使用同一来源。启动链接的一次性票据换取浏览器会话。工作区、模块及凭据操作复用 CLI 的 One Core 业务逻辑。
 
-The `SERVE_*` codes still used by the Desktop API are stable wire values. They do not imply a built-in CLI command. Generic task shorthands remain available for user-defined tasks.
+One Core owns the schema and imports the previous machine-local state into `$ONE_HOME/data/one.db` on first access. Project manifests and toolchain files remain owned by their repositories and tools.
 
-Desktop API 仍使用的 `SERVE_*` 是稳定协议值；用户自定义任务继续支持通用简称。
+One Core 维护 SQLite 表结构和首次升级的事务导入。CLI 与网页共享数据库。项目清单与工具链文件由仓库和对应工具维护。
 
 ## Source of truth / 事实来源
 

@@ -1,4 +1,3 @@
-import { desktopAssets, unifiedReleaseSince } from "./release-assets.mts";
 import { fail } from "./lib/output.mts";
 export { fail } from "./lib/output.mts";
 
@@ -16,11 +15,12 @@ export const stableTag = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 export type Bump = "patch" | "minor" | "major";
 export type Tag = { name: string; object: string; sha: string };
 export type Release = {
+  id: number;
   tag_name: string;
   draft: boolean;
   prerelease: boolean;
   html_url: string;
-  assets: { name: string; digest?: string; state: string }[];
+  assets: RemoteAsset[];
 };
 export type Plan = {
   mode: "bump" | "resume" | "idempotent";
@@ -41,41 +41,35 @@ export function assertAssets(names: string[]) {
   }
 }
 
-export function isUnifiedRelease(tag: string) {
-  return stableTag.test(tag) && compareTags(tag, unifiedReleaseSince) >= 0;
-}
-
-export function releaseAssets(tag: string) {
-  if (!stableTag.test(tag)) fail("Invalid stable release tag", "稳定版本 tag 无效");
-  return isUnifiedRelease(tag) ? [...assets, ...desktopAssets(tag.slice(1))] : [...assets];
-}
-
-export function assertReleaseAssets(tag: string, names: string[]) {
-  if (JSON.stringify([...names].sort()) !== JSON.stringify(releaseAssets(tag).sort()))
+// Only the verifier for already published, immutable tags needs the legacy installer names.
+export function assertReleaseAssets(tag: string, names: string[], legacyInstallers: boolean) {
+  const expected = [...assets];
+  if (legacyInstallers && compareTags(tag, "v0.1.22") >= 0) {
+    const prefix = "one-desktop_" + tag.slice(1) + "_";
+    expected.push(
+      "desktop-release.json",
+      "desktop-checksums.txt",
+      ...[
+        "darwin_amd64.dmg",
+        "darwin_arm64.dmg",
+        "windows_amd64.exe",
+        "linux_amd64.AppImage",
+        "linux_arm64.AppImage",
+      ].map((name) => prefix + name),
+    );
+    if (compareTags(tag, "v0.1.23") >= 0)
+      expected.push(prefix + "linux_amd64.deb", prefix + "linux_arm64.deb");
+  }
+  if (JSON.stringify([...names].sort()) !== JSON.stringify(expected.sort()))
     fail(`Unexpected release assets for ${tag}`, `${tag} 发布附件不完整或包含意外文件`);
 }
-
-export function assertDraftAssets(tag: string, names: string[], requireCLI = false) {
-  const expected = releaseAssets(tag);
+export function assertDraftAssets(names: string[], complete = false) {
   if (
     new Set(names).size !== names.length ||
-    names.some((name) => !expected.includes(name)) ||
-    (requireCLI && assets.some((name) => !names.includes(name)))
+    names.some((name) => !assets.includes(name)) ||
+    (complete && names.length !== assets.length)
   )
     fail("Incomplete or unexpected draft assets", "草稿附件不完整或包含意外文件");
-}
-
-export type ReleaseIdentity = { commit: string; tagObject: string; releaseID: string };
-export function assertReleaseIdentity(actual: ReleaseIdentity, expected: ReleaseIdentity) {
-  if (
-    !/^[a-f0-9]{40}$/.test(expected.commit) ||
-    !/^[a-f0-9]{40}$/.test(expected.tagObject) ||
-    !/^[1-9][0-9]*$/.test(expected.releaseID) ||
-    actual.commit !== expected.commit ||
-    actual.tagObject !== expected.tagObject ||
-    actual.releaseID !== expected.releaseID
-  )
-    fail("Publisher inputs disagree with the frozen plan", "发布输入与冻结的计划不一致");
 }
 
 export type RemoteAsset = {
@@ -120,6 +114,7 @@ export function decidePlan(input: {
   releases: Release[];
   bump: Bump;
   highestOnMaster: boolean;
+  legacyInstallers: boolean;
 }): Plan {
   const { head, master, releases, highestOnMaster, bump } = input;
   if (head !== master)
@@ -152,6 +147,7 @@ export function decidePlan(input: {
       assertReleaseAssets(
         highest.name,
         latest.assets.map((a) => a.name),
+        input.legacyInstallers,
       );
       if (highestOnMaster && highest.sha === head) mode = "idempotent";
     }

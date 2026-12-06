@@ -102,8 +102,9 @@ func TestConcurrentGroupUpdatesDoNotLoseSelections(t *testing.T) {
 }
 
 func TestLegacySelectionMigratesWithoutEnablingProxy(t *testing.T) {
-	t.Setenv("ONE_HOME", t.TempDir())
-	path, _ := Path()
+	home := t.TempDir()
+	t.Setenv("ONE_HOME", home)
+	path := filepath.Join(home, "config", "mirrors.json")
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}

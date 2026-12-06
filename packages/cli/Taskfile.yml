@@ -30,7 +30,7 @@ tasks:
           arch=${plat#*/}
           out=../../go-dist/one-${os}-${arch}
           [ "$os" = "windows" ] && out="${out}.exe"
-          GOOS=$os GOARCH=$arch go build -trimpath -ldflags '-s -w -X main.version={{.BUILD_VERSION}}' -o "$out" ./cmd/one
+          CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags '-s -w -X main.version={{.BUILD_VERSION}}' -o "$out" ./cmd/one
   check:
     cmds:
       - go vet ./...

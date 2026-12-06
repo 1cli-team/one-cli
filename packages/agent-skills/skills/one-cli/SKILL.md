@@ -55,7 +55,7 @@ running session, retain its handle to read later logs and the final exit status.
 `one exec`, `one skills`, `one mise`, and `one hk` forward native tool output;
 do not parse that output as One's JSON envelope.
 
-Manage runtime variables through One or One Desktop; application code reads
+Manage runtime variables through One CLI or the browser Dashboard; application code reads
 the injected process environment. Do not introduce another .env source.
 Publishing credentials belong in Shared credentials, configured by the
 user, and are injected by a task using `one exec --global`. Never request

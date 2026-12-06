@@ -50,9 +50,6 @@ func defaultUpdater() updater {
 }
 
 func (u updater) update(ctx context.Context, target, current, expected string) (latest, installed string, err error) {
-	if installation.IsBundled(target) {
-		return "", "", i18n.Errorf("desktop.upgrade_bundle")
-	}
 	unlock, lockErr := installation.LockTarget(ctx, target)
 	if lockErr != nil {
 		return "", "", lockErr

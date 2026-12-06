@@ -28,7 +28,6 @@ builds:
     ldflags:
       - -s -w
       - -X main.version={{.Version}}
-      - -X main.commit={{.FullCommit}}
       - -X github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/updatecheck.buildChannel=release
       # Record the source commit of the skills embedded in this build.
       # Local snapshots retain their embedded, unpublished skill files.

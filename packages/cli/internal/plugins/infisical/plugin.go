@@ -8,7 +8,7 @@ import (
 	core "github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical"
 )
 
-// The same integration supplies shared capabilities and CLI commands. Desktop
+// The same integration supplies shared capabilities and CLI commands. Dashboard
 // composes the core plugin without depending on Cobra command implementations.
 type Plugin struct{ *core.Plugin }
 

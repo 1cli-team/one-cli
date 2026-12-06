@@ -1,9 +1,10 @@
 // Package infisicalsession owns One's single browser-authenticated user session.
-// Tokens live in a private local file, never in command output or manifests.
+// Tokens live in a private local database, never in command output or manifests.
 package infisicalsession
 
 import (
 	"context"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -16,10 +17,10 @@ import (
 	"time"
 
 	"github.com/gofrs/flock"
-
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/preferences"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/localdb"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/userdirs"
 )
 
 const DefaultSiteURL = "https://app.infisical.com"
@@ -121,28 +122,29 @@ func WithUnchanged(expected *Session, fn func() error) error {
 }
 
 func Logout() error {
-	return sessionLock(func() error {
-		path, e := ConfigPath("login-generation")
-		if e != nil {
-			return e
+	err := sessionLock(func() error {
+		ctx := context.Background()
+		db, err := localdb.Open(ctx)
+		if err != nil {
+			return err
 		}
-		if e = os.WriteFile(path, []byte(time.Now().UTC().Format(time.RFC3339Nano)), 0600); e != nil {
-			return e
-		}
-		e = removeSessionSecret()
-		if errors.Is(e, os.ErrNotExist) {
-			return nil
-		}
-		if e != nil {
-			return i18n.Errorf("auth.store_delete_failed", e)
-		}
-		return nil
+		defer db.Close()
+		return localdb.Transaction(ctx, db, func(tx *sql.Tx) error {
+			if err := localdb.PutState(ctx, tx, "login-generation", []byte(time.Now().UTC().Format(time.RFC3339Nano))); err != nil {
+				return err
+			}
+			return localdb.PutState(ctx, tx, "account-session", nil)
+		})
 	})
+	if err != nil {
+		return i18n.Errorf("auth.store_delete_failed", err)
+	}
+	return nil
 }
 
 func ConfigPath(name string) (string, error) {
-	p, e := preferences.Path()
-	return filepath.Join(filepath.Dir(p), name), e
+	p, e := userdirs.Config()
+	return filepath.Join(p, name), e
 }
 
 func NormalizeSite(raw string) (string, error) {

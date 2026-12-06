@@ -31,7 +31,6 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
-
 	"github.com/torchstellar-team/one-cli/packages/cli/internal/bootstrap/cli"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/helpui"
 )
@@ -116,7 +115,7 @@ func checkRootHelp(root *cobra.Command) []string {
 	}
 
 	want := map[string]bool{
-		"create": true, "add": true,
+		"create": true, "add": true, "serve": true,
 		"env": true, "login": true,
 		"run": true, "exec": true,
 	}

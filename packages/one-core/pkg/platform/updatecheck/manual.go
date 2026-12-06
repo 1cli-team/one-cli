@@ -13,7 +13,6 @@ import (
 
 	"github.com/gofrs/flock"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/installation"
 )
 
 const manualWorkerCommand = "__manual-update"
@@ -39,10 +38,6 @@ type manualReply struct {
 // updater's lock and verification, and can replace the Windows executable
 // after this process releases it.
 func Upgrade(ctx context.Context, current string) (*Result, error) {
-	executable, _ := os.Executable()
-	if installation.IsBundled(executable) {
-		return nil, i18n.Errorf("desktop.upgrade_bundle")
-	}
 	if buildChannel != "release" || !isStableRelease(current) {
 		return nil, i18n.Errorf("upgrade.release_required", current, installCommand(runtime.GOOS))
 	}
@@ -63,7 +58,7 @@ func Upgrade(ctx context.Context, current string) (*Result, error) {
 func upgradeUsingWorker(ctx context.Context, current, target string) (*Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, manualTimeout)
 	defer cancel()
-	path, err := cachePath()
+	path, err := workerLockPath()
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +126,7 @@ func runManualWorker(version string, args []string, makeUpdater func() updater) 
 	if err != nil {
 		return true
 	}
-	path, err := cachePath()
+	path, err := workerLockPath()
 	if err != nil {
 		return true
 	}
@@ -188,11 +183,11 @@ func runManualWorker(version string, args []string, makeUpdater func() updater) 
 }
 
 func upgradeLocked(ctx context.Context, u updater, target, current, expected string) (*Result, error) {
-	path, err := cachePath()
+	path, err := workerLockPath()
 	if err != nil {
 		return nil, err
 	}
-	lock := flock.New(path + ".lock")
+	lock := flock.New(path)
 	locked, err := lock.TryLockContext(ctx, 100*time.Millisecond)
 	if err != nil {
 		return nil, err

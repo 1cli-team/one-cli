@@ -52,7 +52,7 @@ function prepareWorkspace(root: string, plan: Plan, notesFile: string) {
 function checkSource(source: string, env: NodeJS.ProcessEnv) {
   const run = shell({ cwd: source, env, stdio: "inherit" });
   run`mise trust`;
-  for (const module of ["packages/one-core", "packages/cli", "services/desktop-api"]) {
+  for (const module of ["packages/one-core", "packages/cli", "services/dashboard"]) {
     shell({
       cwd: source,
       stdio: "inherit",

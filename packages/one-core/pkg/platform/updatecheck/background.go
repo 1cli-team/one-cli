@@ -11,7 +11,6 @@ import (
 
 	"github.com/gofrs/flock"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/installation"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/preferences"
 )
 
@@ -35,9 +34,6 @@ func MaybeRefreshAsync(currentVersion string) {
 	if err != nil {
 		return
 	}
-	if installation.IsBundled(target) {
-		return
-	}
 	startUpdate(currentVersion, target, launchWorker)
 }
 
@@ -48,14 +44,14 @@ func freshFor(c *Cache, version, target string) bool {
 }
 
 func startUpdate(version, target string, launch func(string, string) error) {
-	path, err := cachePath()
+	path, err := workerLockPath()
 	if err != nil {
 		return
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return
 	}
-	lock := flock.New(path + ".lock")
+	lock := flock.New(path)
 	locked, err := lock.TryLock()
 	if err != nil || !locked {
 		return
@@ -147,7 +143,7 @@ func runWorker(version string, args []string, makeUpdater func() updater) bool {
 	if err != nil {
 		return true
 	}
-	path, err := cachePath()
+	path, err := workerLockPath()
 	if err != nil {
 		return true
 	}
@@ -163,7 +159,7 @@ func runWorker(version string, args []string, makeUpdater func() updater) bool {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
-	lock := flock.New(path + ".lock")
+	lock := flock.New(path)
 	locked, err := lock.TryLockContext(ctx, 50*time.Millisecond)
 	if err != nil || !locked {
 		return true
