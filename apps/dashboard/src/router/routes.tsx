@@ -69,29 +69,33 @@ const LegacyGlobalRedirect: React.FC<{ to: string }> = ({ to }) => {
 	return <Navigate replace to={{ pathname: to, search }} />;
 };
 
-const WorkspaceRoute: React.FC<{ view?: "overview" | "variables" }> = ({ view = "overview" }) => {
+const WorkspaceRoute: React.FC<{ view?: "overview" | "variables" | "credentials" }> = ({
+	view = "overview",
+}) => {
 	const { entryId = "", projectName } = useParams();
 	const { search } = useLocation();
 	const { registry, workspace, overview, contextEntryId, available } = useWorkspace(entryId);
+	const scrollStatus = view !== "credentials";
 
 	if (registry.isLoading && !registry.data)
 		return (
-			<WorkspaceStateLayout>
+			<PageContent scroll={scrollStatus}>
 				<WorkspaceLoading />
-			</WorkspaceStateLayout>
+			</PageContent>
 		);
 	if (registry.error)
 		return (
-			<WorkspaceStateLayout>
+			<PageContent scroll={scrollStatus}>
 				<WorkspaceRegistryError onRetry={() => void registry.mutate()} />
-			</WorkspaceStateLayout>
+			</PageContent>
 		);
 	if (!workspace)
 		return (
-			<WorkspaceStateLayout>
+			<PageContent scroll={scrollStatus}>
 				<UnknownWorkspace />
-			</WorkspaceStateLayout>
+			</PageContent>
 		);
+	if (view === "credentials") return <GlobalVariables />;
 	if (view === "overview" && (available || workspace.status === "uninitialized")) {
 		const params = new URLSearchParams(search);
 		if (available && (params.has("project") || params.has("tab")))
@@ -103,21 +107,21 @@ const WorkspaceRoute: React.FC<{ view?: "overview" | "variables" }> = ({ view = 
 	}
 	if (!available)
 		return (
-			<WorkspaceStateLayout>
+			<PageContent scroll>
 				<WorkspaceStatusPage workspace={workspace} />
-			</WorkspaceStateLayout>
+			</PageContent>
 		);
 	if (overview.error)
 		return (
-			<WorkspaceStateLayout>
+			<PageContent scroll>
 				<WorkspaceLoadError workspace={workspace} onRetry={() => void overview.mutate()} />
-			</WorkspaceStateLayout>
+			</PageContent>
 		);
 	if (!overview.data)
 		return (
-			<WorkspaceStateLayout>
+			<PageContent scroll>
 				<WorkspaceLoading />
-			</WorkspaceStateLayout>
+			</PageContent>
 		);
 
 	const projects = overview.data.projects ?? [];
@@ -135,10 +139,6 @@ const WorkspaceRoute: React.FC<{ view?: "overview" | "variables" }> = ({ view = 
 		/>
 	);
 };
-
-const WorkspaceStateLayout: React.FC<React.PropsWithChildren> = ({ children }) => (
-	<PageContent scroll>{children}</PageContent>
-);
 
 const WorkspaceLoading: React.FC = () => {
 	const { t } = useTranslation();
@@ -236,6 +236,12 @@ const UnknownWorkspace: React.FC = () => {
 	);
 };
 
+const credentialsRoute: RouteObject = {
+	path: "credentials",
+	handle: "shared-credentials",
+	element: <GlobalVariables />,
+};
+
 export const routes: RouteObject[] = [
 	{
 		element: (
@@ -249,13 +255,13 @@ export const routes: RouteObject[] = [
 			{ path: "workspaces", element: <WorkspaceHome /> },
 			{ path: "git/repositories", element: <LegacyGlobalRedirect to="/workspaces" /> },
 			{ path: "git/repositories/:repositoryId", element: <LegacyRepositoryRedirect /> },
-			{ path: "credentials", element: <LegacyGlobalRedirect to="/settings/credentials" /> },
+			credentialsRoute,
 			{
 				path: "settings",
 				children: [
 					{ index: true, element: <LegacySettingsRedirect /> },
 					{ path: "general", element: <AccountSettings /> },
-					{ path: "credentials", element: <GlobalVariables /> },
+					credentialsRoute,
 					{ path: ":domain/:backend", element: <LegacySettingsRedirect /> },
 				],
 			},
@@ -263,6 +269,7 @@ export const routes: RouteObject[] = [
 				path: "workspaces/:entryId",
 				children: [
 					{ index: true, element: <WorkspaceRoute /> },
+					{ ...credentialsRoute, element: <WorkspaceRoute view="credentials" /> },
 					{ path: "projects/:projectName", element: <LegacyWorkspaceRedirect /> },
 					{
 						path: "environment-variables/:projectName?",
@@ -271,7 +278,7 @@ export const routes: RouteObject[] = [
 				],
 			},
 			{ path: "workspace/:entryId", element: <LegacyWorkspaceRedirect /> },
-			{ path: "global", element: <LegacyGlobalRedirect to="/settings/credentials" /> },
+			{ path: "global", element: <LegacyGlobalRedirect to="/credentials" /> },
 			{ path: "profile", element: <LegacySettingsRedirect /> },
 			{ path: "section/:domain/:backend", element: <LegacySettingsRedirect /> },
 			{ path: "*", element: <NotFoundRoute /> },

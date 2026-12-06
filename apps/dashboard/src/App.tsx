@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Outlet, useLocation, useMatch } from "react-router-dom";
+import { Outlet, useLocation, useMatch, useMatches } from "react-router-dom";
 import { AppSidebar } from "@/components/AppSidebar";
 import { TopBar } from "@/components/TopBar";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 export function App() {
 	const { pathname, search } = useLocation();
 	const entryId = useMatch("/workspaces/:entryId/*")?.params.entryId;
-	const credentialsMode = Boolean(useMatch("/settings/credentials"));
+	const credentialsMode = useMatches().some((route) => route.handle === "shared-credentials");
 	const [mobileOpen, setMobileOpen] = useState(false);
 	const homeTo = useRef("/workspaces");
 	const mainViewport = useRef<HTMLDivElement>(null);
@@ -31,9 +31,13 @@ export function App() {
 				onMobileOpenChange={setMobileOpen}
 			/>
 			<div className="flex min-w-0 flex-1 flex-col">
-				<TopBar homeTo={homeTo.current} onOpenNavigation={() => setMobileOpen(true)} />
+				<TopBar
+					homeTo={homeTo.current}
+					credentialsMode={credentialsMode}
+					onOpenNavigation={() => setMobileOpen(true)}
+				/>
 				<main className="min-h-0 min-w-0 flex-1 overflow-hidden">
-					{entryId ? (
+					{entryId && !credentialsMode ? (
 						<Outlet />
 					) : (
 						<ScrollArea

@@ -18,23 +18,33 @@ import { useThemeStore } from "@/lib/stores/theme";
 import { workspacePath } from "@/router/paths";
 export { ManifestSaveControl } from "@/features/manifest-draft/ManifestSaveControl";
 
-export function TopBar({ homeTo, onOpenNavigation }: { homeTo: string; onOpenNavigation(): void }) {
+export function TopBar({
+	homeTo,
+	credentialsMode,
+	onOpenNavigation,
+}: {
+	homeTo: string;
+	credentialsMode: boolean;
+	onOpenNavigation(): void;
+}) {
 	const { t } = useTranslation();
 	const { mode, toggle } = useThemeStore();
 	const { pathname } = useLocation();
 	const match = useMatch("/workspaces/:entryId/*");
 	const settingsMatch = useMatch("/settings/*");
 	const variablesMatch = useMatch("/workspaces/:entryId/environment-variables/:projectName?");
-	const workspacePageTitle = variablesMatch ? t("navigation.environmentVariables") : undefined;
+	const credentialsTitle = credentialsMode ? t("global.title") : undefined;
+	const workspacePageTitle =
+		credentialsTitle ?? (variablesMatch ? t("navigation.environmentVariables") : undefined);
 	const { workspace, overview, available } = useWorkspace(match?.params.entryId);
 	const themeLabel = t(mode === "light" ? "sidebar.themeToDark" : "sidebar.themeToLight");
 	const titles: Record<string, string> = {
 		"/": t("workspaces.home.title"),
 		"/workspaces": t("workspaces.home.title"),
-		"/settings/credentials": t("global.title"),
 		"/settings": t("sidebar.settings"),
 		"/settings/general": t("navigation.generalSettings"),
 	};
+	const pageTitle = credentialsTitle ?? titles[pathname] ?? t("notFound.title");
 	return (
 		<header className="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-4 py-2 ud-md:px-6">
 			<div className="flex min-w-0 flex-1 items-center gap-3">
@@ -90,19 +100,19 @@ export function TopBar({ homeTo, onOpenNavigation }: { homeTo: string; onOpenNav
 								</BreadcrumbItem>
 								<BreadcrumbSeparator />
 								<BreadcrumbItem>
-									<BreadcrumbPage>{titles[pathname] ?? t("notFound.title")}</BreadcrumbPage>
+									<BreadcrumbPage>{pageTitle}</BreadcrumbPage>
 								</BreadcrumbItem>
 							</>
 						) : (
 							<BreadcrumbItem>
-								<BreadcrumbPage>{titles[pathname] ?? t("notFound.title")}</BreadcrumbPage>
+								<BreadcrumbPage>{pageTitle}</BreadcrumbPage>
 							</BreadcrumbItem>
 						)}
 					</BreadcrumbList>
 				</Breadcrumb>
 			</div>
 			<div className="flex shrink-0 items-center gap-1.5">
-				{match && available && (
+				{match && available && !credentialsMode && (
 					<EnvironmentSelector environments={overview.data?.workspace?.environments} />
 				)}
 				<div className="flex items-center gap-1">

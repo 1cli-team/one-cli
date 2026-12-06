@@ -145,7 +145,7 @@ function GlobalSidebar() {
 					</EnvironmentNavLink>
 				</Button>
 				<Button variant="navigation" size="navigation-compact" asChild>
-					<EnvironmentNavLink to="/settings/credentials" end>
+					<EnvironmentNavLink to="/credentials" end>
 						<KeyRound strokeWidth={1.5} />
 						<span>{t("global.title")}</span>
 					</EnvironmentNavLink>
@@ -250,7 +250,7 @@ function WorkspaceSidebar({ entryId, active }: { entryId: string; active: boolea
 						</EnvironmentNavLink>
 					</Button>
 					<Button variant="navigation" size="navigation-compact" asChild>
-						<EnvironmentNavLink to="/settings/credentials" end>
+						<EnvironmentNavLink to={`${workspacePath(entryId)}/credentials`} end>
 							<KeyRound />
 							<span>{t("global.title")}</span>
 						</EnvironmentNavLink>
