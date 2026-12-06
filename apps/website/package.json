@@ -14,7 +14,7 @@
 		"check": "pnpm run typecheck && pnpm run lint && pnpm run format",
 		"check:fix": "pnpm run lint:fix && pnpm run format:fix",
 		"preview": "serve out",
-		"typecheck": "tsc --noEmit"
+		"typecheck": "next typegen && tsc --noEmit"
 	},
 	"dependencies": {
 		"@base-ui/react": "^1.8.0",
