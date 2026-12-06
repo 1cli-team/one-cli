@@ -123,8 +123,7 @@ const DefaultErrorFallback: React.FC<{
 							<Button
 								variant="outline"
 								onClick={() => {
-									window.location.hash = "#/";
-									window.location.reload();
+									window.location.assign("/workspaces");
 								}}
 							>
 								<Home />

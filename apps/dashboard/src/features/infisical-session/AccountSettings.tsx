@@ -39,20 +39,25 @@ import { useThemeStore, type ThemeMode } from "@/lib/stores/theme";
 export function AccountSettings() {
 	const { t } = useTranslation();
 	const { mode: theme, setMode: setTheme } = useThemeStore();
-	const state = useSWR(sessionKey, getSession, { refreshInterval: 2000 });
+	const state = useSWR(sessionKey, getSession, {
+		refreshInterval: (data) =>
+			data?.login?.status === "waiting" || data?.sharedCredentials?.status === "preparing"
+				? 2000
+				: 0,
+	});
 	const { mutate } = useSWRConfig();
 	const [site, setSite] = useState("https://app.infisical.com");
 	const [custom, setCustom] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	const waiting = state.data?.login?.status === "waiting";
-	async function perform(action: () => Promise<unknown>) {
+	async function perform(action: () => Promise<unknown>, revalidate = true) {
 		if (busy) return;
 		setBusy(true);
 		setError("");
 		try {
 			await action();
-			await mutate(sessionKey);
+			if (revalidate) await mutate(sessionKey);
 		} catch (e) {
 			setError(message(e));
 		} finally {
@@ -122,7 +127,7 @@ export function AccountSettings() {
 											undefined,
 											{ revalidate: false },
 										);
-									})
+									}, false)
 								}
 							>
 								{busy ? <Spinner /> : <LogOut />}

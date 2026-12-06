@@ -8,7 +8,7 @@ import {
 	Settings2,
 	SlidersHorizontal,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useMatch, useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -217,10 +217,17 @@ function WorkspaceSidebar({ entryId, active }: { entryId: string; active: boolea
 	const { projectName } = useParams();
 	const { search } = useLocation();
 	const navigate = useNavigate();
-	const { workspace, overview, available } = useWorkspace(entryId);
+	const { workspace, overview, available, contextEntryId } = useWorkspace(entryId);
+	const resolvedEntryId = contextEntryId || entryId;
 	const projects = overview.data?.projects ?? [];
 	const [createOpen, setCreateOpen] = useState(false);
 	const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
+	useEffect(() => {
+		if (!active) {
+			setCreateOpen(false);
+			setPendingAction(null);
+		}
+	}, [active]);
 	const dirty = useEnvironmentDirtyStore((state) => state.dirty);
 	const discardAll = useEnvironmentDirtyStore((state) => state.discardAll);
 	const readOnly = workspace?.status === "identity-conflict";
@@ -283,12 +290,12 @@ function WorkspaceSidebar({ entryId, active }: { entryId: string; active: boolea
 			)}
 			{active && createOpen && !readOnly && (
 				<CreateProjectDialog
-					entryId={entryId}
+					entryId={resolvedEntryId}
 					projectNames={projects.map((project) => project.name)}
 					onClose={() => setCreateOpen(false)}
 					onCreated={(name) => {
 						setCreateOpen(false);
-						navigate(preserveEnvironment(workspaceVariablesPath(entryId, name), search));
+						navigate(preserveEnvironment(workspaceVariablesPath(resolvedEntryId, name), search));
 					}}
 				/>
 			)}

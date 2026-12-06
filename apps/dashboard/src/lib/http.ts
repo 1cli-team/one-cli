@@ -12,10 +12,22 @@ import i18n from "@/lib/i18n";
 import type { ErrorEnvelope, HttpError } from "@/types/api";
 
 // Cookies are shared by ports on the same loopback host. Bind requests to
-// the browser origin as well, using an ephemeral proof for this tab.
+// the browser origin as well; storing the origin-scoped proof in localStorage
+// allows opening links in new tabs on the same origin without losing access.
 const sessionKey = "one-dashboard-session";
 export function setBrowserSession(proof: string) {
-	sessionStorage.setItem(sessionKey, proof);
+	try {
+		localStorage.setItem(sessionKey, proof);
+	} catch {
+		sessionStorage.setItem(sessionKey, proof);
+	}
+}
+function getBrowserSession(): string {
+	try {
+		return localStorage.getItem(sessionKey) ?? sessionStorage.getItem(sessionKey) ?? "";
+	} catch {
+		return sessionStorage.getItem(sessionKey) ?? "";
+	}
 }
 
 class HttpClient {
@@ -36,7 +48,13 @@ class HttpClient {
 		if (err instanceof AxiosError && err.response) {
 			const status = err.response.status;
 			const data = err.response.data as Partial<ErrorEnvelope> | undefined;
-			if (typeof data === "object" && data && "error" in data && data.error) {
+			if (
+				typeof data === "object" &&
+				data &&
+				"error" in data &&
+				typeof data.error === "object" &&
+				data.error !== null
+			) {
 				return {
 					status,
 					code: data.error.code,
@@ -57,7 +75,7 @@ class HttpClient {
 			return {
 				status: 0,
 				code: "NETWORK_ERROR",
-				message: err.message || i18n.t("http.networkError"),
+				message: i18n.t("http.networkError"),
 				context: {},
 				remediation: [],
 			};
@@ -82,7 +100,7 @@ class HttpClient {
 				...config,
 				headers: {
 					...config?.headers,
-					"X-One-Dashboard": sessionStorage.getItem(sessionKey) ?? "",
+					"X-One-Dashboard": getBrowserSession(),
 				},
 				url,
 				method,

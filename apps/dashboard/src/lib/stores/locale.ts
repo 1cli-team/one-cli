@@ -6,6 +6,8 @@ export type LocaleMode = StoredLocale;
 export function resolveLocale(mode: LocaleMode): SupportedLocale {
 	return mode === "auto" ? detectBrowserLocale() : mode;
 }
+let localeRequestId = 0;
+
 export const useLocaleStore = createStore<{
 	mode: LocaleMode;
 	resolved: SupportedLocale;
@@ -15,9 +17,12 @@ export const useLocaleStore = createStore<{
 		mode: "auto",
 		resolved: detectBrowserLocale(),
 		async setMode(mode) {
+			const seq = ++localeRequestId;
 			try {
 				const p = await putLocale(mode);
-				set({ mode: p.stored_locale, resolved: resolveLocale(p.stored_locale) });
+				if (seq === localeRequestId) {
+					set({ mode: p.stored_locale, resolved: resolveLocale(p.stored_locale) });
+				}
 			} catch {
 				toast.error(i18n.t("dashboard.saveFailed"));
 			}

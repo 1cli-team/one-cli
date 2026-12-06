@@ -7,9 +7,14 @@ import "@/styles/index.css";
 
 async function mount() {
 	await i18n.changeLanguage(detectBrowserLocale());
+	const initialTheme = useThemeStore.getState().mode;
+	document.documentElement.setAttribute("data-theme", initialTheme);
+	document.documentElement.classList.toggle("dark", initialTheme === "dark");
+	document.documentElement.classList.toggle("light", initialTheme === "light");
+	document.documentElement.style.colorScheme = initialTheme;
+
 	const ticket = new URLSearchParams(location.hash.slice(1)).get("launch");
 	if (ticket) {
-		history.replaceState(null, "", location.pathname + location.search);
 		const response = await fetch("/api/browser-session", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
@@ -18,13 +23,20 @@ async function mount() {
 		if (!response.ok) throw { status: response.status };
 		const { proof } = await response.json();
 		setBrowserSession(proof);
+		history.replaceState(null, "", location.pathname + location.search);
 	}
 
 	const preferences = await getPreferences();
 	const resolved = resolveLocale(preferences.stored_locale);
 	useLocaleStore.setState({ mode: preferences.stored_locale, resolved });
 	await i18n.changeLanguage(resolved);
-	if (preferences.theme) useThemeStore.setState({ mode: preferences.theme });
+	if (preferences.theme) {
+		useThemeStore.setState({ mode: preferences.theme });
+		document.documentElement.setAttribute("data-theme", preferences.theme);
+		document.documentElement.classList.toggle("dark", preferences.theme === "dark");
+		document.documentElement.classList.toggle("light", preferences.theme === "light");
+		document.documentElement.style.colorScheme = preferences.theme;
+	}
 	await import("./app-root");
 }
 
@@ -33,8 +45,15 @@ void mount().catch((error) => {
 	if (!root) return;
 	root.className = "grid min-h-screen place-items-center bg-background p-6 text-foreground";
 	root.setAttribute("role", "alert");
+	const status =
+		typeof error === "object" && error ? (error as { status?: number }).status : undefined;
+	const code = typeof error === "object" && error ? (error as { code?: string }).code : undefined;
+	const msg =
+		typeof error === "object" && error ? (error as { message?: string }).message : undefined;
 	root.textContent =
-		error?.status === 401 || error?.status === 403
+		status === 401 || status === 403
 			? i18n.t("dashboard.launchRequired")
-			: error?.message || i18n.t("dashboard.unavailable");
+			: status === 0 || code === "NETWORK_ERROR" || error instanceof TypeError
+				? i18n.t("dashboard.unavailable")
+				: msg || i18n.t("dashboard.unavailable");
 });

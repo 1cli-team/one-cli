@@ -79,7 +79,9 @@ function BindingForm({ workspaceEntryId, environment, onBound, onOpenChange }: P
 	const settings = useSWR(workspaceEnvironmentKey(workspaceEntryId), () =>
 		getWorkspaceEnvironment(workspaceEntryId),
 	);
-	const overview = useSWR(overviewKeyFor(workspaceEntryId), () => getOverview(workspaceEntryId));
+	const overview = useSWR(overviewKeyFor(workspaceEntryId, environment), () =>
+		getOverview(workspaceEntryId, environment),
+	);
 	const projects = useSWR(remoteProjectsKey(account), getProjects);
 	const [mode, setMode] = useState("automatic");
 	const [project, setProject] = useState("");
@@ -145,16 +147,20 @@ function BindingForm({ workspaceEntryId, environment, onBound, onOpenChange }: P
 
 	async function finish(name: string) {
 		if (!active.current) return;
-		toast.success(t("binding.success", { name }));
-		onBound();
-		onOpenChange(false);
+		// Clear all workspace caches (including unmounted modules with revalidateIfStale:false)
+		// before remounting Consumers via onBound().
 		await Promise.allSettled([
 			mutate(
 				(key) =>
 					typeof key === "string" && key.startsWith(`${workspaceBasePath(workspaceEntryId)}/`),
+				undefined,
 			),
 			projects.mutate(),
 		]);
+		if (!active.current) return;
+		toast.success(t("binding.success", { name }));
+		onBound();
+		onOpenChange(false);
 	}
 	async function bind() {
 		if (pending.current || !canBind) return;
@@ -189,11 +195,14 @@ function BindingForm({ workspaceEntryId, environment, onBound, onOpenChange }: P
 			});
 			if (active.current && submittedIdentity === currentIdentity.current) {
 				if (environment && !result.environments.includes(environment)) {
-					setSearchParams((current) => {
-						const next = new URLSearchParams(current);
-						next.set("env", "dev");
-						return next;
-					});
+					setSearchParams(
+						(current) => {
+							const next = new URLSearchParams(current);
+							next.set("env", "dev");
+							return next;
+						},
+						{ replace: true },
+					);
 				}
 				await finish(result.project_name || result.project_id);
 			}

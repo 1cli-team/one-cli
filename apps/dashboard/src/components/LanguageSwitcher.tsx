@@ -42,7 +42,7 @@ export function LanguageSwitcher({ showLabel = false }: { showLabel?: boolean })
 					{showLabel && (
 						<>
 							<span className="min-w-0 flex-1 truncate text-left">
-								{t(OPTIONS.find((option) => option.mode === mode)!.labelKey)}
+								{t((OPTIONS.find((option) => option.mode === mode) ?? OPTIONS[0]).labelKey)}
 							</span>
 							<ChevronDown aria-hidden="true" />
 						</>

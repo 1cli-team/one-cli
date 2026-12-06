@@ -85,7 +85,12 @@ import { useToast } from "@/hooks/useToast";
 
 export function GlobalVariables() {
 	const { t } = useTranslation();
-	const session = useSWR(sessionKey, getSession, { refreshInterval: 2000 });
+	const session = useSWR(sessionKey, getSession, {
+		refreshInterval: (data) =>
+			data?.login?.status === "waiting" || data?.sharedCredentials?.status === "preparing"
+				? 2000
+				: 0,
+	});
 	const account = session.data?.session;
 	const preparation = session.data?.sharedCredentials;
 	const current = preparation?.status === "ready" ? preparation.location : undefined;
@@ -508,14 +513,19 @@ function VariableBrowser({ location }: { location: GlobalLocation }) {
 						className="flex flex-col gap-5"
 						onSubmit={(e) => {
 							e.preventDefault();
-							if (!editor?.key.trim()) return;
+							const trimmedKey = editor?.key.trim() ?? "";
+							if (!trimmedKey) return;
+							if (!editor?.existing && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(trimmedKey)) {
+								setError(t("secrets.invalidKey"));
+								return;
+							}
 							void action(async () => {
-								await saveGlobalSecret(editor.key.trim(), editor.value, query, editor.existing);
+								await saveGlobalSecret(trimmedKey, editor!.value, query, editor!.existing);
 								expandPath(path);
 								setRevealed({});
 								setEditor(null);
-								await refresh();
 								toast.success(t("global.saved"));
+								void refresh().catch(() => {});
 							});
 						}}
 					>
@@ -603,8 +613,8 @@ function VariableBrowser({ location }: { location: GlobalLocation }) {
 									await deleteGlobalSecret(deleting, query);
 									setRevealed({});
 									setDeleting(null);
-									await refresh();
 									toast.success(t("secrets.deleted"));
+									void refresh().catch(() => {});
 								})
 							}
 						>
@@ -645,8 +655,8 @@ function VariableBrowser({ location }: { location: GlobalLocation }) {
 								await createGlobalFolder(folder.trim(), query);
 								expandPath(path);
 								setFolder(null);
-								await refresh();
 								toast.success(t("global.folderCreated"));
+								void refresh().catch(() => {});
 							});
 						}}
 					>

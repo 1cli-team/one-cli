@@ -29,6 +29,10 @@ export function EnvironmentSelector({
 	const { t } = useTranslation();
 	const [searchParams, setSearchParams] = useSearchParams();
 	const selected = environmentFromSearch(searchParams.toString());
+	const baseEnvironments = environments.length > 0 ? environments : DASHBOARD_ENVIRONMENTS;
+	const visibleEnvironments = baseEnvironments.includes(selected)
+		? baseEnvironments
+		: [selected, ...baseEnvironments];
 	const label = t("environmentSwitcher.label", { defaultValue: "Environment" });
 	const selectedLabel = t(`environmentSwitcher.${selected}`, { defaultValue: selected });
 
@@ -58,7 +62,7 @@ export function EnvironmentSelector({
 					{variant === "icon" ? <Layers3 className="size-4" /> : <SelectValue />}
 				</SelectTrigger>
 				<SelectContent>
-					{environments.map((environment) => (
+					{visibleEnvironments.map((environment) => (
 						<SelectItem key={environment} value={environment} className="font-mono text-xs">
 							{t(`environmentSwitcher.${environment}`, {
 								defaultValue: environment,

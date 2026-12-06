@@ -7,7 +7,10 @@ export const SWRProvider: React.FC<React.PropsWithChildren> = ({ children }) => 
 			value={{
 				refreshInterval: 0,
 				revalidateOnReconnect: true,
-				shouldRetryOnError: true,
+				shouldRetryOnError: (error) => {
+					const status = (error as { status?: number } | undefined)?.status;
+					return status === undefined || status === 0 || status >= 500;
+				},
 				errorRetryCount: 3,
 				errorRetryInterval: 5000,
 				dedupingInterval: 2000,

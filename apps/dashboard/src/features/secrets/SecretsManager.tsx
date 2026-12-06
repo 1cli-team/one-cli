@@ -22,7 +22,7 @@ import {
 	Trash2,
 } from "lucide-react";
 import type React from "react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import useSWR from "swr";
 import {
@@ -104,8 +104,15 @@ export const SecretsManager: React.FC<{
 	const toast = useToast();
 	const [selectedProject, setSelectedProject] = useState("");
 	const project = fixedProject ?? selectedProject;
-	const session = useSWR(sessionKey, getSession, { refreshInterval: 2000 });
+	const session = useSWR(sessionKey, getSession, {
+		refreshInterval: (data) =>
+			data?.login?.status === "waiting" || data?.sharedCredentials?.status === "preparing"
+				? 2000
+				: 0,
+	});
 	const requestEpoch = useRef(0);
+	const savingRef = useRef(false);
+	const prevSessionIdentity = useRef<string | undefined>(undefined);
 	const actionTrigger = useRef<HTMLButtonElement | null>(null);
 	const [revealed, setRevealed] = useState<Record<string, string>>({});
 	const [loadingKey, setLoadingKey] = useState("");
@@ -147,13 +154,26 @@ export const SecretsManager: React.FC<{
 		return () => {
 			requestEpoch.current++;
 		};
-	}, [
-		environment,
-		project,
-		workspaceEntryId,
-		session.data?.session.userId,
-		session.data?.session.loggedIn,
-	]);
+	}, [environment, project, workspaceEntryId]);
+
+	const sessionIdentity = session.data
+		? `${session.data.session.loggedIn}:${session.data.session.userId ?? ""}`
+		: undefined;
+	useEffect(() => {
+		if (sessionIdentity === undefined) return;
+		const previous = prevSessionIdentity.current;
+		prevSessionIdentity.current = sessionIdentity;
+		// Only reset and revalidate when switching accounts or signing in/out after
+		// initial load; initial session hydration should not wipe user input.
+		if (previous === undefined || previous === sessionIdentity) return;
+		requestEpoch.current++;
+		setRevealed({});
+		setEditor(null);
+		setDeleteKey("");
+		setDeleteConfirmation("");
+		setEditorError("");
+		void result.mutate();
+	}, [sessionIdentity, result.mutate]);
 
 	async function retryList() {
 		if (retrying) return;
@@ -223,7 +243,7 @@ export const SecretsManager: React.FC<{
 	}
 
 	async function saveEditor() {
-		if (!editor || !editor.key.trim() || saving || readOnly) return;
+		if (!editor || !editor.key.trim() || savingRef.current || readOnly) return;
 		if (needsInitialization) {
 			setEditorError(t("secrets.notConfiguredHint"));
 			return;
@@ -232,15 +252,19 @@ export const SecretsManager: React.FC<{
 			setEditorError(t("secrets.invalidKey"));
 			return;
 		}
+		savingRef.current = true;
 		setSaving(true);
 		setEditorError("");
+		const mode = editor.mode;
+		const trimmedKey = editor.key.trim();
+		const targetKey = mode === "create" ? trimmedKey : editor.key;
 		try {
-			if (editor.mode === "create") {
+			if (mode === "create") {
 				await createSecret(
 					workspaceEntryId,
 					environment,
 					project || undefined,
-					editor.key.trim(),
+					trimmedKey,
 					editor.value,
 				);
 			} else {
@@ -252,41 +276,53 @@ export const SecretsManager: React.FC<{
 					editor.value,
 				);
 			}
-			setRevealed((current) => {
-				const next = { ...current };
-				delete next[`${key}:${editor.key}`];
-				return next;
-			});
-			setEditor(null);
-			await result.mutate();
-			toast.success(t(editor.mode === "create" ? "secrets.created" : "secrets.updated"));
 		} catch (error) {
 			setEditorError((error as HttpError).message || t("secrets.saveFailed"));
-		} finally {
+			savingRef.current = false;
 			setSaving(false);
+			return;
 		}
+		savingRef.current = false;
+		setSaving(false);
+		setRevealed((current) => {
+			const next = { ...current };
+			delete next[`${key}:${targetKey}`];
+			return next;
+		});
+		setEditor(null);
+		toast.success(t(mode === "create" ? "secrets.created" : "secrets.updated"));
+		void result.mutate();
 	}
 
 	async function confirmDelete() {
-		if (!deleteKey || deleteConfirmation !== deleteKey || saving) return;
+		if (!deleteKey || deleteConfirmation !== deleteKey || savingRef.current || readOnly) return;
+		savingRef.current = true;
 		setSaving(true);
+		const targetKey = deleteKey;
 		try {
-			await deleteSecret(workspaceEntryId, environment, project || undefined, deleteKey);
-			setRevealed((current) => {
-				const next = { ...current };
-				delete next[`${key}:${deleteKey}`];
-				return next;
-			});
-			setDeleteKey("");
-			setDeleteConfirmation("");
-			await result.mutate();
-			toast.success(t("secrets.deleted"));
+			await deleteSecret(workspaceEntryId, environment, project || undefined, targetKey);
 		} catch (error) {
 			showSecretError(toast, t("secrets.deleteFailed"), error);
-		} finally {
+			savingRef.current = false;
 			setSaving(false);
+			return;
 		}
+		savingRef.current = false;
+		setSaving(false);
+		setRevealed((current) => {
+			const next = { ...current };
+			delete next[`${key}:${targetKey}`];
+			return next;
+		});
+		setDeleteKey("");
+		setDeleteConfirmation("");
+		toast.success(t("secrets.deleted"));
+		void result.mutate();
 	}
+
+	const handleCloseEditor = useCallback(() => {
+		if (!savingRef.current) setEditor(null);
+	}, []);
 
 	const titleId = useId();
 	const searchLabel = t(variant === "embedded" ? "global.search" : "secrets.search");
@@ -452,7 +488,7 @@ export const SecretsManager: React.FC<{
 																	.writeText(value ?? "")
 																	.then(() => toast.success(t("global.copied")))
 																	.catch((error) =>
-																		showSecretError(toast, t("secrets.revealFailed"), error),
+																		showSecretError(toast, t("secrets.copy"), error),
 																	);
 															}}
 														>
@@ -528,7 +564,7 @@ export const SecretsManager: React.FC<{
 				saving={saving}
 				onChange={setEditor}
 				onSave={() => void saveEditor()}
-				onClose={() => !saving && setEditor(null)}
+				onClose={handleCloseEditor}
 			/>
 			<AlertDialog
 				open={Boolean(deleteKey)}
@@ -552,28 +588,36 @@ export const SecretsManager: React.FC<{
 						<AlertDialogTitle>{t("secrets.deleteTitle", { key: deleteKey })}</AlertDialogTitle>
 						<AlertDialogDescription>{t("secrets.deleteDescription")}</AlertDialogDescription>
 					</AlertDialogHeader>
-					<Field>
-						<FieldLabel htmlFor="secret-delete-confirmation">
-							{t("secrets.deleteConfirmation", { key: deleteKey })}
-						</FieldLabel>
-						<Input
-							id="secret-delete-confirmation"
-							value={deleteConfirmation}
-							onChange={(event) => setDeleteConfirmation(event.target.value)}
-							autoComplete="off"
-						/>
-					</Field>
-					<AlertDialogFooter>
-						<AlertDialogCancel disabled={saving}>{t("form.cancel")}</AlertDialogCancel>
-						<Button
-							variant="destructive"
-							disabled={saving || deleteConfirmation !== deleteKey}
-							onClick={() => void confirmDelete()}
-						>
-							{saving ? <Spinner /> : <Trash2 />}
-							{t("secrets.delete")}
-						</Button>
-					</AlertDialogFooter>
+					<form
+						className="flex flex-col gap-4"
+						onSubmit={(event) => {
+							event.preventDefault();
+							void confirmDelete();
+						}}
+					>
+						<Field>
+							<FieldLabel htmlFor="secret-delete-confirmation">
+								{t("secrets.deleteConfirmation", { key: deleteKey })}
+							</FieldLabel>
+							<Input
+								id="secret-delete-confirmation"
+								value={deleteConfirmation}
+								onChange={(event) => setDeleteConfirmation(event.target.value)}
+								autoComplete="off"
+							/>
+						</Field>
+						<AlertDialogFooter>
+							<AlertDialogCancel disabled={saving}>{t("form.cancel")}</AlertDialogCancel>
+							<Button
+								type="submit"
+								variant="destructive"
+								disabled={saving || deleteConfirmation !== deleteKey}
+							>
+								{saving ? <Spinner /> : <Trash2 />}
+								{t("secrets.delete")}
+							</Button>
+						</AlertDialogFooter>
+					</form>
 				</AlertDialogContent>
 			</AlertDialog>
 		</section>

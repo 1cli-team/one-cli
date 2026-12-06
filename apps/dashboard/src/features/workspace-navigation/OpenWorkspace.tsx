@@ -1,5 +1,5 @@
 import { FolderOpen } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 import { openLocalWorkspace, relocateWorkspace, workspacesKey } from "@/api/workspaces";
@@ -34,6 +34,7 @@ export function OpenWorkspace({ workspace }: { workspace?: WorkspaceRegistryEntr
 	const [path, setPath] = useState(workspace?.root ?? "");
 	const [showPathForm, setShowPathForm] = useState(false);
 	const [busy, setBusy] = useState(false);
+	const busyRef = useRef(false);
 	const [error, setError] = useState("");
 
 	const [listing, setListing] = useState<{
@@ -42,7 +43,9 @@ export function OpenWorkspace({ workspace }: { workspace?: WorkspaceRegistryEntr
 		directories: string[];
 		roots: string[];
 	}>();
-	async function browse(directory: string) {
+	async function browse(directory: string, fallbackHome = false) {
+		if (busyRef.current) return;
+		busyRef.current = true;
 		setBusy(true);
 		setError("");
 		try {
@@ -52,29 +55,48 @@ export function OpenWorkspace({ workspace }: { workspace?: WorkspaceRegistryEntr
 			setListing(result);
 			setPath(result.path);
 		} catch (e) {
-			setError((e as { message: string }).message);
+			if (fallbackHome && directory !== "") {
+				try {
+					const fallback = await http.get<NonNullable<typeof listing>>("/directories", {
+						params: { path: "" },
+					});
+					setListing(fallback);
+					setPath(fallback.path);
+					return;
+				} catch {
+					// Keep original error below if home lookup also fails.
+				}
+			}
+			setError((e as { message?: string }).message ?? String(e));
 		} finally {
+			busyRef.current = false;
 			setBusy(false);
 		}
 	}
-	async function openDirectory(directory: string) {
+	async function openDirectory(rawDirectory: string) {
+		const directory = rawDirectory.trim();
+		if (!directory || busyRef.current) return;
+		busyRef.current = true;
 		setError("");
 		setBusy(true);
+		let entry;
 		try {
-			if (!directory) return;
 			setPath(directory);
-			const entry = workspace
+			entry = workspace
 				? await relocateWorkspace(workspace.entryId, directory)
 				: await openLocalWorkspace(directory);
-			await mutate(workspacesKey);
-			setShowPathForm(false);
-			navigate(preserveEnvironment(workspacePath(entry.entryId), search));
 		} catch (error) {
-			setError((error as { message: string }).message ?? String(error));
+			setError((error as { message?: string }).message ?? String(error));
 			setShowPathForm(true);
-		} finally {
+			busyRef.current = false;
 			setBusy(false);
+			return;
 		}
+		busyRef.current = false;
+		setBusy(false);
+		setShowPathForm(false);
+		void mutate(workspacesKey);
+		navigate(preserveEnvironment(workspacePath(entry.entryId), search));
 	}
 
 	return (
@@ -84,7 +106,8 @@ export function OpenWorkspace({ workspace }: { workspace?: WorkspaceRegistryEntr
 				disabled={busy}
 				onClick={() => {
 					setShowPathForm(true);
-					void browse(workspace?.root ?? "");
+					const initial = workspace?.status === "missing" ? "" : (workspace?.root ?? "");
+					void browse(initial, true);
 				}}
 			>
 				<FolderOpen />
@@ -145,12 +168,14 @@ export function OpenWorkspace({ workspace }: { workspace?: WorkspaceRegistryEntr
 											key={directory}
 											type="button"
 											variant="ghost"
-											className="justify-start truncate"
+											className="justify-start"
 											disabled={busy}
 											onClick={() => void browse(directory)}
 										>
-											<FolderOpen />
-											{directory.split(/[\\/]/).filter(Boolean).at(-1) ?? directory}
+											<FolderOpen className="shrink-0" />
+											<span className="min-w-0 truncate">
+												{directory.split(/[\\/]/).filter(Boolean).at(-1) ?? directory}
+											</span>
 										</Button>
 									))}
 								</div>

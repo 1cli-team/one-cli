@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import useSWR from "swr";
 import { useSWRConfig } from "swr";
@@ -44,6 +44,13 @@ export function CreateProjectDialog({ entryId, projectNames, onClose, onCreated 
 	const id = useId();
 	const nameInput = useRef<HTMLInputElement>(null);
 	const submitting = useRef(false);
+	const mounted = useRef(true);
+	useEffect(() => {
+		mounted.current = true;
+		return () => {
+			mounted.current = false;
+		};
+	}, []);
 	const [name, setName] = useState("");
 	const [templateId, setTemplateId] = useState("react-spa");
 	const [installSkills, setInstallSkills] = useState(true);
@@ -84,8 +91,10 @@ export function CreateProjectDialog({ entryId, projectNames, onClose, onCreated 
 				...(!installSkills && { skipSkills: true }),
 			});
 		} catch (cause) {
-			setFailure(cause as HttpError);
-			setPending(false);
+			if (mounted.current) {
+				setFailure(cause as HttpError);
+				setPending(false);
+			}
 			submitting.current = false;
 			return;
 		}
@@ -94,7 +103,6 @@ export function CreateProjectDialog({ entryId, projectNames, onClose, onCreated 
 			mutate((key) => typeof key === "string" && key.startsWith(`${workspaceBasePath(entryId)}/`)),
 			mutate(workspacesKey),
 		]);
-		onCreated(result.projects?.[0]?.name ?? result.name);
 		toast.success(
 			t(result.projects?.length ? "projectCreate.groupSuccess" : "projectCreate.success", {
 				name: result.name,
@@ -104,7 +112,10 @@ export function CreateProjectDialog({ entryId, projectNames, onClose, onCreated 
 		for (const warning of result.warnings ?? []) toast.warning(warning);
 		if (refreshed.some((item) => item.status === "rejected"))
 			toast.warning(t("projectCreate.refreshFailed"));
-		onClose();
+		if (mounted.current) {
+			onCreated(result.projects?.[0]?.name ?? result.name);
+			onClose();
+		}
 	}
 
 	return (

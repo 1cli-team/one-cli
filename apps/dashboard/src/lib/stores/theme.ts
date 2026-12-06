@@ -10,14 +10,19 @@ interface ThemeState {
 	toggle: () => Promise<void>;
 }
 
+let themeRequestId = 0;
+
 export const useThemeStore = createStore<ThemeState>(
 	(set, get) => ({
 		mode: window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
 		async setMode(mode) {
+			const previous = get().mode;
+			const seq = ++themeRequestId;
+			set({ mode });
 			try {
 				await http.put("/preferences", { theme: mode });
-				set({ mode });
 			} catch {
+				if (seq === themeRequestId) set({ mode: previous });
 				toast.error(i18n.t("dashboard.saveFailed"));
 			}
 		},

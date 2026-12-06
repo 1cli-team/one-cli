@@ -33,23 +33,32 @@ export function InitializeWorkspace({ workspace }: { workspace: WorkspaceRegistr
 	const { search } = useLocation();
 	const navigate = useNavigate();
 	const menuTrigger = useRef<HTMLButtonElement>(null);
+	const openingDialog = useRef(false);
+	const submitting = useRef(false);
 	const [open, setOpen] = useState(false);
 	const [name, setName] = useState(workspace.name);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	async function initialize() {
+		const trimmed = name.trim();
+		if (!trimmed || submitting.current) return;
+		submitting.current = true;
 		setBusy(true);
 		setError("");
+		let result;
 		try {
-			const result = await initializeWorkspace(workspace.entryId, name);
-			await mutate(workspacesKey);
-			setOpen(false);
-			navigate(preserveEnvironment(workspacePath(result.entryId), search));
+			result = await initializeWorkspace(workspace.entryId, trimmed);
 		} catch (error) {
-			setError((error as Error).message);
-		} finally {
+			setError((error as { message?: string }).message ?? String(error));
+			submitting.current = false;
 			setBusy(false);
+			return;
 		}
+		submitting.current = false;
+		setBusy(false);
+		setOpen(false);
+		void mutate(workspacesKey);
+		navigate(preserveEnvironment(workspacePath(result.entryId), search));
 	}
 	return (
 		<>
@@ -63,11 +72,19 @@ export function InitializeWorkspace({ workspace }: { workspace: WorkspaceRegistr
 				<DropdownMenuContent
 					align="end"
 					onCloseAutoFocus={(event) => {
-						if (open) event.preventDefault();
+						if (openingDialog.current) {
+							openingDialog.current = false;
+							event.preventDefault();
+						}
 					}}
 				>
 					<DropdownMenuGroup>
-						<DropdownMenuItem onSelect={() => setOpen(true)}>
+						<DropdownMenuItem
+							onSelect={() => {
+								openingDialog.current = true;
+								setOpen(true);
+							}}
+						>
 							{t("workspaces.initialize")}
 						</DropdownMenuItem>
 					</DropdownMenuGroup>

@@ -29,7 +29,7 @@ import {
 	InputGroupInput,
 } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/useToast";
 import type { WorkspaceRegistryEntry } from "@/types/api";
 
@@ -145,163 +145,161 @@ export const WorkspaceHome: React.FC = () => {
 		}
 	}
 	return (
-		<TooltipProvider delayDuration={300}>
-			<PageContent>
-				<PageHeader
-					title={t("workspaces.home.title")}
-					actions={
-						<>
-							<Button
-								variant="outline"
-								onClick={() => void registry.mutate()}
-								disabled={registry.isValidating}
-								aria-busy={registry.isValidating}
-							>
-								{registry.isValidating ? <Spinner aria-hidden /> : <RefreshCw />}
-								{t("workspaces.home.refresh")}
-							</Button>
-							<OpenWorkspace />
-						</>
-					}
-				/>
-				{registry.error ? (
-					<Alert variant="destructive">
-						<AlertTriangle />
-						<AlertTitle>{t("workspaces.home.loadFailedTitle")}</AlertTitle>
-						<AlertDescription>
-							<p>
-								{(registry.error as { message?: string }).message ??
-									t("workspaces.home.loadFailedDescription")}
-							</p>
-							<Button
-								variant="outline"
-								className="mt-2"
-								disabled={registry.isValidating}
-								onClick={() => void registry.mutate()}
-							>
-								{t("workspaces.home.retry")}
-							</Button>
-						</AlertDescription>
-					</Alert>
-				) : null}
-				{registry.isLoading && !registry.data ? (
-					<div role="status" className="flex items-center gap-2 py-1 text-sm text-muted-foreground">
-						<Spinner aria-hidden="true" className="shrink-0 motion-reduce:animate-none" />
-						<span>{t("workspaces.home.loading")}</span>
-					</div>
-				) : registry.data ? (
+		<PageContent>
+			<PageHeader
+				title={t("workspaces.home.title")}
+				actions={
 					<>
-						{workspaces.length === 0 ? (
-							<StatePanel
-								framed
-								icon={FolderPlus}
-								title={t("workspaces.home.emptyTitle")}
-								description={t("workspaces.home.emptyDescription")}
-							/>
-						) : (
-							<section
-								aria-label={t("workspaces.home.listLabel")}
-								className="flex flex-col gap-4"
-								aria-busy={registry.isValidating}
-							>
-								<PageToolbar>
-									<InputGroup className="max-w-sm">
-										<InputGroupAddon>
-											<Search />
-										</InputGroupAddon>
-										<InputGroupInput
-											ref={searchRef}
-											value={query}
-											onChange={(event) => setQuery(event.target.value)}
-											placeholder={t("workspaces.home.search")}
-											aria-label={t("workspaces.home.search")}
-										/>
-										{query ? (
-											<InputGroupAddon align="inline-end">
-												<InputGroupButton
-													size="icon-xs"
-													aria-label={t("workspaces.home.clearSearch")}
-													onClick={clearSearch}
-												>
-													<X />
-												</InputGroupButton>
-											</InputGroupAddon>
-										) : null}
-									</InputGroup>
-								</PageToolbar>
-								<p role="status" className="sr-only">
-									{t("workspaces.home.resultCount", { count: filtered.length })}
-								</p>
-								{filtered.length > 0 ? (
-									<ProjectCardGrid>
-										{filtered.map((workspace) => (
-											<WorkspaceCard
-												key={workspace.entryId}
-												workspace={workspace}
-												onForget={() => {
-													setForgetError("");
-													setWorkspaceToForget(workspace);
-												}}
-											/>
-										))}
-									</ProjectCardGrid>
-								) : (
-									<StatePanel
-										framed
-										icon={Search}
-										title={t("workspaces.home.noResults")}
-										description={t("workspaces.home.noResultsDescription")}
-									>
-										<Button variant="outline" onClick={clearSearch}>
-											{t("workspaces.home.clearSearch")}
-										</Button>
-									</StatePanel>
-								)}
-							</section>
-						)}
+						<Button
+							variant="outline"
+							onClick={() => void registry.mutate()}
+							disabled={registry.isValidating}
+							aria-busy={registry.isValidating}
+						>
+							{registry.isValidating ? <Spinner aria-hidden /> : <RefreshCw />}
+							{t("workspaces.home.refresh")}
+						</Button>
+						<OpenWorkspace />
 					</>
-				) : null}
-				<AlertDialog
-					open={Boolean(workspaceToForget)}
-					onOpenChange={(open) => !open && !forgetting && setWorkspaceToForget(null)}
-				>
-					<AlertDialogContent>
-						<AlertDialogHeader>
-							<AlertDialogTitle>
-								{workspaceToForget
-									? t("workspaces.forget.action", { name: workspaceToForget.name })
-									: ""}
-							</AlertDialogTitle>
-							<AlertDialogDescription>
-								{workspaceToForget
-									? t("workspaces.forget.confirm", { name: workspaceToForget.name })
-									: ""}
-							</AlertDialogDescription>
-						</AlertDialogHeader>
-						{forgetError ? (
-							<p role="alert" className="text-sm text-error-foreground">
-								{forgetError}
+				}
+			/>
+			{registry.error ? (
+				<Alert variant="destructive">
+					<AlertTriangle />
+					<AlertTitle>{t("workspaces.home.loadFailedTitle")}</AlertTitle>
+					<AlertDescription>
+						<p>
+							{(registry.error as { message?: string }).message ??
+								t("workspaces.home.loadFailedDescription")}
+						</p>
+						<Button
+							variant="outline"
+							className="mt-2"
+							disabled={registry.isValidating}
+							onClick={() => void registry.mutate()}
+						>
+							{t("workspaces.home.retry")}
+						</Button>
+					</AlertDescription>
+				</Alert>
+			) : null}
+			{registry.isLoading && !registry.data ? (
+				<div role="status" className="flex items-center gap-2 py-1 text-sm text-muted-foreground">
+					<Spinner aria-hidden="true" className="shrink-0 motion-reduce:animate-none" />
+					<span>{t("workspaces.home.loading")}</span>
+				</div>
+			) : registry.data ? (
+				<>
+					{workspaces.length === 0 ? (
+						<StatePanel
+							framed
+							icon={FolderPlus}
+							title={t("workspaces.home.emptyTitle")}
+							description={t("workspaces.home.emptyDescription")}
+						/>
+					) : (
+						<section
+							aria-label={t("workspaces.home.listLabel")}
+							className="flex flex-col gap-4"
+							aria-busy={registry.isValidating}
+						>
+							<PageToolbar>
+								<InputGroup className="max-w-sm">
+									<InputGroupAddon>
+										<Search />
+									</InputGroupAddon>
+									<InputGroupInput
+										ref={searchRef}
+										value={query}
+										onChange={(event) => setQuery(event.target.value)}
+										placeholder={t("workspaces.home.search")}
+										aria-label={t("workspaces.home.search")}
+									/>
+									{query ? (
+										<InputGroupAddon align="inline-end">
+											<InputGroupButton
+												size="icon-xs"
+												aria-label={t("workspaces.home.clearSearch")}
+												onClick={clearSearch}
+											>
+												<X />
+											</InputGroupButton>
+										</InputGroupAddon>
+									) : null}
+								</InputGroup>
+							</PageToolbar>
+							<p role="status" className="sr-only">
+								{t("workspaces.home.resultCount", { count: filtered.length })}
 							</p>
-						) : null}
-						<AlertDialogFooter>
-							<AlertDialogCancel disabled={forgetting}>{t("form.cancel")}</AlertDialogCancel>
-							<AlertDialogAction
-								variant="destructive"
-								disabled={forgetting}
-								onClick={(event) => {
-									event.preventDefault();
-									void confirmForget();
-								}}
-							>
-								{forgetting ? <Spinner /> : <Trash2 />}
-								{workspaceToForget
-									? t("workspaces.forget.action", { name: workspaceToForget.name })
-									: ""}
-							</AlertDialogAction>
-						</AlertDialogFooter>
-					</AlertDialogContent>
-				</AlertDialog>
-			</PageContent>
-		</TooltipProvider>
+							{filtered.length > 0 ? (
+								<ProjectCardGrid>
+									{filtered.map((workspace) => (
+										<WorkspaceCard
+											key={workspace.entryId}
+											workspace={workspace}
+											onForget={() => {
+												setForgetError("");
+												setWorkspaceToForget(workspace);
+											}}
+										/>
+									))}
+								</ProjectCardGrid>
+							) : (
+								<StatePanel
+									framed
+									icon={Search}
+									title={t("workspaces.home.noResults")}
+									description={t("workspaces.home.noResultsDescription")}
+								>
+									<Button variant="outline" onClick={clearSearch}>
+										{t("workspaces.home.clearSearch")}
+									</Button>
+								</StatePanel>
+							)}
+						</section>
+					)}
+				</>
+			) : null}
+			<AlertDialog
+				open={Boolean(workspaceToForget)}
+				onOpenChange={(open) => !open && !forgetting && setWorkspaceToForget(null)}
+			>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>
+							{workspaceToForget
+								? t("workspaces.forget.action", { name: workspaceToForget.name })
+								: ""}
+						</AlertDialogTitle>
+						<AlertDialogDescription>
+							{workspaceToForget
+								? t("workspaces.forget.confirm", { name: workspaceToForget.name })
+								: ""}
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					{forgetError ? (
+						<p role="alert" className="text-sm text-error-foreground">
+							{forgetError}
+						</p>
+					) : null}
+					<AlertDialogFooter>
+						<AlertDialogCancel disabled={forgetting}>{t("form.cancel")}</AlertDialogCancel>
+						<AlertDialogAction
+							variant="destructive"
+							disabled={forgetting}
+							onClick={(event) => {
+								event.preventDefault();
+								void confirmForget();
+							}}
+						>
+							{forgetting ? <Spinner /> : <Trash2 />}
+							{workspaceToForget
+								? t("workspaces.forget.action", { name: workspaceToForget.name })
+								: ""}
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
+		</PageContent>
 	);
 };
