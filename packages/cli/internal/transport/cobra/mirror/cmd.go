@@ -141,11 +141,15 @@ func actions(group string) []*cobra.Command {
 		}
 		ctx, stop := process.SignalContext(cmd.Context())
 		defer stop()
-		checks, err := mirror.CheckSources(ctx, dir, os.Environ(), group, id, timeout)
+		effectiveGroup := group
+		if id != "" && id != "official" && effectiveGroup == "" {
+			effectiveGroup = mirror.EnvGroup
+		}
+		checks, err := mirror.CheckSources(ctx, dir, os.Environ(), effectiveGroup, id, timeout)
 		if err != nil {
 			return err
 		}
-		output.Emit(&result{Schema: "one-cli/mirror/v2", Action: "test", Group: group, Preset: id, Checks: checks})
+		output.Emit(&result{Schema: "one-cli/mirror/v2", Action: "test", Group: effectiveGroup, Preset: id, Checks: checks})
 		for _, check := range checks {
 			if check.Status == "failed" {
 				return i18n.Errorf("mirror.test_failed")
@@ -208,6 +212,9 @@ func apply(cmd *cobra.Command, group, id string, dryRun bool) error {
 		p := mirror.Current(cfg, group)
 		for _, key := range sourceKeys(group) {
 			value.Entries = append(value.Entries, mirror.Entry{Group: group, Target: key, URL: p.Sources[key], Source: "preset", Status: "configured"})
+		}
+		if group == mirror.EnvGroup {
+			value.Entries = append(value.Entries, mirror.Entry{Group: group, Target: "pnpm", URL: "npm:pnpm", Source: "preset", Status: "configured"})
 		}
 	}
 	output.Emit(value)

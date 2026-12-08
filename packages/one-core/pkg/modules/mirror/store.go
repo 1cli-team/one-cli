@@ -94,11 +94,14 @@ func validate(c Config) error {
 		if group == ToolsGroup && s.Preset == "official" {
 			p, ok = Current(nil, group), true
 		}
-		if !ok || len(s.Sources) != len(p.Sources) {
+		if !ok || len(s.Sources) == 0 {
 			return i18n.Errorf("mirror.config_invalid")
 		}
-		for key := range p.Sources {
-			value := s.Sources[key]
+		for key, rawValue := range s.Sources {
+			if _, known := p.Sources[key]; !known {
+				return i18n.Errorf("mirror.config_invalid")
+			}
+			value := rawValue
 			if key == "goproxy" {
 				value = strings.TrimSuffix(value, ",direct")
 			}
@@ -147,16 +150,19 @@ func Reset(ctx context.Context, group string, dryRun bool) error {
 }
 
 func changeGroup(ctx context.Context, group string, next *Selection, dryRun bool) (*Config, error) {
-	db, err := localdb.Open(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer db.Close()
-	var result *Config
-	err = localdb.Transaction(ctx, db, func(tx *sql.Tx) error {
-		c, e := loadSelection(localdb.ReadState(ctx, tx, "mirrors"))
-		if e != nil {
-			return e
+	if dryRun {
+		path, err := Path()
+		if err != nil {
+			return nil, err
+		}
+		var c *Config
+		if _, statErr := os.Stat(path); statErr == nil {
+			c, err = Load()
+			if err != nil {
+				return nil, err
+			}
+		} else if !errors.Is(statErr, os.ErrNotExist) {
+			return nil, wrapConfigReadError(statErr)
 		}
 		if c == nil {
 			c = &Config{Version: 2}
@@ -166,18 +172,33 @@ func changeGroup(ctx context.Context, group string, next *Selection, dryRun bool
 		} else {
 			c.Tools = next
 		}
-		result = c
-		if dryRun {
-			return nil
-		}
-		if c.Env == nil && c.Tools == nil {
-			return localdb.PutState(ctx, tx, "mirrors", nil)
-		}
-		raw, e := json.Marshal(c)
-		if e != nil {
-			return e
-		}
-		return localdb.PutState(ctx, tx, "mirrors", raw)
+		return c, nil
+	}
+	var result *Config
+	err := localdb.WithDB(ctx, func(db *sql.DB) error {
+		return localdb.Transaction(ctx, db, func(tx *sql.Tx) error {
+			c, e := loadSelection(localdb.ReadState(ctx, tx, "mirrors"))
+			if e != nil {
+				return e
+			}
+			if c == nil {
+				c = &Config{Version: 2}
+			}
+			if group == EnvGroup {
+				c.Env = next
+			} else {
+				c.Tools = next
+			}
+			result = c
+			if c.Env == nil && c.Tools == nil {
+				return localdb.PutState(ctx, tx, "mirrors", nil)
+			}
+			raw, e := json.Marshal(c)
+			if e != nil {
+				return e
+			}
+			return localdb.PutState(ctx, tx, "mirrors", raw)
+		})
 	})
 	return result, err
 }

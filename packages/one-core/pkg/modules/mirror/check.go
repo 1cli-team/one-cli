@@ -37,7 +37,8 @@ type Check struct {
 
 type probe struct{ target, kind, url, filename string }
 
-// CheckSources checks the selected defaults, or previews a named preset.
+// CheckSources checks the selected defaults, or previews a named preset (or
+// "official" to probe official sources without resetting local preferences).
 // Explicit external configuration is reported as skipped: it can require auth
 // or templates, and must never be sent to a public probe or printed verbatim.
 func CheckSources(ctx context.Context, directory string, base []string, group, id string, timeout time.Duration) ([]Check, error) {
@@ -45,7 +46,9 @@ func CheckSources(ctx context.Context, directory string, base []string, group, i
 		return nil, i18n.Errorf("mirror.group_unknown", group)
 	}
 	var r *Resolution
-	if id != "" {
+	if id == "official" {
+		r = &Resolution{}
+	} else if id != "" {
 		if group == "" {
 			group = EnvGroup
 		}
@@ -72,8 +75,27 @@ func CheckSources(ctx context.Context, directory string, base []string, group, i
 		return nil, i18n.Errorf("mirror.timeout_invalid")
 	}
 	preserved := map[string]bool{}
+	reasons := map[string]string{}
+	pipPreserved, uvPreserved := false, false
+	pipSeen, uvSeen := false, false
 	for _, entry := range r.Entries {
+		if entry.Target == "pip" {
+			pipSeen = true
+			pipPreserved = entry.Status == "preserved"
+			continue
+		}
+		if entry.Target == "uv" {
+			uvSeen = true
+			uvPreserved = entry.Status == "preserved"
+			continue
+		}
 		preserved[entry.Target] = entry.Status == "preserved"
+		if entry.Reason != "" {
+			reasons[entry.Target] = entry.Reason
+		}
+	}
+	if pipSeen && uvSeen && pipPreserved && uvPreserved {
+		preserved["pypi"] = true
 	}
 	var requests []probe
 	if group == "" || group == EnvGroup {
@@ -94,7 +116,11 @@ func CheckSources(ctx context.Context, directory string, base []string, group, i
 	var wg sync.WaitGroup
 	for index, request := range requests {
 		if preserved[request.target] {
-			results[index] = Check{Target: request.target, Kind: request.kind, Status: "skipped", Detail: i18n.T("mirror.check_preserved")}
+			detail := i18n.T("mirror.check_preserved")
+			if reasons[request.target] == "credentials" {
+				detail = i18n.T("mirror.check_credentials")
+			}
+			results[index] = Check{Target: request.target, Kind: request.kind, Status: "skipped", Detail: detail}
 			continue
 		}
 		wg.Add(1)
@@ -104,7 +130,7 @@ func CheckSources(ctx context.Context, directory string, base []string, group, i
 			case limit <- struct{}{}:
 				defer func() { <-limit }()
 			case <-ctx.Done():
-				results[index] = Check{Target: request.target, Kind: request.kind, Status: "failed", Detail: i18n.T("mirror.check_cancelled")}
+				results[index] = Check{Target: request.target, Kind: request.kind, URL: request.url, Status: "failed", Detail: i18n.T("mirror.check_cancelled")}
 				return
 			}
 			results[index] = checkEndpoint(ctx, client, request)
@@ -124,6 +150,9 @@ func probes(sources map[string]string) []probe {
 	nodeOS, nodeArch, ext := runtime.GOOS, runtime.GOARCH, "tar.xz"
 	if nodeArch == "amd64" {
 		nodeArch = "x64"
+	}
+	if nodeOS == "darwin" {
+		ext = "tar.gz"
 	}
 	if nodeOS == "windows" {
 		nodeOS, ext = "win", "zip"
@@ -165,6 +194,7 @@ func toolProbes(sources map[string]string) []probe {
 	return []probe{
 		{"mise", "artifact", miseURL, ""},
 		{"mise", "checksum", strings.TrimSuffix(miseURL, miseFile) + "SHASUMS256.txt", miseFile},
+		{"process-compose", "metadata", proxy + "https://api.github.com/repos/F1bonacc1/process-compose/releases?per_page=100", ""},
 		{"process-compose", "metadata", proxy + "https://api.github.com/repos/F1bonacc1/process-compose/releases/tags/v" + runtimeport.ManagedComposeVersion, ""},
 		{"process-compose", "registry", proxy + "https://raw.githubusercontent.com/aquaproj/aqua-registry/main/pkgs/F1bonacc1/process-compose/registry.yaml", ""},
 		{"process-compose", "artifact", base + "/v" + runtimeport.ManagedComposeVersion + "/" + composeFile, ""},
@@ -258,13 +288,29 @@ func checkEndpoint(ctx context.Context, client *http.Client, p probe) Check {
 			if p.kind == "registry" {
 				valid = strings.Contains(string(data), "repo_name: process-compose")
 			} else {
-				var release struct {
+				type githubRelease struct {
 					Tag    string `json:"tag_name"`
 					Assets []struct {
 						Name string `json:"name"`
 					} `json:"assets"`
 				}
-				valid = json.Unmarshal(data, &release) == nil && release.Tag == "v"+runtimeport.ManagedComposeVersion && len(release.Assets) > 0
+				var release githubRelease
+				if json.Unmarshal(data, &release) == nil && release.Tag == "v"+runtimeport.ManagedComposeVersion && len(release.Assets) > 0 {
+					valid = true
+				} else {
+					var releases []githubRelease
+					if json.Unmarshal(data, &releases) == nil && len(releases) > 0 {
+						valid = false
+						for _, item := range releases {
+							if item.Tag != "" && len(item.Assets) > 0 {
+								valid = true
+								break
+							}
+						}
+					} else {
+						valid = false
+					}
+				}
 			}
 		case "node":
 			var entries []map[string]any

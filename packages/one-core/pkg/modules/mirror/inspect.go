@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
@@ -14,9 +15,17 @@ import (
 
 type configured struct{ value, source string }
 type inspection struct {
-	values       map[string]configured
-	replacements bool
-	credentials  bool
+	values             map[string]configured
+	replacements       bool
+	replacementsSource string
+	credentials        bool
+	credentialsSource  string
+	ghCLITokensSet     bool
+	ghCLITokensEnabled bool
+	netrcSet           bool
+	netrcEnabled       bool
+	useGitCredsSet     bool
+	useGitCredsEnabled bool
 }
 
 func inspect(directory string, env []string) (inspection, error) {
@@ -37,10 +46,11 @@ func inspect(directory string, env []string) (inspection, error) {
 	if xdg == "" {
 		xdg = filepath.Join(home, ".config")
 	}
+	profiles := miseProfiles(env)
 	// Both external and One-managed mise configuration can apply. Treat an
 	// explicit setting conservatively instead of overriding an unknown layer.
 	global := []string{filepath.Join(xdg, "mise"), filepath.Join(paths.Config, "mise"), "/etc/mise"}
-	if dir, ok := lookup(env, "MISE_CONFIG_DIR"); ok {
+	if dir, ok := lookup(env, "MISE_CONFIG_DIR"); ok && dir != "" {
 		global = append(global, dir)
 	}
 	for _, root := range global {
@@ -48,19 +58,25 @@ func inspect(directory string, env []string) (inspection, error) {
 		if err != nil {
 			return i, err
 		}
-		files = append(files, filepath.Join(root, "config.toml"))
+		files = append(files, filepath.Join(root, "config.toml"), filepath.Join(root, "config.local.toml"))
+		for _, name := range profiles {
+			files = append(files,
+				filepath.Join(root, "config."+name+".toml"),
+				filepath.Join(root, "config."+name+".local.toml"),
+			)
+		}
 		for _, file := range files {
 			if err := i.mise(file); err != nil {
 				return i, err
 			}
 		}
 	}
-	if file, ok := lookup(env, "MISE_GLOBAL_CONFIG_FILE"); ok {
+	if file, ok := lookup(env, "MISE_GLOBAL_CONFIG_FILE"); ok && file != "" {
 		if err := i.mise(file); err != nil {
 			return i, err
 		}
 	}
-	if file, ok := lookup(env, "MISE_SYSTEM_CONFIG_FILE"); ok {
+	if file, ok := lookup(env, "MISE_SYSTEM_CONFIG_FILE"); ok && file != "" {
 		if err := i.mise(file); err != nil {
 			return i, err
 		}
@@ -70,7 +86,7 @@ func inspect(directory string, env []string) (inspection, error) {
 		dataHome = filepath.Join(home, ".local", "share")
 	}
 	dataRoots := []string{filepath.Join(dataHome, "mise"), filepath.Join(paths.Data, "mise")}
-	if data, ok := lookup(env, "MISE_DATA_DIR"); ok {
+	if data, ok := lookup(env, "MISE_DATA_DIR"); ok && data != "" {
 		dataRoots = append(dataRoots, data)
 	}
 	for _, dataRoot := range dataRoots {
@@ -91,20 +107,21 @@ func inspect(directory string, env []string) (inspection, error) {
 			return i, err
 		}
 		patterns := []string{".config/mise/conf.d/*.toml", ".config/mise/config.toml", ".config/mise/mise.toml", ".config/mise.toml", ".mise/conf.d/*.toml", ".mise/config.toml", "mise/conf.d/*.toml", "mise/config.toml", "mise.toml", ".mise.toml", "mise.local.toml", ".mise.local.toml", ".config/mise/config.local.toml"}
-		if custom, ok := lookup(env, "MISE_OVERRIDE_CONFIG_FILENAMES"); ok {
-			patterns = strings.Split(custom, ":")
-		}
-		if custom, ok := lookup(env, "MISE_DEFAULT_CONFIG_FILENAME"); ok {
-			patterns = append(patterns, custom)
-		}
-		profile, _ := lookup(env, "MISE_ENV")
-		if profile == "" {
-			profile, _ = lookup(env, "MISE_ENVIRONMENT")
-		}
-		for _, name := range strings.Split(profile, ",") {
-			if name == "" || strings.ContainsAny(name, `/\`) {
-				continue
+		if custom, ok := lookup(env, "MISE_OVERRIDE_CONFIG_FILENAMES"); ok && custom != "" {
+			var filtered []string
+			for _, part := range strings.Split(custom, ":") {
+				if part = strings.TrimSpace(part); part != "" {
+					filtered = append(filtered, part)
+				}
 			}
+			if len(filtered) > 0 {
+				patterns = filtered
+			}
+		}
+		if custom, ok := lookup(env, "MISE_DEFAULT_CONFIG_FILENAME"); ok && strings.TrimSpace(custom) != "" {
+			patterns = append(patterns, strings.TrimSpace(custom))
+		}
+		for _, name := range profiles {
 			for _, stem := range []string{"mise.", ".mise.", ".config/mise/config.", ".config/mise.", "mise/config.", ".mise/config."} {
 				patterns = append(patterns, stem+name+".toml", stem+name+".local.toml")
 			}
@@ -122,10 +139,13 @@ func inspect(directory string, env []string) (inspection, error) {
 		}
 	}
 	// Load package-manager defaults before nearest project overrides.
-	npmrc := filepath.Join(home, ".npmrc")
+	homeNPMRC := filepath.Clean(filepath.Join(home, ".npmrc"))
+	npmrc := homeNPMRC
+	customUserNPMRC := false
 	for _, key := range []string{"NPM_CONFIG_USERCONFIG", "npm_config_userconfig"} {
-		if file, ok := lookup(env, key); ok {
+		if file, ok := lookup(env, key); ok && file != "" {
 			npmrc = file
+			customUserNPMRC = true
 		}
 	}
 	if err := i.npm(npmrc); err != nil {
@@ -133,17 +153,18 @@ func inspect(directory string, env []string) (inspection, error) {
 	}
 	goenv, _ := lookup(env, "GOENV")
 	if goenv == "" {
-		goenv = filepath.Join(xdg, "go", "env")
-		if err := i.goEnv(filepath.Join(home, "Library", "Application Support", "go", "env")); err != nil {
-			return i, err
-		}
-		if appdata, ok := lookup(env, "APPDATA"); ok {
-			if err := i.goEnv(filepath.Join(appdata, "go", "env")); err != nil {
-				return i, err
+		switch runtime.GOOS {
+		case "darwin":
+			goenv = filepath.Join(home, "Library", "Application Support", "go", "env")
+		case "windows":
+			if appdata, ok := lookup(env, "APPDATA"); ok && appdata != "" {
+				goenv = filepath.Join(appdata, "go", "env")
 			}
+		default:
+			goenv = filepath.Join(xdg, "go", "env")
 		}
 	}
-	if goenv != "off" {
+	if goenv != "" && goenv != "off" {
 		if err := i.goEnv(goenv); err != nil {
 			return i, err
 		}
@@ -153,7 +174,7 @@ func inspect(directory string, env []string) (inspection, error) {
 			return i, err
 		}
 	}
-	if appdata, ok := lookup(env, "APPDATA"); ok {
+	if appdata, ok := lookup(env, "APPDATA"); ok && appdata != "" {
 		if err := i.pip(filepath.Join(appdata, "pip", "pip.ini")); err != nil {
 			return i, err
 		}
@@ -161,7 +182,7 @@ func inspect(directory string, env []string) (inspection, error) {
 			return i, err
 		}
 	}
-	if file, ok := lookup(env, "PIP_CONFIG_FILE"); ok {
+	if file, ok := lookup(env, "PIP_CONFIG_FILE"); ok && file != "" {
 		if err := i.pip(file); err != nil {
 			return i, err
 		}
@@ -171,15 +192,18 @@ func inspect(directory string, env []string) (inspection, error) {
 			return i, err
 		}
 	}
-	if file, ok := lookup(env, "UV_CONFIG_FILE"); ok {
+	if file, ok := lookup(env, "UV_CONFIG_FILE"); ok && file != "" {
 		if err := i.python(file, false); err != nil {
 			return i, err
 		}
 	}
 	for index := len(dirs) - 1; index >= 0; index-- {
 		dir := dirs[index]
-		if err := i.npm(filepath.Join(dir, ".npmrc")); err != nil {
-			return i, err
+		projectNPMRC := filepath.Clean(filepath.Join(dir, ".npmrc"))
+		if projectNPMRC != homeNPMRC || (!customUserNPMRC && filepath.Clean(dir) == filepath.Clean(directory)) {
+			if err := i.npm(projectNPMRC); err != nil {
+				return i, err
+			}
 		}
 		if err := i.pnpm(filepath.Join(dir, "pnpm-workspace.yaml")); err != nil {
 			return i, err
@@ -194,6 +218,22 @@ func inspect(directory string, env []string) (inspection, error) {
 	return i, nil
 }
 
+func miseProfiles(env []string) []string {
+	profile, _ := lookup(env, "MISE_ENV")
+	if profile == "" {
+		profile, _ = lookup(env, "MISE_ENVIRONMENT")
+	}
+	var out []string
+	for _, name := range strings.Split(profile, ",") {
+		name = strings.TrimSpace(name)
+		if name == "" || strings.ContainsAny(name, `/\`) {
+			continue
+		}
+		out = append(out, name)
+	}
+	return out
+}
+
 func readOptional(file string) ([]byte, error) {
 	data, err := os.ReadFile(file)
 	if errors.Is(err, os.ErrNotExist) {
@@ -206,6 +246,26 @@ func readOptional(file string) ([]byte, error) {
 }
 
 func (i *inspection) preserve(id, value, file string) { i.values[id] = configured{value, file} }
+
+func miseEnvValue(raw any) (string, bool) {
+	switch v := raw.(type) {
+	case bool:
+		// mise uses `KEY = false` to unset an environment variable.
+		return "", false
+	case string:
+		if strings.TrimSpace(v) == "" {
+			return "", false
+		}
+		return v, true
+	case map[string]any:
+		if val, ok := v["value"].(string); ok && strings.TrimSpace(val) != "" {
+			return val, true
+		}
+		return "", true
+	default:
+		return "", raw != nil
+	}
+}
 
 func (i *inspection) mise(file string) error {
 	data, err := readOptional(file)
@@ -228,52 +288,102 @@ func (i *inspection) mise(file string) error {
 		if len(parts) == 2 {
 			if group, ok := doc.Settings[parts[0]].(map[string]any); ok {
 				if value, ok := group[parts[1]]; ok {
-					text, _ := value.(string)
-					i.preserve(t.id, text, file)
+					if text, ok := value.(string); ok && strings.TrimSpace(text) != "" {
+						i.preserve(t.id, text, file)
+					}
 				}
 			}
 		}
 		for _, key := range append([]string{t.variable}, t.aliases...) {
 			if key != "" {
-				if value, ok := doc.Env[key]; ok {
-					text, _ := value.(string)
-					i.preserve(t.id, text, file)
+				if raw, ok := doc.Env[key]; ok {
+					if text, active := miseEnvValue(raw); active {
+						i.preserve(t.id, text, file)
+					}
 				}
 			}
 		}
 	}
-	if _, ok := doc.Settings["url_replacements"]; ok {
-		i.replacements = true
+	if raw, ok := doc.Settings["url_replacements"]; ok {
+		if m, isMap := raw.(map[string]any); !isMap || len(m) > 0 {
+			i.replacements = true
+			i.replacementsSource = file
+		}
 	}
-	if _, ok := doc.Env["MISE_URL_REPLACEMENTS"]; ok {
-		i.replacements = true
+	if raw, ok := doc.Env["MISE_URL_REPLACEMENTS"]; ok {
+		if _, active := miseEnvValue(raw); active {
+			i.replacements = true
+			i.replacementsSource = file
+		}
 	}
 	for _, key := range githubCredentialKeys {
-		if _, ok := doc.Env[key]; ok {
+		if raw, ok := doc.Env[key]; ok {
+			text, active := miseEnvValue(raw)
+			if !active {
+				continue
+			}
+			if key == "MISE_GITHUB_USE_GIT_CREDENTIALS" {
+				if enabled, parsed := parseMiseBool(text); parsed {
+					i.useGitCredsSet = true
+					i.useGitCredsEnabled = enabled
+					if enabled {
+						i.credentials = true
+						i.credentialsSource = file
+					}
+					continue
+				}
+			}
 			i.credentials = true
+			i.credentialsSource = file
 		}
 	}
-	if github, ok := doc.Settings["github"].(map[string]any); ok {
-		if value, ok := github["credential_command"]; ok && value != "" {
-			i.credentials = true
+	if raw, ok := doc.Env["MISE_GITHUB_GH_CLI_TOKENS"]; ok {
+		if text, active := miseEnvValue(raw); active {
+			if enabled, parsed := parseMiseBool(text); parsed {
+				i.ghCLITokensSet = true
+				i.ghCLITokensEnabled = enabled
+			}
 		}
-		if value, ok := github["use_git_credentials"].(bool); ok && value {
+	}
+	if raw, ok := doc.Env["MISE_NETRC"]; ok {
+		if text, active := miseEnvValue(raw); active {
+			if enabled, parsed := parseMiseBool(text); parsed {
+				i.netrcSet = true
+				i.netrcEnabled = enabled
+			}
+		}
+	}
+	if value, ok := doc.Settings["netrc"].(bool); ok {
+		i.netrcSet = true
+		i.netrcEnabled = value
+	}
+	if github, ok := doc.Settings["github"].(map[string]any); ok {
+		if value, ok := github["credential_command"].(string); ok && strings.TrimSpace(value) != "" {
 			i.credentials = true
+			i.credentialsSource = file
+		}
+		if value, ok := github["use_git_credentials"].(bool); ok {
+			i.useGitCredsSet = true
+			i.useGitCredsEnabled = value
+			if value {
+				i.credentials = true
+				i.credentialsSource = file
+			}
+		}
+		if value, ok := github["gh_cli_tokens"].(bool); ok {
+			i.ghCLITokensSet = true
+			i.ghCLITokensEnabled = value
 		}
 	}
 	for _, key := range []string{"go_download_mirror", "node_mirror_url"} {
 		if value, ok := doc.Settings[key]; ok {
-			text, _ := value.(string)
-			id := "go"
-			if key == "node_mirror_url" {
-				id = "node"
+			if text, ok := value.(string); ok && strings.TrimSpace(text) != "" {
+				id := "go"
+				if key == "node_mirror_url" {
+					id = "node"
+				}
+				i.preserve(id, text, file)
 			}
-			i.preserve(id, text, file)
-		}
-	}
-	for _, key := range []string{"UV_INDEX", "UV_DEFAULT_INDEX", "UV_INDEX_URL", "UV_EXTRA_INDEX_URL"} {
-		if _, ok := doc.Env[key]; ok {
-			i.preserve("pypi", "", file)
 		}
 	}
 	for _, entries := range []map[string]any{doc.ToolAlias, doc.Alias, doc.Plugins} {
@@ -300,8 +410,10 @@ func (i *inspection) lock(file string) error {
 	if err := toml.Unmarshal(data, &doc); err != nil {
 		return i18n.Errorf("mirror.inspect_failed", file, err)
 	}
-	if _, ok := doc.Tools["pnpm"]; ok {
-		i.preserve("pnpm", "", file)
+	for tool := range doc.Tools {
+		if tool == "pnpm" || strings.HasSuffix(tool, ":pnpm") || strings.Contains(tool, ":pnpm/") {
+			i.preserve("pnpm", "", file)
+		}
 	}
 	return nil
 }
@@ -310,11 +422,14 @@ func assignments(data []byte) map[string]string {
 	out := map[string]string{}
 	for _, line := range strings.Split(string(data), "\n") {
 		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") {
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") {
 			continue
 		}
 		if key, value, ok := strings.Cut(line, "="); ok {
-			out[strings.ToLower(strings.TrimSpace(key))] = strings.Trim(strings.TrimSpace(value), `"'`)
+			value = strings.Trim(strings.TrimSpace(value), `"'`)
+			if value != "" {
+				out[strings.ToLower(strings.TrimSpace(key))] = value
+			}
 		}
 	}
 	return out
@@ -344,12 +459,30 @@ func (i *inspection) goEnv(file string) error {
 
 func (i *inspection) pip(file string) error {
 	data, err := readOptional(file)
-	if err != nil {
+	if err != nil || data == nil {
 		return err
 	}
-	for key, value := range assignments(data) {
-		if key == "index-url" || key == "extra-index-url" {
-			i.preserve("pypi", value, file)
+	section := ""
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") {
+			continue
+		}
+		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
+			section = strings.ToLower(strings.TrimSpace(line[1 : len(line)-1]))
+			continue
+		}
+		switch section {
+		case "", "global", "install", "download", "wheel":
+		default:
+			continue
+		}
+		if key, value, ok := strings.Cut(line, "="); ok {
+			key = strings.ToLower(strings.TrimSpace(key))
+			value = strings.Trim(strings.TrimSpace(value), `"'`)
+			if key == "index-url" && value != "" {
+				i.preserve("pip", value, file)
+			}
 		}
 	}
 	return nil
@@ -366,8 +499,8 @@ func (i *inspection) pnpm(file string) error {
 	if err := yaml.Unmarshal(data, &doc); err != nil {
 		return i18n.Errorf("mirror.inspect_failed", file, err)
 	}
-	if doc.Registry != "" {
-		i.preserve("npm", doc.Registry, file)
+	if strings.TrimSpace(doc.Registry) != "" {
+		i.preserve("npm", strings.TrimSpace(doc.Registry), file)
 	}
 	return nil
 }
@@ -385,10 +518,41 @@ func (i *inspection) python(file string, project bool) error {
 		tools, _ := doc["tool"].(map[string]any)
 		doc, _ = tools["uv"].(map[string]any)
 	}
-	for _, key := range []string{"index", "index-url", "extra-index-url"} {
-		if _, ok := doc[key]; ok {
-			i.preserve("pypi", "", file)
-		}
+	if doc == nil {
+		return nil
+	}
+	if value, ok := doc["index-url"].(string); ok && strings.TrimSpace(value) != "" {
+		i.preserve("uv", strings.TrimSpace(value), file)
+	}
+	if raw, ok := doc["index"]; ok {
+		url := extractUVDefaultIndex(raw)
+		i.preserve("uv", url, file)
 	}
 	return nil
+}
+
+func extractUVDefaultIndex(raw any) string {
+	list, ok := raw.([]any)
+	if !ok {
+		return ""
+	}
+	fallback := ""
+	for _, item := range list {
+		m, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		u, _ := m["url"].(string)
+		u = strings.TrimSpace(u)
+		if u == "" {
+			continue
+		}
+		if isDefault, ok := m["default"].(bool); ok && isDefault {
+			return u
+		}
+		if fallback == "" {
+			fallback = u
+		}
+	}
+	return fallback
 }

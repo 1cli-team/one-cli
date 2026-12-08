@@ -41,11 +41,15 @@ func (r *result) RenderTTY(w io.Writer) {
 			if entry.Group != group {
 				continue
 			}
-			preserved := ""
+			note := ""
 			if entry.Status == "preserved" {
-				preserved = entry.Source
+				if entry.Reason == "credentials" {
+					note = i18n.Tf("mirror.credentials_bypass", entry.Source)
+				} else {
+					note = i18n.Tf("mirror.preserved", entry.Source)
+				}
 			}
-			layout.source(i18n.T("mirror.target."+entry.Target), entry.URL, preserved)
+			layout.source(i18n.T("mirror.target."+entry.Target), entry.URL, note)
 		}
 		for _, check := range r.Checks {
 			if check.Group != group {
@@ -113,12 +117,12 @@ func (l mirrorLayout) renderChange(r *result) {
 	l.line(i18n.Tf("mirror.details", command), 2)
 }
 
-func (l mirrorLayout) source(name, url, preserved string) {
+func (l mirrorLayout) source(name, url, note string) {
 	fmt.Fprintln(l.writer)
 	l.line(name, 2)
 	l.line(url, 4)
-	if preserved != "" {
-		l.line(i18n.Tf("mirror.preserved", preserved), 4)
+	if note != "" {
+		l.line(note, 4)
 	}
 }
 

@@ -197,6 +197,7 @@ func runRun(ctx context.Context, loaders *secrets.Registry, flags *runFlags, arg
 	}
 
 	childEnv = secrets.MergeIntoEnviron(childEnv, vars, true)
+	childEnv = mirror.ReconcileOverrides(childEnv, vars)
 	// Always inject node_modules/.bin so commands like `astro` / `next` / `vite`
 	// resolve when invoked directly (and so `npm run dev` finds hoisted bins
 	// in pnpm/turbo workspaces). Subproject-local first, workspace root next,

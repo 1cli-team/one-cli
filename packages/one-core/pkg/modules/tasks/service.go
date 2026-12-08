@@ -14,6 +14,7 @@ import (
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/execution"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/dependencies"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/mirror"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/taskui"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
@@ -111,8 +112,10 @@ func (s Service) Execute(ctx context.Context, w execution.Workspace, p *Plan, op
 				toolEnvironments[key] = env
 			}
 			env = secrets.MergeIntoEnviron(env, task.env, true)
+			env = mirror.ReconcileOverrides(env, task.env)
 			env = removeEnv(env, task.unsetEnv)
 			env = secrets.MergeIntoEnviron(env, session.snapshots[task.Project], true)
+			env = mirror.ReconcileOverrides(env, session.snapshots[task.Project])
 		}
 		env = removeEnv(env, []string{"ONE_PROCESS_ENDPOINT", "ONE_PROCESS_TOKEN", "MISE_TASK_PGID_MANAGED"})
 		env = secrets.MergeIntoEnviron(env, map[string]string{"MISE_PROJECT_ROOT": w.Root(), "MISE_TASK_NAME": strings.TrimPrefix(task.Name, "//:"), "ONE_WORKSPACE_ROOT": w.Root()}, true)
