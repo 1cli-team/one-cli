@@ -57,7 +57,7 @@ func runGlobal(ctx context.Context, f *runFlags, args []string) error {
 	}
 	child := process.Command(binary, args[1:]...)
 	child.Dir = cwd
-	child.Env = secrets.MergeIntoEnviron(env, vars, true)
+	child.Env = mirror.ReconcileOverrides(secrets.MergeIntoEnviron(env, vars, true), vars)
 	child.Stdin = os.Stdin
 	child.Stdout, child.Stderr = os.Stdout, os.Stderr
 	return process.RunForwarded(ctx, child)

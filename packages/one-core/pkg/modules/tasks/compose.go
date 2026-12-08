@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/mirror"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	process "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/process"
 	runtimeport "github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/runtime"
@@ -71,7 +72,11 @@ func (s Service) prepareCompose(ctx context.Context, root string, env []string, 
 		return "", err
 	}
 	fmt.Fprintln(log, i18n.Tf("tasks.preparing_compose", composeVersion))
-	command, err := s.Provider.PrepareCLI(ctx, runtimeport.Command{Directory: root, Env: env, Argv: []string{"install", "process-compose@" + composeVersion}})
+	installEnv, err := mirror.ComposeInstallEnv(env)
+	if err != nil {
+		return "", err
+	}
+	command, err := s.Provider.PrepareCLI(ctx, runtimeport.Command{Directory: root, Env: installEnv, Argv: []string{"install", "process-compose@" + composeVersion}})
 	if err != nil {
 		return "", err
 	}

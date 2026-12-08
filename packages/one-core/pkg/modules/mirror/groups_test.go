@@ -215,13 +215,99 @@ func TestToolProxyIsScopedAndPreservesCredentials(t *testing.T) {
 			if err := json.Unmarshal([]byte(raw), &rules); err != nil {
 				t.Fatal(err)
 			}
-			for _, url := range []string{"https://github.com/private/repo/releases/download/v1/tool.zip", "https://api.github.com/user", "https://github.com/F1bonacc1/process-compose/releases/download/v1/file.zip?token=secret"} {
+			for _, url := range []string{
+				"https://github.com/private/repo/releases/download/v1/tool.zip",
+				"https://api.github.com/user",
+				"https://github.com/F1bonacc1/process-compose/releases/download/v1/file.zip?token=secret",
+				"https://api.github.com/repos/F1bonacc1/process-compose/releases?token=secret",
+				"https://api.github.com/repos/F1bonacc1/process-compose/releases?per_page=100&token=secret",
+			} {
 				for pattern := range rules {
 					if regexp.MustCompile(strings.TrimPrefix(pattern, "regex:")).MatchString(url) {
 						t.Fatalf("proxy matched unrelated/credential URL %s", url)
 					}
 				}
 			}
+			for _, url := range []string{
+				"https://api.github.com/repos/F1bonacc1/process-compose/releases?per_page=100",
+				"https://api.github.com/repos/F1bonacc1/process-compose/releases?per_page=100&page=2",
+				"https://api.github.com/repos/F1bonacc1/process-compose/releases/tags/v1.122.0",
+				"https://api.github.com/repos/F1bonacc1/process-compose/tags?per_page=50",
+			} {
+				matched := false
+				for pattern := range rules {
+					if regexp.MustCompile(strings.TrimPrefix(pattern, "regex:")).MatchString(url) {
+						matched = true
+						break
+					}
+				}
+				if !matched {
+					t.Fatalf("proxy failed to match expected process-compose URL %s", url)
+				}
+			}
 		})
+	}
+}
+
+func TestComposeInstallEnvAllowsAnonymousProxyAndRespectsMiseTokens(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("ONE_HOME", t.TempDir())
+	if _, err := Select(t.Context(), ToolsGroup, "gh-proxy", false); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{".config/gh/hosts.yml", ".netrc", ".git-credentials"} {
+		path := filepath.Join(home, rel)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("placeholder"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	base := []string{"GITHUB_TOKEN=example-secret", "MISE_GITHUB_USE_GIT_CREDENTIALS=false"}
+	general, err := Resolve(home, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := lookup(general.Env, "MISE_URL_REPLACEMENTS"); strings.Contains(raw, "gh-proxy") {
+		t.Fatal("general command environment proxied while credentials exist")
+	}
+	for _, entry := range general.Entries {
+		if entry.Target == "process-compose" {
+			if entry.Reason != "credentials" || entry.URL != composeReleases {
+				t.Fatalf("unexpected process-compose credential entry: %+v", entry)
+			}
+		}
+	}
+	anon, err := ComposeInstallEnv(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolvedAnon, err := Resolve(home, anon)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := lookup(resolvedAnon.Env, "MISE_URL_REPLACEMENTS"); !strings.Contains(raw, "gh-proxy") {
+		t.Fatalf("ComposeInstallEnv did not enable gh-proxy after stripping ambient credentials: %+v", resolvedAnon.Entries)
+	}
+	if _, exists := lookup(resolvedAnon.Env, "GITHUB_TOKEN"); exists {
+		t.Fatal("ComposeInstallEnv leaked GITHUB_TOKEN")
+	}
+
+	// Persistent mise token files cannot be disabled via env flags; keep them blocked.
+	tokenFile := filepath.Join(home, ".config", "mise", "github_tokens.toml")
+	if err := os.MkdirAll(filepath.Dir(tokenFile), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(tokenFile, []byte("placeholder"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stillBlocked, err := Resolve(home, anon)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := lookup(stillBlocked.Env, "MISE_URL_REPLACEMENTS"); strings.Contains(raw, "gh-proxy") {
+		t.Fatal("mise github_tokens.toml must keep gh-proxy disabled")
 	}
 }

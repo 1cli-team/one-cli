@@ -49,20 +49,21 @@ func preset(group, id string) (Preset, bool) {
 }
 
 type target struct {
-	id, variable, setting string
-	aliases               []string
+	id, sourceKey, variable, setting string
+	aliases                          []string
 }
 
 func targets() []target {
 	return []target{
-		{"node", "MISE_NODE_MIRROR_URL", "node.mirror_url", []string{"NODE_BUILD_MIRROR_URL"}},
-		{"npm", "npm_config_registry", "", []string{"NPM_CONFIG_REGISTRY"}},
-		{"pnpm", "MISE_BACKENDS_PNPM", "", nil},
-		{"goproxy", "GOPROXY", "", nil},
-		{"pypi", "PIP_INDEX_URL", "", []string{"PIP_EXTRA_INDEX_URL", "UV_INDEX", "UV_INDEX_URL", "UV_DEFAULT_INDEX", "UV_EXTRA_INDEX_URL"}},
-		{"pub", "PUB_HOSTED_URL", "", nil},
-		{"flutter", "FLUTTER_STORAGE_BASE_URL", "", nil},
-		{"go", "", "go.download_mirror", []string{"MISE_GO_DOWNLOAD_MIRROR", "MISE_GO_DOWNLOAD_MIRROR_URL"}},
+		{"node", "node", "MISE_NODE_MIRROR_URL", "node.mirror_url", []string{"NODE_BUILD_MIRROR_URL"}},
+		{"npm", "npm", "npm_config_registry", "", []string{"NPM_CONFIG_REGISTRY"}},
+		{"pnpm", "pnpm", "MISE_BACKENDS_PNPM", "", nil},
+		{"goproxy", "goproxy", "GOPROXY", "", nil},
+		{"pip", "pypi", "PIP_INDEX_URL", "", nil},
+		{"uv", "pypi", "UV_DEFAULT_INDEX", "", []string{"UV_INDEX", "UV_INDEX_URL"}},
+		{"pub", "pub", "PUB_HOSTED_URL", "", nil},
+		{"flutter", "flutter", "FLUTTER_STORAGE_BASE_URL", "", nil},
+		{"go", "go", "", "go.download_mirror", []string{"MISE_GO_DOWNLOAD_MIRROR", "MISE_GO_DOWNLOAD_MIRROR_URL"}},
 	}
 }
 
@@ -93,8 +94,19 @@ const (
 // unconfigured group. Official is a reset state, not another selectable preset.
 func Current(c *Config, group string) Preset {
 	if selected := selection(c, group); selected != nil {
-		return Preset{ID: selected.Preset, Sources: maps.Clone(selected.Sources)}
+		sources := map[string]string{}
+		if p, ok := preset(group, selected.Preset); ok {
+			sources = maps.Clone(p.Sources)
+		} else {
+			sources = maps.Clone(officialDefaults(group).Sources)
+		}
+		maps.Copy(sources, selected.Sources)
+		return Preset{ID: selected.Preset, Sources: sources}
 	}
+	return officialDefaults(group)
+}
+
+func officialDefaults(group string) Preset {
 	if group == ToolsGroup {
 		return Preset{ID: "official", Sources: map[string]string{
 			"mise":            "https://github.com/jdx/mise/releases/download",

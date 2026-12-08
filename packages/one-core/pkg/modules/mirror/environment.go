@@ -17,6 +17,7 @@ type Entry struct {
 	URL    string `json:"url,omitempty"`
 	Source string `json:"source"`
 	Status string `json:"status"`
+	Reason string `json:"reason,omitempty"`
 }
 
 type Resolution struct {
@@ -58,7 +59,7 @@ func Resolve(directory string, base []string) (*Resolution, error) {
 	}
 	rules := map[string]string{}
 	hasRules := false
-	if raw, ok := lookup(base, "MISE_URL_REPLACEMENTS"); ok && raw != "" {
+	if raw, ok := lookup(base, "MISE_URL_REPLACEMENTS"); ok && strings.TrimSpace(raw) != "" {
 		if err := json.Unmarshal([]byte(raw), &rules); err != nil {
 			return nil, i18n.Errorf("mirror.replacements_invalid")
 		}
@@ -67,9 +68,16 @@ func Resolve(directory string, base []string) (*Resolution, error) {
 		}
 		hasRules = true
 	}
+	replacementSource := "mise"
+	if hasRules {
+		replacementSource = "environment:MISE_URL_REPLACEMENTS"
+	} else if existing.replacementsSource != "" {
+		replacementSource = existing.replacementsSource
+	}
+
 	envPreset := Current(c, EnvGroup)
 	for _, t := range targets() {
-		value := envPreset.Sources[t.id]
+		value := envPreset.Sources[t.sourceKey]
 		if t.id == "pnpm" {
 			value = "aqua:pnpm/pnpm"
 		}
@@ -78,7 +86,7 @@ func Resolve(directory string, base []string) (*Resolution, error) {
 			entry.Source = "preset"
 		}
 		if value, source, ok := explicit(t, base, existing); ok {
-			entry.URL, entry.Source, entry.Status = displayURL(value), source, "preserved"
+			entry.URL, entry.Source, entry.Status = displayValue(t.id, value), source, "preserved"
 			r.Entries = append(r.Entries, entry)
 			continue
 		}
@@ -96,20 +104,17 @@ func Resolve(directory string, base []string) (*Resolution, error) {
 			// URL rewriting keeps Go checksum downloads on the official host.
 			// Preserve explicit, potentially overlapping replacement rules.
 			if existing.replacements || hasRules {
-				entry.URL, entry.Source, entry.Status = "", "mise", "preserved"
+				entry.URL, entry.Source, entry.Status = "", replacementSource, "preserved"
 			} else {
-				for pattern, replacement := range replacements(map[string]string{t.id: envPreset.Sources[t.id]}) {
+				for pattern, replacement := range replacements(map[string]string{t.id: envPreset.Sources[t.sourceKey]}) {
 					rules[pattern] = replacement
 				}
 			}
 			if t.id == "flutter" && entry.Status == "active" {
-				r.Env = set(r.Env, t.variable, envPreset.Sources[t.id])
+				r.Env = set(r.Env, t.variable, envPreset.Sources[t.sourceKey])
 			}
-		case "pypi":
-			r.Env = set(r.Env, "PIP_INDEX_URL", envPreset.Sources[t.id])
-			r.Env = set(r.Env, "UV_DEFAULT_INDEX", envPreset.Sources[t.id])
 		default:
-			r.Env = set(r.Env, t.variable, envPreset.Sources[t.id])
+			r.Env = set(r.Env, t.variable, envPreset.Sources[t.sourceKey])
 		}
 		r.Entries = append(r.Entries, entry)
 	}
@@ -128,9 +133,9 @@ func Resolve(directory string, base []string) (*Resolution, error) {
 		}
 		switch {
 		case existing.replacements || hasRules:
-			compose.URL, compose.Source, compose.Status = "", "mise", "preserved"
+			compose.URL, compose.Source, compose.Status = "", replacementSource, "preserved"
 		case credentialSource != "":
-			compose.URL, compose.Source, compose.Status = "", credentialSource, "preserved"
+			compose.URL, compose.Source, compose.Status, compose.Reason = composeReleases, credentialSource, "preserved", "credentials"
 		default:
 			for pattern, value := range composeReplacements(tools.Sources["process-compose"]) {
 				rules[pattern] = value
@@ -161,6 +166,127 @@ func Resolve(directory string, base []string) (*Resolution, error) {
 		r.Env = set(r.Env, "ONE_MIRROR_DEFAULTS", string(data))
 	}
 	return r, nil
+}
+
+// ReconcileOverrides drops One-injected mirror defaults that conflict with
+// later task or secret overrides (for example UV_INDEX_URL overriding a
+// mirror-injected UV_DEFAULT_INDEX, or GITHUB_TOKEN disabling a gh-proxy
+// Process Compose rewrite). Explicit user values are never removed.
+func ReconcileOverrides(env []string, overrides map[string]string) []string {
+	if len(overrides) == 0 {
+		return env
+	}
+	rawDefaults, ok := lookup(env, "ONE_MIRROR_DEFAULTS")
+	if !ok {
+		return env
+	}
+	var injected map[string]string
+	if json.Unmarshal([]byte(rawDefaults), &injected) != nil || len(injected) == 0 {
+		return env
+	}
+	out := slices.Clone(env)
+	dropInjected := func(key string) {
+		want, tracked := injected[key]
+		if !tracked {
+			return
+		}
+		if current, exists := lookup(out, key); exists && current == want {
+			out = remove(out, key)
+		}
+		delete(injected, key)
+	}
+	hasOverride := func(key string) (string, bool) {
+		for k, v := range overrides {
+			if k == key || runtime.GOOS == "windows" && strings.EqualFold(k, key) {
+				if strings.TrimSpace(v) != "" {
+					return v, true
+				}
+			}
+		}
+		return "", false
+	}
+	var dropRuleKeys []string
+	for _, t := range targets() {
+		matchedAlias := false
+		for _, alias := range t.aliases {
+			if _, ok := hasOverride(alias); ok {
+				matchedAlias = true
+				break
+			}
+		}
+		matchedPrimary := false
+		if t.variable != "" {
+			if _, ok := hasOverride(t.variable); ok {
+				matchedPrimary = true
+			}
+		}
+		if !matchedAlias && !matchedPrimary {
+			continue
+		}
+		if matchedAlias && t.variable != "" {
+			dropInjected(t.variable)
+		}
+		if matchedPrimary && t.variable != "" {
+			delete(injected, t.variable)
+		}
+		if t.id == "go" {
+			dropRuleKeys = append(dropRuleKeys, goArchivePattern)
+		}
+		if t.id == "flutter" {
+			dropRuleKeys = append(dropRuleKeys, flutterPrefix)
+		}
+	}
+	if _, ok := hasOverride("MISE_URL_REPLACEMENTS"); ok {
+		delete(injected, "MISE_URL_REPLACEMENTS")
+		dropRuleKeys = nil
+	} else {
+		for _, key := range githubCredentialKeys {
+			val, ok := hasOverride(key)
+			if !ok {
+				continue
+			}
+			if key == "MISE_GITHUB_USE_GIT_CREDENTIALS" {
+				if enabled, parsed := parseMiseBool(val); parsed && !enabled {
+					continue
+				}
+			}
+			for pattern := range composeReplacements(githubProxy + composeReleases) {
+				dropRuleKeys = append(dropRuleKeys, pattern)
+			}
+			break
+		}
+	}
+	if len(dropRuleKeys) > 0 {
+		if wantRules, tracked := injected["MISE_URL_REPLACEMENTS"]; tracked {
+			if currentRules, exists := lookup(out, "MISE_URL_REPLACEMENTS"); exists && currentRules == wantRules {
+				var rules map[string]string
+				if json.Unmarshal([]byte(currentRules), &rules) == nil {
+					changed := false
+					for _, pattern := range dropRuleKeys {
+						if _, present := rules[pattern]; present {
+							delete(rules, pattern)
+							changed = true
+						}
+					}
+					if changed {
+						if len(rules) == 0 {
+							out = remove(out, "MISE_URL_REPLACEMENTS")
+							delete(injected, "MISE_URL_REPLACEMENTS")
+						} else if encoded, err := json.Marshal(rules); err == nil {
+							out = set(out, "MISE_URL_REPLACEMENTS", string(encoded))
+							injected["MISE_URL_REPLACEMENTS"] = string(encoded)
+						}
+					}
+				}
+			}
+		}
+	}
+	if len(injected) == 0 {
+		out = remove(out, "ONE_MIRROR_DEFAULTS")
+	} else if data, err := json.Marshal(injected); err == nil {
+		out = set(out, "ONE_MIRROR_DEFAULTS", string(data))
+	}
+	return out
 }
 
 func managedKeys() []string {
@@ -195,7 +321,7 @@ func explicit(t target, env []string, existing inspection) (string, string, bool
 	keys := append([]string{t.variable}, t.aliases...)
 	for _, key := range keys {
 		if key != "" {
-			if value, ok := lookup(env, key); ok {
+			if value, ok := lookup(env, key); ok && strings.TrimSpace(value) != "" {
 				return value, "environment:" + key, true
 			}
 		}
@@ -222,6 +348,21 @@ func set(env []string, key, value string) []string {
 		return k == key || runtime.GOOS == "windows" && strings.EqualFold(k, key)
 	})
 	return append(env, key+"="+value)
+}
+
+func displayValue(targetID, value string) string {
+	if targetID == "pnpm" {
+		return displayBackend(value)
+	}
+	return displayURL(value)
+}
+
+func displayBackend(value string) string {
+	value = strings.TrimSpace(value)
+	if value == "" || strings.Contains(value, "{{") || strings.Contains(value, "${") || strings.ContainsAny(value, "@?#\r\n\x00") {
+		return ""
+	}
+	return value
 }
 
 func displayURL(value string) string {
