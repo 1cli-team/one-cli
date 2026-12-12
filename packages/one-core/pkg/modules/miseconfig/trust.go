@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/process"
 	runtimeport "github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/runtime"
 )
 
@@ -57,6 +58,7 @@ func (p *Plan) trustFile(ctx context.Context, provider runtimeport.Provider, gen
 	}
 	cmd := exec.CommandContext(ctx, command.Argv[0], command.Argv[1:]...)
 	cmd.Dir, cmd.Env = command.Directory, command.Env
+	process.HideWindow(cmd)
 	output, err := cmd.CombinedOutput()
 	if err != nil && len(output) > 0 {
 		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(output)))

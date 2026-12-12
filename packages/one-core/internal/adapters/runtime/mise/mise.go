@@ -18,6 +18,7 @@ import (
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/process"
 	runtimeport "github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/runtime"
 )
 
@@ -208,6 +209,7 @@ func checkVersion(ctx context.Context, path string, command runtimeport.Command)
 	probe := exec.CommandContext(probeCtx, path, "--version")
 	probe.WaitDelay = time.Second
 	probe.Dir, probe.Env = command.Directory, pinnedRuntimeEnv(command.Env)
+	process.HideWindow(probe)
 	version, err := probe.Output()
 	if ctx.Err() != nil {
 		return ctx.Err()

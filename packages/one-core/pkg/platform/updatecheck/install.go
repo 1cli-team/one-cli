@@ -21,6 +21,7 @@ import (
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/fsutil"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/installation"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/process"
 )
 
 const releaseBaseURL = "https://github.com/1cli-team/one-cli/releases/download"
@@ -352,12 +353,17 @@ func copyExecutable(source, target string) error {
 	return closeErr
 }
 
+func probeCommand(ctx context.Context, path string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, path, "--version")
+	cmd.Env = append(os.Environ(), "CI=true")
+	process.HideWindow(cmd)
+	return cmd
+}
+
 func probeExecutable(ctx context.Context, path, version string) error {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, path, "--version")
-	cmd.Env = append(os.Environ(), "CI=true")
-	raw, err := cmd.Output()
+	raw, err := probeCommand(ctx, path).Output()
 	if err != nil {
 		return fmt.Errorf("%s: %w", path, err)
 	}

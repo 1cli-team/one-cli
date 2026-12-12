@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/process"
 )
 
 type clipboardWriter func(context.Context, string) (remote bool, err error)
@@ -40,6 +41,7 @@ func systemClipboard(ctx context.Context, text string) (bool, error) {
 			cmd := exec.CommandContext(ctx, args[0], args[1:]...)
 			cmd.Stdin = strings.NewReader(text)
 			cmd.WaitDelay = time.Second
+			process.HideWindow(cmd)
 			return false, cmd.Run()
 		}
 	}

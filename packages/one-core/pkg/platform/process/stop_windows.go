@@ -6,7 +6,13 @@ import (
 	"strconv"
 )
 
+func taskkillCommand(pid int) *exec.Cmd {
+	cmd := exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(pid))
+	HideWindow(cmd)
+	return cmd
+}
+
 func StopTree(parent *os.Process) error {
-	_ = exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(parent.Pid)).Run()
+	_ = taskkillCommand(parent.Pid).Run()
 	return parent.Kill()
 }
