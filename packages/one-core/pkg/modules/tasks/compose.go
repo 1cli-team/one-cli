@@ -115,6 +115,7 @@ func (s Service) installedCompose(ctx context.Context, root string, env []string
 func checkCompose(ctx context.Context, path string, env []string) error {
 	child := process.CommandContext(ctx, path, "version", "--short")
 	child.Env = env
+	process.HideWindow(child)
 	process.CancelProcessTree(child)
 	raw, err := child.Output()
 	if err != nil {

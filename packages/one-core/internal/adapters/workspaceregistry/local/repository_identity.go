@@ -59,6 +59,7 @@ func revParse(ctx context.Context, root string, flags ...string) (string, error)
 		return false
 	})
 	cmd.Env = append(cmd.Env, "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0")
+	process.HideWindow(cmd)
 	output, err := cmd.Output()
 	return strings.TrimRight(string(output), "\r\n"), err
 }

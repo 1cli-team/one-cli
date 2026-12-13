@@ -6,13 +6,17 @@ import (
 	"context"
 	"errors"
 	"os/exec"
-	"syscall"
 
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/process"
 	"golang.org/x/sys/windows"
 )
 
 func detachWorker(cmd *exec.Cmd) {
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.DETACHED_PROCESS | windows.CREATE_NEW_PROCESS_GROUP}
+	// CREATE_NO_WINDOW gives the background worker its own hidden console
+	// instead of DETACHED_PROCESS (no console), so child probes inherit a
+	// hidden console rather than allocating a visible console window.
+	process.HideWindow(cmd)
+	cmd.SysProcAttr.CreationFlags |= windows.CREATE_NEW_PROCESS_GROUP
 }
 
 // Open the process handle before downloading so PID reuse cannot make us wait
