@@ -25,37 +25,37 @@
     "one-cli": {
       "source": "./packages/agent-skills",
       "sourceType": "local",
-      "computedHash": "539603c5bf7a33f7de37c81bb8c10c8a50bf0e611487b06e27c1b3e1b78ff4f5"
+      "computedHash": "f228698d0e8460e5fdf4302228191fb583beb03556bf568a8c81fd56c09b8d09"
     },
     "one-electron": {
       "source": "./packages/agent-skills",
       "sourceType": "local",
-      "computedHash": "2c1cc0dfedcab2545a5a5e7e89c1369f1d461f6c2051bbd2f996d825eee5801f"
+      "computedHash": "b5c3112f4685eb91d95f06f43c438478958d50afecc59eb8a332553def3568cf"
     },
     "one-expo": {
       "source": "./packages/agent-skills",
       "sourceType": "local",
-      "computedHash": "cb75a4e696383b3962eca034bbac313e3fc16fb6d0812adda0aacc1490955a8f"
+      "computedHash": "188ed88c54f536402ed06d7b2b0d3e786943d1b95376a6eb533bded5f4c789a1"
     },
     "one-fumadocs": {
       "source": "./packages/agent-skills",
       "sourceType": "local",
-      "computedHash": "cde384108aeb23c85af21fb8669fecbf032cb630020fbae1011c3aa2e6ca4059"
+      "computedHash": "7e506c9f95a8a8eb685d9fc74b112e7b076d167f7b39d91aa53abcf0bb09def5"
     },
     "one-go": {
       "source": "./packages/agent-skills",
       "sourceType": "local",
-      "computedHash": "e9c728d280ffef2c5951ba3ad977f185a544dae7997c7b10efcf2ac944039555"
+      "computedHash": "84ef4dc2133ce291e94fa69f8b06260ffa06d816743f0d3c3a6b9ff76d309330"
     },
     "one-nestjs": {
       "source": "./packages/agent-skills",
       "sourceType": "local",
-      "computedHash": "01e4f4b9755be71a1df45dfb87fffd9b71bb63cbcdfbcf2e754bea8fefaa5a5a"
+      "computedHash": "c6e813865cf31ae5a5eeba027877a198e3b5207ef6ac97c58d98e49681584d14"
     },
     "one-web": {
       "source": "./packages/agent-skills",
       "sourceType": "local",
-      "computedHash": "b835af65e77f37a45bc38a6a7be60c37a64d2a1db853054ca5df5ae08fb56583"
+      "computedHash": "557bf8438a1398fb9d4f81ef958ee375e2a6b0cde8dbae95a44e20fdeffbb032"
     },
     "pnpm": {
       "source": "antfu/skills",

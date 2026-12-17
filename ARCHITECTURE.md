@@ -37,9 +37,9 @@ For command execution, `packages/cli/internal/lifecycle` runs `Start` for all pl
 
 命令执行顺序为 `Start → BeforeCommand → 命令 → AfterCommand → 清理`。启动与执行前钩子按注册顺序运行，执行后钩子与清理逆序运行；部分启动失败、命令错误和取消均会收尾。清理使用独立且有超时的上下文。帮助和本地摘要不启动插件资源，信号与最终错误、退出码由 CLI 统一处理。
 
-`one-core/pkg/plugins.Plugin` contributes backend descriptors, `environment.Backend` implementations, secret loaders, and an optional shared-credential loader. `cli/internal/lifecycle.Plugin` registers commands, and plugins can implement optional lifecycle hooks. Each application owns its registries. Composition rejects duplicate plugin identities, backend registrations, global loaders, and command names or aliases. `NewApplication()` constructs the core CLI with an empty plugin set. The default CLI and Dashboard install Infisical.
+`one-core/pkg/plugins.Plugin` contributes `environment.Backend` implementations, secret loaders, and an optional shared-credential loader. `cli/internal/lifecycle.Plugin` registers commands, and plugins can implement optional lifecycle hooks. Each application owns its registries. Composition rejects duplicate plugin identities, backend registrations, global loaders, and command names or aliases. `NewApplication()` constructs the core CLI with an empty plugin set. The default CLI and Dashboard install Infisical.
 
-`one-core/pkg/plugins.Plugin` 提供后端描述、`environment.Backend` 实现、变量加载器和可选的共享凭据加载器。`cli/internal/lifecycle.Plugin` 负责注册命令，插件也可以实现生命周期钩子。每个应用实例拥有自己的注册表。插件标识、后端、全局加载器、命令名或别名重复时，装配会失败。`NewApplication()` 使用空插件列表构造核心 CLI，默认的 CLI 与 Dashboard都装配 Infisical。
+`one-core/pkg/plugins.Plugin` 提供 `environment.Backend` 实现、变量加载器和可选的共享凭据加载器。`cli/internal/lifecycle.Plugin` 负责注册命令，插件也可以实现生命周期钩子。每个应用实例拥有自己的注册表。插件标识、后端、全局加载器、命令名或别名重复时，装配会失败。`NewApplication()` 使用空插件列表构造核心 CLI，默认的 CLI 与 Dashboard 都装配 Infisical。
 
 Infisical owns its remote client, session storage, workspace binding, shared credentials, and CLI `login`/`logout`/`whoami`/`env` commands. Shared code is in `one-core/pkg/plugins/infisical`, private vendor code in its `internal/remote`, and Cobra adapters in `cli/internal/plugins/infisical`. The generic environment service dispatches through an injected backend; task and arbitrary-command execution use injected loaders. Existing `[env.infisical]` manifest fields, protocol values, and CLI commands remain compatible. This is a compiled-in extension boundary, not dynamic Go `.so` loading or a separately installed executable.
 
@@ -51,12 +51,12 @@ Infisical 插件拥有远端客户端、会话存储、工作区绑定、共享�
 
 `one serve` 在 CLI 进程内启动本机 HTTP 服务，网页与 API 使用同一来源。启动链接的一次性票据换取浏览器会话。工作区、模块及凭据操作复用 CLI 的 One Core 业务逻辑。
 
-One Core owns the schema and imports the previous machine-local state into `$ONE_HOME/data/one.db` on first access. Project manifests and toolchain files remain owned by their repositories and tools.
+One Core owns the `$ONE_HOME/data/one.db` SQLite schema shared by CLI and Dashboard. Project manifests and toolchain files remain owned by their repositories and tools.
 
-One Core 维护 SQLite 表结构和首次升级的事务导入。CLI 与网页共享数据库。项目清单与工具链文件由仓库和对应工具维护。
+One Core 维护 CLI 与网页共享的 `$ONE_HOME/data/one.db` SQLite 表结构。项目清单与工具链文件由仓库和对应工具维护。
 
 ## Source of truth / 事实来源
 
-Use `one.manifest.toml`, `mise.toml`, template registry, command help and current source for details. Follow `AGENTS.md` for changes and `RELEASING.md` for releases. The website contains no documentation runtime; the CLI's Fumadocs template remains available.
+Use `one.manifest.toml`, `.config/mise/conf.d/one.toml`, `mise.toml`, template registry, command help and current source for details. Follow `AGENTS.md` for changes and `RELEASING.md` for releases. The website contains no documentation runtime; the CLI's Fumadocs template remains available.
 
 细节以 manifest、任务配置、模板 registry、命令帮助和实际源码为准；修改遵循 AGENTS，发布遵循 RELEASING。官网不再承载文档运行时，CLI 的 Fumadocs 模板继续保留。

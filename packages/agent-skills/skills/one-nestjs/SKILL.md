@@ -12,7 +12,7 @@ The actual module and user choices take precedence over template defaults.
 
 The starter has application information, a database-independent liveness check,
 and Swagger documentation. NestJS, class-validator/class-transformer, Drizzle
-ORM/Kit, Pino, and Jest remain part of its stack. It has no JWT, login, user CRUD,
+ORM/Kit, and Pino remain part of its stack. It has no JWT, login, user CRUD,
 database driver, connection, schema, seed, or automatic migration. Add business
 features when requested; upstream examples do not make them prerequisites.
 
@@ -39,7 +39,7 @@ routes and DTOs. Do not add log rotation, authentication schemes, or response
 wrappers unless the requested behavior needs them. One CLI credentials are
 separate from application authentication; business skills are installed manually.
 
-Verify typecheck, build, and relevant Jest tests through the module's One tasks.
-Use HTTP tests for changed route behavior, including validation and status codes.
-The starter's health test must still pass without application auth or database
-settings; extend it only when the feature changes that contract.
+Verify typecheck, lint, format, and build through the module's One tasks, plus
+any tests configured in the module. When adding tests for changed routes, verify
+validation and status codes without requiring application auth or database
+settings for the liveness endpoint.

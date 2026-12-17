@@ -1,6 +1,6 @@
 # NestJS API
 
-NestJS · TypeScript · Drizzle ORM/Kit · class-validator · Swagger · Pino · Jest.
+NestJS · TypeScript · Drizzle ORM/Kit · class-validator · Swagger · Pino.
 
 ## 中文
 

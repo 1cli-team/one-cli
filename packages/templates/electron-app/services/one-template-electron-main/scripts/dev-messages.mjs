@@ -1,23 +1,7 @@
-import { readFile } from "node:fs/promises";
-import { homedir } from "node:os";
-import path from "node:path";
-
-// Follow One's existing preference and auto-locale order without changing it.
+// Follow the active terminal locale with One's zh-CN / en-US auto fallback.
 export async function developmentMessages(env = process.env) {
-  let locale;
-  try {
-    const config =
-      env.XDG_CONFIG_HOME || path.join(env.HOME || homedir(), ".config");
-    ({ locale } = JSON.parse(
-      await readFile(path.join(config, "one/preferences.json"), "utf8"),
-    ));
-  } catch {
-    // Missing/invalid preferences use the same auto fallback as One.
-  }
-  if (locale !== "zh-CN" && locale !== "en-US") {
-    const systemLocale = env.LC_ALL || env.LC_MESSAGES || env.LANG || "";
-    locale = /^zh/i.test(systemLocale) ? "zh-CN" : "en-US";
-  }
+  const systemLocale = env.LC_ALL || env.LC_MESSAGES || env.LANG || "";
+  const locale = /^zh/i.test(systemLocale) ? "zh-CN" : "en-US";
   return messages[locale];
 }
 
