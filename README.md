@@ -112,9 +112,9 @@ Templates and official One skills ship with the CLI. New workspaces copy embedde
 
 ## Bun, Deno and Python workspaces / Bun、Deno 与 Python 工作区
 
-Bun and Deno modules share the pnpm workspace with Node.js modules. Python modules share a uv workspace and its root `uv.lock` and `.venv`. Each runtime is pinned in `mise.toml`; `one run` prepares dependencies before running tasks.
+Bun and Deno modules share the pnpm workspace with Node.js modules. Python modules share a uv workspace and its root `uv.lock` and `.venv`. One pins managed runtimes and tasks in `.config/mise/conf.d/one.toml` (leaving root `mise.toml` and `.config/hk.pkl` user-owned); `one run` prepares dependencies before running tasks.
 
-Bun、Deno 模块与 Node.js 模块共用 pnpm workspace。Python 模块共用 uv workspace 及根目录的 `uv.lock`、`.venv`。运行时版本固定在 `mise.toml` 中，`one run` 在运行任务前准备依赖。
+Bun、Deno 模块与 Node.js 模块共用 pnpm workspace。Python 模块共用 uv workspace 及根目录的 `uv.lock`、`.venv`。One 在 `.config/mise/conf.d/one.toml` 中固定托管运行时与任务（根目录 `mise.toml` 与 `.config/hk.pkl` 归用户维护），`one run` 在运行任务前准备依赖。
 
 ```sh
 one add bun-api --name bun-service --yes
