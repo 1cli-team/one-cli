@@ -11,6 +11,18 @@
 
 [Website / 官网](https://www.1cli.dev/) · [Releases / 下载](https://github.com/1cli-team/one-cli/releases/latest) · [Discussions / 社区讨论](https://github.com/1cli-team/one-cli/discussions) · [Agent Skills / AI 技能](packages/agent-skills/skills)
 
+<p align="center">
+  <img src="docs/assets/dashboard-env.png" alt="One CLI Dashboard — unified workspace environment variables table" width="100%" />
+  <br />
+  <sub><code>one serve</code> — Embedded local browser Dashboard: manage workspace &amp; module environment variables in one searchable grouped table, with zero <code>.env</code> files on disk.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/run-tui.png" alt="One CLI interactive task runner TUI" width="100%" />
+  <br />
+  <sub><code>one run dev</code> — Multi-language Process Compose TUI running TypeScript, Go, and Python tasks with live log search and in-memory secret injection.</sub>
+</p>
+
 ---
 
 ## Why One CLI? / 为什么用 One CLI？
