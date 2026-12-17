@@ -2,15 +2,12 @@ package infisical
 
 import (
 	"context"
-	"path/filepath"
 	"strings"
-
-	api "github.com/infisical/go-sdk/packages/api/secrets"
-	"github.com/infisical/go-sdk/packages/models"
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/secrets"
 )
 
 // FetchSecretsForSubproject pulls every secret a subproject can see from
@@ -55,7 +52,7 @@ func fetchSecretsForProjects(ctx context.Context, projectRoot string, dirs []str
 	if err != nil {
 		return nil, err
 	}
-	env, err := SanitizeEnvName(envOrDefault(envName, cfg.DefaultEnvOrFallback()))
+	env, err := secrets.ValidateEnvName(envOrDefault(envName, DefaultEnvironment))
 	if err != nil {
 		return nil, err
 	}
@@ -70,10 +67,7 @@ func fetchSecretsForProjects(ctx context.Context, projectRoot string, dirs []str
 	chains := make(map[string][]string, len(dirs))
 	paths := map[string]bool{}
 	for _, dir := range dirs {
-		resolution, err := resolveRunPath(projectRoot, dir)
-		if err != nil {
-			return nil, err
-		}
+		resolution := ResolveSubprojectPath(workspace.ToPosixPath(dir))
 		if len(resolution.Chain)-1 > maxSnapshotDepth {
 			return nil, cliErrors.New(cliErrors.INFISICAL_API_ERROR,
 				i18n.Tf("infisical.snapshot_depth_exceeded", dir, maxSnapshotDepth))
@@ -87,7 +81,7 @@ func fetchSecretsForProjects(ctx context.Context, projectRoot string, dirs []str
 	if err != nil {
 		return nil, err
 	}
-	folders := make(map[string][]models.Secret, len(paths))
+	folders := make(map[string][]Secret, len(paths))
 	for _, secret := range snapshot {
 		// A recursive response must identify each secret's folder. Treating a
 		// missing path as root would distribute project-only values to siblings.
@@ -112,31 +106,10 @@ func fetchSecretsForProjects(ctx context.Context, projectRoot string, dirs []str
 	return result, nil
 }
 
-func fetchSnapshot(ctx context.Context, cfg *WorkspaceConfig, creds *Credentials, env string) ([]models.Secret, error) {
-	client := newRestyClient(ctx, cfg.SiteURLOrDefault(), creds.AccessToken)
-	response, err := api.CallListSecretsV3(nil, client, api.ListSecretsV3RawRequest{
-		ProjectID: cfg.ProjectID, Environment: env, SecretPath: "/",
-		ExpandSecretReferences: true, Recursive: true,
-	})
-	if ctx.Err() != nil {
-		return nil, ctx.Err()
-	}
+func fetchSnapshot(ctx context.Context, cfg *WorkspaceConfig, creds *Credentials, env string) ([]Secret, error) {
+	client, err := NewClient(ctx, cfg, creds)
 	if err != nil {
-		return nil, mapAPIError(err)
+		return nil, err
 	}
-	return response.Secrets, nil
-}
-
-// resolveRunPath derives the fixed folder inheritance chain for a task directory.
-func resolveRunPath(projectRoot, relativeDir string) (PathResolution, error) {
-	if relativeDir == "" {
-		return ResolveSubprojectPath(nil), nil
-	}
-	rel := workspace.ToPosixPath(relativeDir)
-	sub := &workspace.Project{
-		Name:        filepath.Base(rel),
-		RelativeDir: rel,
-		TargetDir:   filepath.Join(projectRoot, filepath.FromSlash(rel)),
-	}
-	return ResolveSubprojectPath(sub), nil
+	return client.listSecrets(env, "/", true, true)
 }

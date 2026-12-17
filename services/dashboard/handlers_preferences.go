@@ -56,8 +56,13 @@ func registerPreferencesRoutes(mux *http.ServeMux, _ MuxOpts) {
 		if body.Locale != nil {
 			_ = i18n.Init(i18n.Resolve(p.Locale))
 		}
+		path, pathErr := preferences.Path()
 		mu.Unlock()
-		getPreferences(w, r)
+		if pathErr != nil {
+			writeServiceError(w, pathErr)
+			return
+		}
+		writePreferencesResponse(w, p, path)
 	})
 }
 func getPreferences(w http.ResponseWriter, _ *http.Request) {
@@ -71,5 +76,15 @@ func getPreferences(w http.ResponseWriter, _ *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, 200, map[string]string{"schema": "one-cli/serve-preferences/v1", "stored_locale": p.Locale, "resolved": i18n.Resolve(p.Locale), "detected": i18n.DetectFromEnv(), "config_path": path, "theme": p.Theme})
+	writePreferencesResponse(w, p, path)
+}
+func writePreferencesResponse(w http.ResponseWriter, p *preferences.Preferences, path string) {
+	writeJSON(w, http.StatusOK, map[string]string{
+		"schema":        "one-cli/serve-preferences/v1",
+		"stored_locale": p.Locale,
+		"resolved":      i18n.Resolve(p.Locale),
+		"detected":      i18n.DetectFromEnv(),
+		"config_path":   path,
+		"theme":         p.Theme,
+	})
 }

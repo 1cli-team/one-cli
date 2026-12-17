@@ -80,12 +80,7 @@ func BuildSummary(root string) (Summary, error) {
 			DependenciesInstalled: dependenciesInstalled,
 			DependenciesStatus:    dependencyStatus,
 		})
-		if canDevelop && !dependenciesInstalled && dependencyStatus != "unverified" {
-			s.Issues = append(s.Issues, SummaryIssue{Code: "dependencies_not_installed", Project: p.Name})
-		}
-		if !canDevelop {
-			s.Issues = append(s.Issues, SummaryIssue{Code: "development_not_available", Project: p.Name})
-		}
+		s.Issues = append(s.Issues, SummaryIssue{Code: "development_not_available", Project: p.Name})
 	}
 
 	s.NextCommand = bestNextCommand(s.Projects)

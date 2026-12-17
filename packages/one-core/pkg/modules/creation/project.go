@@ -54,12 +54,17 @@ func materializeProject(ctx context.Context, projectRoot string, in ProjectInput
 		return ProjectResult{}, err
 	}
 	defer unlock()
-	// Share the mise writer's lock while publishing projected configuration.
+	// Share the mise and manifest writers' locks while publishing projected configuration.
 	unlockMise, err := fsutil.WorkspaceLock(ctx, projectRoot, "mise")
 	if err != nil {
 		return ProjectResult{}, err
 	}
 	defer unlockMise()
+	unlockManifest, err := fsutil.WorkspaceLock(ctx, projectRoot, "manifest")
+	if err != nil {
+		return ProjectResult{}, err
+	}
+	defer unlockManifest()
 	miseEnabled := miseconfig.Enabled(projectRoot)
 	files := fsutil.NewFilePlan(projectRoot)
 	if _, err := files.Read(workspace.ManifestFilename); err != nil {
@@ -90,7 +95,7 @@ func materializeProject(ctx context.Context, projectRoot string, in ProjectInput
 			return ProjectResult{}, err
 		}
 	}
-	vars := template.CommonVariables(in.Name, packageManager)
+	vars := template.CommonVariables(in.Name)
 	outputs, err := template.PrepareProjects(templateLocalID, vars)
 	if err != nil {
 		return ProjectResult{}, err
@@ -168,7 +173,7 @@ func materializeProject(ctx context.Context, projectRoot string, in ProjectInput
 		return ProjectResult{}, err
 	}
 	if workspace.UsesPNPM(string(entry.Toolchain)) {
-		if err := configureNodePackage(files, relDir, vars["projectNameKebabCase"], packageManager); err != nil {
+		if err := configureNodePackage(files, relDir, vars["projectNameKebabCase"]); err != nil {
 			return ProjectResult{}, err
 		}
 		if err := validateNodePackageNames(files, manifest); err != nil {
@@ -180,18 +185,14 @@ func materializeProject(ctx context.Context, projectRoot string, in ProjectInput
 	}
 	registered = true
 
-	compatManifest, _ := workspace.ReadManifest(projectRoot)
-	compatSelection := workspace.SelectionForProject(compatManifest, nil)
-	warnings := template.CheckAllowedBackends(*entry, compatSelection, "")
-
 	return ProjectResult{
 		Name: in.Name, TargetPath: targetDir, TemplateID: entry.ID, Toolchain: string(entry.Toolchain),
-		PackageManager: manifestPM, Warnings: warningMessages(warnings),
+		PackageManager: manifestPM,
 	}, nil
 }
 
 func finishProjectPlan(ctx context.Context, projectRoot string, files *fsutil.FilePlan, manifest *workspace.Manifest, miseEnabled bool) error {
-	if hk, err := files.Read(workspace.HooksConfigFilename); err != nil {
+	if hk, err := files.Read(workspace.ManagedHooksConfigFilename); err != nil {
 		return err
 	} else if hk != nil {
 		if err := hooks.PlanFiles(files, manifest); err != nil {
@@ -222,19 +223,6 @@ func finishProjectPlan(ctx context.Context, projectRoot string, files *fsutil.Fi
 		}
 	}
 	return files.Apply(ctx)
-}
-
-// warningMessages flattens compat warnings to strings; empty / nil is
-// returned untouched so callers may apply omitempty.
-func warningMessages(ws []template.Warning) []string {
-	if len(ws) == 0 {
-		return nil
-	}
-	out := make([]string, 0, len(ws))
-	for _, w := range ws {
-		out = append(out, w.Message())
-	}
-	return out
 }
 
 // parseLocalTemplateID strips the `local:` prefix and validates the slug.

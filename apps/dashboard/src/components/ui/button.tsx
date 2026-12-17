@@ -1,6 +1,5 @@
+import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
-import { Slot } from "radix-ui";
-import * as React from "react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
@@ -41,23 +40,12 @@ const buttonVariants = cva(
 	},
 );
 
-export interface ButtonProps
-	extends React.ComponentProps<"button">, VariantProps<typeof buttonVariants> {
-	asChild?: boolean;
-}
+export type ButtonProps = ButtonPrimitive.Props & VariantProps<typeof buttonVariants>;
 
-function Button({
-	className,
-	variant = "default",
-	size = "default",
-	asChild = false,
-	...props
-}: ButtonProps) {
-	const Comp = asChild ? Slot.Root : "button";
-
+function Button({ className, variant = "default", size = "default", type, ...props }: ButtonProps) {
 	return (
-		<Comp
-			type={asChild ? undefined : "button"}
+		<ButtonPrimitive
+			type={type ?? (props.render || props.nativeButton === false ? undefined : "button")}
 			data-slot="button"
 			data-variant={variant}
 			data-size={size}

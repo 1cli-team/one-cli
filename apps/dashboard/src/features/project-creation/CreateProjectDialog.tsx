@@ -121,14 +121,12 @@ export function CreateProjectDialog({ entryId, projectNames, onClose, onCreated 
 	return (
 		<Dialog
 			open
+			disablePointerDismissal
 			onOpenChange={(open) => {
 				if (!open && !submitting.current) onClose();
 			}}
 		>
-			<DialogContent
-				showCloseButton={!pending}
-				onInteractOutside={(event) => event.preventDefault()}
-			>
+			<DialogContent showCloseButton={!pending}>
 				<DialogHeader>
 					<DialogTitle>{t("projectCreate.title")}</DialogTitle>
 					<DialogDescription>{t("projectCreate.description")}</DialogDescription>
@@ -180,8 +178,18 @@ export function CreateProjectDialog({ entryId, projectNames, onClose, onCreated 
 						) : (
 							<>
 								<Select
-									value={selected?.id ?? ""}
-									onValueChange={setTemplateId}
+									items={Object.fromEntries(
+										templates.map((entry) => [
+											entry.id,
+											t(`projectCreate.templates.${entry.id}.name`, {
+												defaultValue: entry.name,
+											}),
+										]),
+									)}
+									value={selected?.id ?? null}
+									onValueChange={(value) => {
+										if (value) setTemplateId(value);
+									}}
 									disabled={pending || !selected}
 								>
 									<SelectTrigger

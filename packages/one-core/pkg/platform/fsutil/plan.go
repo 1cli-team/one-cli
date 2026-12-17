@@ -83,16 +83,10 @@ func (p *FilePlan) Set(path string, b []byte, mode os.FileMode) error {
 	return nil
 }
 
-// Remove stages deletion with the same snapshot and rollback guarantees as Set.
-func (p *FilePlan) Remove(path string) error {
-	return p.Set(path, nil, 0o644)
-}
-
 type FileChange struct {
 	Path   string `json:"path"`
 	Before string `json:"before"`
 	After  string `json:"after"`
-	Remove bool   `json:"remove,omitempty"`
 }
 
 func (p *FilePlan) Changes() []FileChange {
@@ -103,7 +97,7 @@ func (p *FilePlan) Changes() []FileChange {
 			continue
 		}
 		rel, _ := filepath.Rel(p.Root, path)
-		changes = append(changes, FileChange{Path: filepath.ToSlash(rel), Before: string(before), After: string(after), Remove: after == nil})
+		changes = append(changes, FileChange{Path: filepath.ToSlash(rel), Before: string(before), After: string(after)})
 	}
 	sort.Slice(changes, func(i, j int) bool { return changes[i].Path < changes[j].Path })
 	return changes
@@ -146,11 +140,7 @@ func (p *FilePlan) Apply(ctx context.Context) error {
 	for _, path := range paths {
 		err := ctx.Err()
 		if err == nil {
-			if p.writes[path] == nil {
-				err = os.Remove(path)
-			} else {
-				err = WriteAtomic(path, p.writes[path], p.modes[path])
-			}
+			err = WriteAtomic(path, p.writes[path], p.modes[path])
 		}
 		if err != nil {
 			failures := []error{err}

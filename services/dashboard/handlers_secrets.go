@@ -20,12 +20,6 @@ type updateSecretRequest struct {
 
 func handleListSecrets(opts MuxOpts) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !requireSecretWorkspace(w, opts) {
-			return
-		}
-		if !requireInfisicalSecretBackend(w, r, opts) {
-			return
-		}
 		setNoStore(w)
 		result, err := opts.EnvironmentService.List(r.Context(), environmentmodule.ListInput{
 			Scope:       execution.NewScope(r.Context(), opts.WorkspaceRoot),
@@ -39,14 +33,23 @@ func handleListSecrets(opts MuxOpts) http.HandlerFunc {
 	}
 }
 
+func handleListSecretsTree(opts MuxOpts) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		setNoStore(w)
+		result, err := opts.EnvironmentService.ListTree(r.Context(), environmentmodule.ListTreeInput{
+			Scope:       execution.NewScope(r.Context(), opts.WorkspaceRoot),
+			Environment: r.URL.Query().Get("env"),
+		})
+		if err != nil {
+			writeServiceError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, result)
+	}
+}
+
 func handleGetSecret(opts MuxOpts) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !requireSecretWorkspace(w, opts) {
-			return
-		}
-		if !requireInfisicalSecretBackend(w, r, opts) {
-			return
-		}
 		setNoStore(w)
 		result, err := opts.EnvironmentService.Get(r.Context(), environmentmodule.GetInput{
 			Scope:       execution.NewScope(r.Context(), opts.WorkspaceRoot),
@@ -63,12 +66,6 @@ func handleGetSecret(opts MuxOpts) http.HandlerFunc {
 
 func handleCreateSecret(opts MuxOpts) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !requireSecretWorkspace(w, opts) {
-			return
-		}
-		if !requireInfisicalSecretBackend(w, r, opts) {
-			return
-		}
 		setNoStore(w)
 		var body createSecretRequest
 		if err := decodeJSON(r, &body); err != nil {
@@ -85,12 +82,6 @@ func handleCreateSecret(opts MuxOpts) http.HandlerFunc {
 
 func handleUpdateSecret(opts MuxOpts) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !requireSecretWorkspace(w, opts) {
-			return
-		}
-		if !requireInfisicalSecretBackend(w, r, opts) {
-			return
-		}
 		setNoStore(w)
 		var body updateSecretRequest
 		if err := decodeJSON(r, &body); err != nil {
@@ -134,12 +125,6 @@ func applySecretSet(
 
 func handleDeleteSecret(opts MuxOpts) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !requireSecretWorkspace(w, opts) {
-			return
-		}
-		if !requireInfisicalSecretBackend(w, r, opts) {
-			return
-		}
 		setNoStore(w)
 		result, err := opts.EnvironmentService.Delete(r.Context(), environmentmodule.DeleteInput{
 			Scope:       execution.NewScope(r.Context(), opts.WorkspaceRoot),
@@ -152,29 +137,6 @@ func handleDeleteSecret(opts MuxOpts) http.HandlerFunc {
 		}
 		writeJSON(w, http.StatusOK, result)
 	}
-}
-
-func requireSecretWorkspace(w http.ResponseWriter, opts MuxOpts) bool {
-	if opts.WorkspaceRoot == "" {
-		writeNoWorkspace(w)
-		return false
-	}
-	return true
-}
-
-func requireInfisicalSecretBackend(
-	w http.ResponseWriter,
-	r *http.Request,
-	opts MuxOpts,
-) bool {
-	if err := opts.EnvironmentService.RequireBackend(
-		execution.NewScope(r.Context(), opts.WorkspaceRoot),
-		r.URL.Query().Get("env"),
-	); err != nil {
-		writeServiceError(w, err)
-		return false
-	}
-	return true
 }
 
 func secretProject(r *http.Request) string { return strings.TrimSpace(r.URL.Query().Get("project")) }

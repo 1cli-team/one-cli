@@ -92,8 +92,8 @@ func materializeComposite(ctx context.Context, root string, in ProjectInput, fil
 			}
 		}
 		if workspace.UsesPNPM(string(in.Template.Toolchain)) {
-			packageName := template.CommonVariables(output.Name, manager)["projectNameKebabCase"]
-			if err = configureNodePackage(files, rel, packageName, manager); err != nil {
+			packageName := template.CommonVariables(output.Name)["projectNameKebabCase"]
+			if err = configureNodePackage(files, rel, packageName); err != nil {
 				return ProjectResult{}, err
 			}
 		}
@@ -107,6 +107,5 @@ func materializeComposite(ctx context.Context, root string, in ProjectInput, fil
 	if err = finishProjectPlan(ctx, root, files, manifest, miseEnabled); err != nil {
 		return ProjectResult{}, err
 	}
-	result.Warnings = warningMessages(template.CheckAllowedBackends(*in.Template, workspace.SelectionForProject(manifest, nil), ""))
 	return result, nil
 }

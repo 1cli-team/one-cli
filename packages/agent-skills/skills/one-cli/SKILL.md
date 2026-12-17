@@ -44,8 +44,10 @@ do not make an operation reusable. Put shared reusable scripts in root
 `scripts/` and module-specific scripts in the module, following the
 repository's script language convention. Define reusable tasks in the module's
 package.json, Python pyproject.toml (`[tool.one.tasks.<name>]` with a `run`
-argument array), Taskfile.yml, or root mise.toml. Synchronize with `one init mise`
-and run them through One.
+argument array), Taskfile.yml, or user-owned root `mise.toml`. Synchronize
+One-managed runtimes and tasks in `.config/mise/conf.d/one.toml` with
+`one init mise` (and One-managed Git hooks in `.config/hk.one.pkl` alongside
+user-owned `.config/hk.pkl` with `one init hooks`), then run tasks through One.
 
 Use `-o json` when parsing One's own structured results; branch on error
 codes and context. Capture `one run` stdout separately from its live stderr

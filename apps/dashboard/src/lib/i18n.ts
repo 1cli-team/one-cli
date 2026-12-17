@@ -11,7 +11,7 @@ import zhCN from "@/locales/zh-CN.json";
 
 export type SupportedLocale = "zh-CN" | "en-US";
 
-export const DEFAULT_LOCALE: SupportedLocale = "en-US";
+const DEFAULT_LOCALE: SupportedLocale = "en-US";
 
 // detectBrowserLocale maps navigator.language onto one of the
 // supported tags. Mirrors the Go-side detect.go logic (zh* → zh-CN,

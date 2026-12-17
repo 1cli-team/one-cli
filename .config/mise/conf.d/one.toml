@@ -1,0 +1,225 @@
+# Managed by One CLI. Run `one init mise` to refresh.
+# Customize tools or override tasks in root mise.toml.
+
+min_version = '2026.9.7'
+monorepo_root = true
+
+[monorepo]
+config_roots = ['.']
+lockfile = false
+
+[tools]
+go = '1.27.1'
+node = '24.21.0'
+pnpm = '12.3.4'
+task = '3.51.1'
+
+[tasks]
+[tasks.build]
+depends = ['//:cli:build', '//:dashboard-api:build', '//:dashboard:build', '//:one-core:build', '//:website:build']
+
+[tasks.check]
+depends = ['//:cli:check', '//:dashboard-api:check', '//:dashboard:check', '//:one-core:check', '//:website:check']
+
+[tasks.'cli:build']
+dir = 'packages/cli'
+description = 'Build One after mise has prepared embedded resources'
+run = 'task build --'
+raw_args = true
+
+[tasks.'cli:build-all']
+dir = 'packages/cli'
+description = 'Cross compile the supported release targets'
+run = 'task build-all --'
+raw_args = true
+
+[tasks.'cli:build-local']
+dir = 'packages/cli'
+run = 'task build-local --'
+raw_args = true
+
+[tasks.'cli:check']
+dir = 'packages/cli'
+run = 'task check --'
+raw_args = true
+
+[tasks.'cli:fmt']
+dir = 'packages/cli'
+run = 'task fmt --'
+raw_args = true
+
+[tasks.'cli:install-launcher']
+dir = 'packages/cli'
+run = 'task install-launcher --'
+raw_args = true
+
+[tasks.'cli:sync-bundled']
+dir = 'packages/cli'
+run = 'task sync-bundled --'
+raw_args = true
+
+[tasks.'cli:tidy']
+dir = 'packages/cli'
+run = 'task tidy --'
+raw_args = true
+
+[tasks.'cli:verify-guidance']
+dir = 'packages/cli'
+run = 'task verify-guidance --'
+raw_args = true
+
+[tasks.'cli:verify-node-workspace']
+dir = 'packages/cli'
+run = 'task verify-node-workspace --'
+raw_args = true
+
+[tasks.'dashboard-api:build']
+dir = 'services/dashboard'
+run = 'task build --'
+raw_args = true
+
+[tasks.'dashboard-api:check']
+dir = 'services/dashboard'
+run = 'task check --'
+raw_args = true
+
+[tasks.'dashboard-api:fmt']
+dir = 'services/dashboard'
+run = 'task fmt --'
+raw_args = true
+
+[tasks.'dashboard-api:tidy']
+dir = 'services/dashboard'
+run = 'task tidy --'
+raw_args = true
+
+[tasks.'dashboard:build']
+dir = 'apps/dashboard'
+run = 'pnpm run build'
+raw_args = true
+
+[tasks.'dashboard:check']
+dir = 'apps/dashboard'
+run = 'pnpm run check'
+raw_args = true
+
+[tasks.'dashboard:check:fix']
+dir = 'apps/dashboard'
+run = 'pnpm run check:fix'
+raw_args = true
+
+[tasks.'dashboard:dev']
+dir = 'apps/dashboard'
+run = 'pnpm run dev'
+raw_args = true
+
+[tasks.'dashboard:format']
+dir = 'apps/dashboard'
+run = 'pnpm run format'
+raw_args = true
+
+[tasks.'dashboard:format:fix']
+dir = 'apps/dashboard'
+run = 'pnpm run format:fix'
+raw_args = true
+
+[tasks.'dashboard:lint']
+dir = 'apps/dashboard'
+run = 'pnpm run lint'
+raw_args = true
+
+[tasks.'dashboard:lint:fix']
+dir = 'apps/dashboard'
+run = 'pnpm run lint:fix'
+raw_args = true
+
+[tasks.'dashboard:typecheck']
+dir = 'apps/dashboard'
+run = 'pnpm run typecheck'
+raw_args = true
+
+[tasks.dev]
+depends = ['//:dashboard:dev', '//:website:dev']
+
+[tasks.'one-core:build']
+dir = 'packages/one-core'
+run = 'task build --'
+raw_args = true
+
+[tasks.'one-core:check']
+dir = 'packages/one-core'
+run = 'task check --'
+raw_args = true
+
+[tasks.'one-core:fmt']
+dir = 'packages/one-core'
+run = 'task fmt --'
+raw_args = true
+
+[tasks.'one-core:test']
+dir = 'packages/one-core'
+run = 'task test --'
+raw_args = true
+
+[tasks.'one-core:tidy']
+dir = 'packages/one-core'
+run = 'task tidy --'
+raw_args = true
+
+[tasks.test]
+depends = ['//:one-core:test']
+
+[tasks.'website:build']
+dir = 'apps/website'
+run = 'pnpm run build'
+raw_args = true
+
+[tasks.'website:check']
+dir = 'apps/website'
+run = 'pnpm run check'
+raw_args = true
+
+[tasks.'website:check:fix']
+dir = 'apps/website'
+run = 'pnpm run check:fix'
+raw_args = true
+
+[tasks.'website:dev']
+dir = 'apps/website'
+run = 'pnpm run dev'
+raw_args = true
+
+[tasks.'website:format']
+dir = 'apps/website'
+run = 'pnpm run format'
+raw_args = true
+
+[tasks.'website:format:fix']
+dir = 'apps/website'
+run = 'pnpm run format:fix'
+raw_args = true
+
+[tasks.'website:lint']
+dir = 'apps/website'
+run = 'pnpm run lint'
+raw_args = true
+
+[tasks.'website:lint:fix']
+dir = 'apps/website'
+run = 'pnpm run lint:fix'
+raw_args = true
+
+[tasks.'website:preview']
+dir = 'apps/website'
+run = 'pnpm run preview'
+raw_args = true
+
+[tasks.'website:start']
+dir = 'apps/website'
+run = 'pnpm run start'
+raw_args = true
+
+[tasks.'website:typecheck']
+dir = 'apps/website'
+run = 'pnpm run typecheck'
+raw_args = true

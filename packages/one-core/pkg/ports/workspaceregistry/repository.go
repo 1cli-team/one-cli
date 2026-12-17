@@ -4,7 +4,6 @@ package workspaceregistry
 
 import (
 	"context"
-	"time"
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
 )
@@ -24,12 +23,3 @@ type GitRepository struct {
 }
 
 type GitInspector func(context.Context, string) (*GitRepository, error)
-
-type LegacyRepository struct {
-	ID           string    `json:"id"`
-	Name         string    `json:"name"`
-	Path         string    `json:"path"`
-	CommonDir    string    `json:"commonDir"`
-	RegisteredAt time.Time `json:"registeredAt"`
-	LastOpenedAt time.Time `json:"lastOpenedAt"`
-}

@@ -1,7 +1,6 @@
 // Package addcmd contributes `one add` to the explicit root command.
-// Adds a new project to the current workspace by rendering a built-in
-// technology stack. Ordinary calls configure local development only; CI,
-// deployment, and image-registry choices are not added implicitly.
+// Adds a new module to the current workspace by rendering a built-in
+// technology stack and refreshing local workspace configuration.
 //
 // The workspace mutation lives in modules/creation. This file is a thin
 // shell: parse flags + positional, run the registry / prompts, then call
@@ -17,20 +16,19 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/output"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/prompt"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/terminalui"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/execution"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/template"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
 	creationmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/creation"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/prompt"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/terminalui"
 )
 
-func Commands(service *creationmodule.Service) []*cobra.Command { return buildContributions(service) }
-
-func buildContributions(service *creationmodule.Service) []*cobra.Command {
+func Commands(service *creationmodule.Service) []*cobra.Command {
 	return []*cobra.Command{newAddCmd(service)}
 }
 
@@ -46,7 +44,7 @@ func newAddCmd(service *creationmodule.Service) *cobra.Command {
 		Use:     "add [template-id]",
 		Long:    i18n.T("add.tip"),
 		Example: "  one add\n  one add react-spa --name web --yes\n  one add empty-app --name web --yes\n  one add empty-service --name api --yes",
-		Args:    i18n.MaximumNArgs(1),
+		Args:    i18ncobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			positional := ""
 			if len(args) > 0 {
@@ -58,11 +56,11 @@ func newAddCmd(service *creationmodule.Service) *cobra.Command {
 	cmd.Flags().StringVarP(&flags.name, "name", "n", "", i18n.T("add.flag.name"))
 	cmd.Flags().BoolVarP(&flags.yes, "yes", "y", false, i18n.T("add.flag.yes"))
 	cmd.Flags().BoolVar(&flags.skipSkills, "skip-skills", false, i18n.T("skills.flag.skip"))
-	i18n.MarkFlagUsage(cmd, "skip-skills", "skills.flag.skip")
-	i18n.MarkFlagUsage(cmd, "name", "add.flag.name")
-	i18n.MarkFlagUsage(cmd, "yes", "add.flag.yes")
-	i18n.MarkShort(cmd, "add.short")
-	i18n.MarkLong(cmd, "add.tip")
+	i18ncobra.MarkFlagUsage(cmd, "skip-skills", "skills.flag.skip")
+	i18ncobra.MarkFlagUsage(cmd, "name", "add.flag.name")
+	i18ncobra.MarkFlagUsage(cmd, "yes", "add.flag.yes")
+	i18ncobra.MarkShort(cmd, "add.short")
+	i18ncobra.MarkLong(cmd, "add.tip")
 	return cmd
 }
 
@@ -76,7 +74,7 @@ func runAdd(cmd *cobra.Command, service *creationmodule.Service, positional stri
 	templateID := positional
 	interactive := !flags.yes && output.CanPrompt()
 
-	registry, err := template.Fetch(cmd.Context(), "")
+	registry, err := template.Fetch()
 	if err != nil {
 		return err
 	}
@@ -126,26 +124,21 @@ func runAdd(cmd *cobra.Command, service *creationmodule.Service, positional stri
 			i18n.Tf("add.name_invalid", name))
 	}
 
-	// All workspace mutation now lives in creation.Service (the same
-	// engine).
-	// addcmd remains a thin shell: validate flags, prompt where the
-	// command-specific UX is, then hand off.
-	// Ordinary add deliberately leaves deployment unset. An explicit advanced
-	// flag retains the automation path that configures it immediately.
+	// All workspace mutation lives in creation.Service; addcmd remains a thin
+	// shell that validates flags, runs interactive prompts, and delegates.
 	projectInput := creationmodule.ProjectInput{
 		Template:   entry,
 		Name:       name,
 		SkipSkills: flags.skipSkills,
 	}
-	var result creationmodule.AddProjectResult
+	var project creationmodule.ProjectResult
 	if err := prompt.SpinContext(cmd.Context(), i18n.Tf("add.generating", entry.ID), func(ctx context.Context) error {
 		var createErr error
-		result, createErr = service.AddProject(ctx, projectRoot, projectInput)
+		project, createErr = service.AddProject(ctx, projectRoot, projectInput)
 		return createErr
 	}); err != nil {
 		return err
 	}
-	project := result.Project
 
 	output.Emit(&addResult{
 		Schema:         "one-cli/add/v1",
@@ -168,9 +161,7 @@ type addResult struct {
 	TemplateID     string `json:"template_id"`
 	Toolchain      string `json:"toolchain"`
 	PackageManager string `json:"package_manager,omitempty"`
-	// Warnings (v0.5+) carries one entry per template `compat` mismatch.
-	// Empty slice / nil is omitted from the JSON envelope so clean adds
-	// match the pre-v0.5 wire shape.
+	// Warnings carries non-fatal notes emitted during module scaffolding.
 	Warnings []string     `json:"warnings,omitempty"`
 	Projects []addProject `json:"projects,omitempty"`
 }

@@ -55,26 +55,6 @@ func decodeConfig(raw []byte) (*Config, error) {
 	if err := json.Unmarshal(raw, &c); err != nil {
 		return nil, err
 	}
-	if c.Version == 1 {
-		var old struct {
-			Preset  string            `json:"preset"`
-			Sources map[string]string `json:"sources"`
-		}
-		if err := json.Unmarshal(raw, &old); err != nil {
-			return nil, err
-		}
-		sources := old.Sources
-		mise, ok := sources["mise"]
-		if !ok {
-			return nil, i18n.Errorf("mirror.config_invalid")
-		}
-		delete(sources, "mise")
-		c = Config{Version: 2, Env: &Selection{Preset: old.Preset, Sources: sources}}
-		// Preserve the previous bootstrap URL without silently enabling a proxy.
-		defaults := Current(nil, ToolsGroup)
-		defaults.Sources["mise"] = mise
-		c.Tools = &Selection{Preset: defaults.ID, Sources: defaults.Sources}
-	}
 	if err := validate(c); err != nil {
 		return nil, err
 	}
@@ -91,9 +71,6 @@ func validate(c Config) error {
 			continue
 		}
 		p, ok := preset(group, s.Preset)
-		if group == ToolsGroup && s.Preset == "official" {
-			p, ok = Current(nil, group), true
-		}
 		if !ok || len(s.Sources) == 0 {
 			return i18n.Errorf("mirror.config_invalid")
 		}
@@ -112,12 +89,8 @@ func validate(c Config) error {
 		}
 		// Only these verified public origins are eligible for automatic tool rewrites.
 		if group == ToolsGroup {
-			allowed := Current(nil, group).Sources
-			if s.Preset == "gh-proxy" {
-				allowed = p.Sources
-			}
 			for key, value := range s.Sources {
-				if value != allowed[key] && !(s.Preset == "official" && key == "mise" && value == "https://mise.jdx.dev") {
+				if value != p.Sources[key] {
 					return i18n.Errorf("mirror.source_invalid", key)
 				}
 			}

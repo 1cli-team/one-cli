@@ -10,6 +10,7 @@ import (
 
 	"github.com/gofrs/flock"
 
+	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	session "github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical/session"
 )
@@ -30,10 +31,10 @@ func CreateRemoteProject(ctx context.Context, name string) (*RemoteProject, erro
 func createProjectFor(ctx context.Context, s *session.Session, name string) (*RemoteProject, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || len([]rune(name)) > 64 || strings.ContainsFunc(name, unicode.IsControl) {
-		return nil, i18n.Errorf("infisical.project_name_invalid")
+		return nil, cliErrors.New(cliErrors.INVALID_INPUT, i18n.T("infisical.project_name_invalid"))
 	}
 	if s.OrganizationID == "" {
-		return nil, i18n.Errorf("infisical.organization_required")
+		return nil, cliErrors.New(cliErrors.INVALID_INPUT, i18n.T("infisical.organization_required"))
 	}
 	c, err := NewClient(ctx, &WorkspaceConfig{SiteURL: s.SiteURL}, &Credentials{AccessToken: s.Token})
 	if err != nil {
@@ -71,7 +72,7 @@ func withLocationLock(ctx context.Context, fn func() (*GlobalLocation, error)) (
 		return nil, err
 	}
 	if !ok {
-		return nil, i18n.Errorf("global.configuration_busy")
+		return nil, cliErrors.New(cliErrors.INFISICAL_CONFLICT, i18n.T("global.configuration_busy"))
 	}
 	defer lock.Unlock()
 	return fn()

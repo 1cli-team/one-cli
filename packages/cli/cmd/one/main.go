@@ -8,9 +8,9 @@ import (
 	"os"
 
 	"github.com/torchstellar-team/one-cli/packages/cli/internal/bootstrap/cli"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/updatecheck"
+	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	platformprocess "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/process"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/updatecheck"
 )
 
 // version is overridden at build time via -ldflags. Keep the source fallback
@@ -35,7 +35,7 @@ func main() {
 		}
 		// cli.Execute already emits the structured error envelope; we only
 		// need to surface the non-zero exit status here.
-		var cliErr *output.Error
+		var cliErr *cliErrors.Error
 		if errors.As(err, &cliErr) && cliErr.Exit0 {
 			// Cooperative cancel (e.g. Ctrl-C or "configure later") is
 			// intentionally quiet and successful.

@@ -5,12 +5,12 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/taskui"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/secrets"
 	"net"
 	"net/http"
 	"sync"
 	"time"
+
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/secrets"
 )
 
 type leafSpec struct {
@@ -124,12 +124,12 @@ func (b *invocationBroker) tasks(plan *Plan, status string) []Task {
 }
 
 // snapshot contains display data only. No command or environment leaves the broker.
-func (b *invocationBroker) snapshot() []taskui.State {
+func (b *invocationBroker) snapshot() []UIState {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	states := make([]taskui.State, 0, len(b.events))
+	states := make([]UIState, 0, len(b.events))
 	for id, event := range b.events {
-		states = append(states, taskui.State{Name: b.specs[id].Task.Name, Status: event.Status, StartedAt: event.StartedAt, EndedAt: event.EndedAt, ExitCode: event.ExitCode})
+		states = append(states, UIState{Name: b.specs[id].Task.Name, Status: event.Status, StartedAt: event.StartedAt, EndedAt: event.EndedAt, ExitCode: event.ExitCode})
 	}
 	return states
 }

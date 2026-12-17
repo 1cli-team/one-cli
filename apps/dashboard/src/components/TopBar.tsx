@@ -12,11 +12,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { EnvironmentLink } from "@/features/environment-context/EnvironmentLink";
-import { EnvironmentSelector } from "@/features/environment-context/EnvironmentSelector";
 import { useWorkspace } from "@/features/workspace-navigation/useWorkspace";
 import { useThemeStore } from "@/lib/stores/theme";
 import { workspacePath } from "@/router/paths";
-export { ManifestSaveControl } from "@/features/manifest-draft/ManifestSaveControl";
 
 export function TopBar({
 	homeTo,
@@ -36,7 +34,7 @@ export function TopBar({
 	const credentialsTitle = credentialsMode ? t("global.title") : undefined;
 	const workspacePageTitle =
 		credentialsTitle ?? (variablesMatch ? t("navigation.environmentVariables") : undefined);
-	const { workspace, overview, available } = useWorkspace(match?.params.entryId);
+	const { workspace } = useWorkspace(match?.params.entryId);
 	const themeLabel = t(mode === "light" ? "sidebar.themeToDark" : "sidebar.themeToLight");
 	const titles: Record<string, string> = {
 		"/": t("workspaces.home.title"),
@@ -62,19 +60,21 @@ export function TopBar({
 						{match ? (
 							<>
 								<BreadcrumbItem>
-									<BreadcrumbLink asChild>
-										<EnvironmentLink to={homeTo}>{t("navigation.allWorkspaces")}</EnvironmentLink>
+									<BreadcrumbLink render={<EnvironmentLink to={homeTo} />}>
+										{t("navigation.allWorkspaces")}
 									</BreadcrumbLink>
 								</BreadcrumbItem>
 								<BreadcrumbSeparator />
 								<BreadcrumbItem>
 									{workspacePageTitle ? (
-										<BreadcrumbLink asChild>
-											<EnvironmentLink
-												to={workspacePath(workspace?.entryId || match.params.entryId!)}
-											>
-												{workspace?.name ?? t("workspaces.workspaceLabel")}
-											</EnvironmentLink>
+										<BreadcrumbLink
+											render={
+												<EnvironmentLink
+													to={workspacePath(workspace?.entryId || match.params.entryId!)}
+												/>
+											}
+										>
+											{workspace?.name ?? t("workspaces.workspaceLabel")}
 										</BreadcrumbLink>
 									) : (
 										<BreadcrumbPage>
@@ -94,8 +94,8 @@ export function TopBar({
 						) : settingsMatch && pathname !== "/settings" ? (
 							<>
 								<BreadcrumbItem>
-									<BreadcrumbLink asChild>
-										<EnvironmentLink to="/settings">{t("sidebar.settings")}</EnvironmentLink>
+									<BreadcrumbLink render={<EnvironmentLink to="/settings" />}>
+										{t("sidebar.settings")}
 									</BreadcrumbLink>
 								</BreadcrumbItem>
 								<BreadcrumbSeparator />
@@ -111,22 +111,17 @@ export function TopBar({
 					</BreadcrumbList>
 				</Breadcrumb>
 			</div>
-			<div className="flex shrink-0 items-center gap-1.5">
-				{match && available && !credentialsMode && (
-					<EnvironmentSelector environments={overview.data?.workspace?.environments} />
-				)}
-				<div className="flex items-center gap-1">
-					<LanguageSwitcher />
-					<Button
-						variant="ghost"
-						size="icon"
-						onClick={toggle}
-						title={themeLabel}
-						aria-label={themeLabel}
-					>
-						{mode === "light" ? <MoonStar /> : <SunMedium />}
-					</Button>
-				</div>
+			<div className="flex shrink-0 items-center gap-1">
+				<LanguageSwitcher />
+				<Button
+					variant="ghost"
+					size="icon"
+					onClick={toggle}
+					title={themeLabel}
+					aria-label={themeLabel}
+				>
+					{mode === "light" ? <MoonStar /> : <SunMedium />}
+				</Button>
 			</div>
 		</header>
 	);

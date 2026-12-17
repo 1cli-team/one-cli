@@ -4,16 +4,14 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
-	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/fsutil"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 	session "github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical/session"
 )
 
@@ -30,36 +28,21 @@ type InitInput struct {
 	ProjectID    string
 	ProjectName  string
 	Environments []string
-	// SkipVerify lets `init` write the config without contacting Infisical
-	// (useful for offline workflows / generation tooling). Default off:
-	// the CLI's value is in catching configuration mistakes early.
-	// Note: skipping verify also disables auto-create — the resolved
-	// projectId must be supplied explicitly.
-	SkipVerify bool
 	// Session pins all remote work to the caller's snapshot. When omitted, Init
 	// captures the current session once before contacting Infisical.
 	Session *session.Session
-	// ProjectVerified indicates the caller already verified project metadata and
-	// environment access (e.g. via ProjectWithSession), avoiding a redundant
-	// secret listing that would pull root plaintext values into memory.
-	ProjectVerified bool
 	// BeforeWrite rejects stale Dashboard requests after remote work and before
 	// publishing any local changes. The caller holds the manifest lock.
 	BeforeWrite func() error
 }
 
-// InitResult is the JSON payload emitted by auto-bind. Mirrors the
-// one-cli/env-init/v1 schema rev for the Infisical era.
+// InitResult captures the Infisical binding written to one.manifest.toml.
 type InitResult struct {
-	Schema       string   `json:"schema"`
-	ProjectID    string   `json:"project_id"`
-	ProjectName  string   `json:"project_name,omitempty"`
-	Environments []string `json:"environments"`
-	DefaultEnv   string   `json:"default_env"`
-	RootPath     string   `json:"root_path"`
-	AuthStatus   string   `json:"auth_status"` // "verified" / "skipped" / "created"
-	Created      bool     `json:"created"`     // true when env init created the Infisical project
-	WrittenTo    string   `json:"written_to"`  // absolute path to one.manifest.toml
+	ProjectID    string
+	ProjectName  string
+	Environments []string
+	Created      bool
+	WrittenTo    string
 }
 
 // maxCreateProjectRetries allows one attempt with the original name followed
@@ -67,20 +50,14 @@ type InitResult struct {
 const maxCreateProjectRetries = 5
 
 // Init writes (or updates) the workspace's Infisical configuration under
-// one.manifest.toml under [env.infisical].
+// [env.infisical] in one.manifest.toml.
 //
-// Three branches:
+// Two branches:
 //
-//  1. in.ProjectID is set — bind to the named Infisical project. Verify
-//     reachable (unless --skip-verify) and persist.
-//  2. in.ProjectID empty + a previous auto-bind already wrote a projectId
-//     to the manifest — re-verify and idempotently rewrite the config.
-//  3. in.ProjectID empty + no prior config — auto-create on Infisical using
+//  1. in.ProjectID is set — bind to the caller-verified Infisical project.
+//  2. in.ProjectID empty — auto-create on Infisical using
 //     manifest.workspace.name (or the ProjectName override), retrying with
-//     a short random suffix on name collisions, and write the resolved id +
-//     name back into manifest.env.
-//
-// The function is idempotent within each branch.
+//     a short random suffix on name collisions, and persist the resolved id.
 func Init(ctx context.Context, projectRoot string, in InitInput) (*InitResult, error) {
 	if !workspace.HasManifest(projectRoot) {
 		return nil, cliErrors.New(cliErrors.NOT_ONE_PROJECT,
@@ -93,40 +70,26 @@ func Init(ctx context.Context, projectRoot string, in InitInput) (*InitResult, e
 	if len(in.Environments) == 0 {
 		in.Environments = workspace.EnvironmentNames(manifest)
 	}
-	if manifest.Env != nil && strings.TrimSpace(in.ProjectID) == "" {
-		in.ProjectID = manifest.Env.ProjectID
-	}
-	in = applyInitDefaults(in)
 	cfg := &WorkspaceConfig{
 		ProjectID:    strings.TrimSpace(in.ProjectID),
 		ProjectName:  strings.TrimSpace(in.ProjectName),
 		Environments: dedupeStrings(in.Environments),
 	}
 
-	authStatus := "skipped"
 	created := false
-	if cfg.ProjectID == "" && in.SkipVerify {
-		return nil, cliErrors.New(cliErrors.INFISICAL_NOT_CONFIGURED,
-			i18n.T("infisical.init.verify_conflict"))
-	}
 	current := in.Session
-	var client *Client
-	if !in.SkipVerify {
-		if current == nil {
-			current, err = session.Require()
-			if err != nil {
-				return nil, err
-			}
-		}
-		cfg.SiteURL = current.SiteURL
-		client, err = NewClient(ctx, cfg, &Credentials{AccessToken: current.Token})
+	if current == nil {
+		current, err = session.Require()
 		if err != nil {
 			return nil, err
 		}
 	}
+	cfg.SiteURL = current.SiteURL
+	client, err := NewClient(ctx, cfg, &Credentials{AccessToken: current.Token})
+	if err != nil {
+		return nil, err
+	}
 
-	// Auto-create branch (Branch 3). Triggered only when we still have no
-	// projectId AND we're allowed to talk to the network.
 	if cfg.ProjectID == "" {
 		desiredName, err := resolveProjectName(projectRoot, cfg.ProjectName)
 		if err != nil {
@@ -138,45 +101,26 @@ func Init(ctx context.Context, projectRoot string, in InitInput) (*InitResult, e
 		}
 		cfg.ProjectID = id
 		cfg.ProjectName = resolvedName
-		authStatus = "created"
 		created = true
-	} else if !in.SkipVerify {
-		// Branch 1 / Branch-2-rewrite: validate the explicit / cached id.
-		if !in.ProjectVerified {
-			if err := client.VerifyProjectExists(cfg.DefaultEnvOrFallback()); err != nil {
-				return nil, err
-			}
-		}
-		authStatus = "verified"
 	}
 	publish := func() error {
+		unlockManifest, err := fsutil.WorkspaceLock(ctx, projectRoot, "manifest")
+		if err != nil {
+			return err
+		}
+		defer unlockManifest()
 		if in.BeforeWrite != nil {
 			if err := in.BeforeWrite(); err != nil {
 				return err
 			}
 		}
-		// Back-fill older workspace identities only after both the revision and
-		// session have been validated, under the same local commit guard.
-		if created {
-			if err := ensureManifestProject(projectRoot, cfg.ProjectName); err != nil {
-				return err
-			}
-		}
-		configJSON, err := EncodeManifestConfig(cfg)
-		if err != nil {
-			return err
-		}
-		return workspace.InitWorkspaceEnv(projectRoot, workspace.EnvInit{
-			Kind:             workspace.EnvBackendInfisical,
-			ConfigJSON:       configJSON,
-			EnvironmentNames: cfg.Environments,
+		return workspace.InitWorkspaceEnv(projectRoot, &workspace.EnvironmentConfig{
+			SiteURL:      cfg.SiteURL,
+			ProjectID:    cfg.ProjectID,
+			Environments: cfg.Environments,
 		})
 	}
-	if in.SkipVerify {
-		err = publish()
-	} else {
-		err = session.WithUnchanged(current, publish)
-	}
+	err = session.WithUnchanged(current, publish)
 	if err != nil {
 		if created {
 			return nil, bindingWriteError(projectRoot, cfg, err)
@@ -185,22 +129,17 @@ func Init(ctx context.Context, projectRoot string, in InitInput) (*InitResult, e
 	}
 
 	return &InitResult{
-		Schema:       "one-cli/env-init/v1",
 		ProjectID:    cfg.ProjectID,
 		ProjectName:  cfg.ProjectName,
 		Environments: cfg.Environments,
-		DefaultEnv:   cfg.DefaultEnvOrFallback(),
-		RootPath:     cfg.RootPathOrDefault(),
-		AuthStatus:   authStatus,
 		Created:      created,
 		WrittenTo:    workspace.ManifestPath(projectRoot),
 	}, nil
 }
 
-// resolveProjectName picks the Infisical project name when env init is
-// auto-creating. Precedence: explicit override → manifest.workspace.name →
-// package.json#name → workspace folder basename. The first non-empty value
-// wins; if all are empty we surface a clear error.
+// resolveProjectName picks the Infisical project name when auto-creating a
+// remote project. Precedence: explicit override → manifest.workspace.name →
+// package.json#name → workspace folder basename.
 func resolveProjectName(projectRoot, override string) (string, error) {
 	if v := strings.TrimSpace(override); v != "" {
 		return v, nil
@@ -209,55 +148,14 @@ func resolveProjectName(projectRoot, override string) (string, error) {
 	if err == nil && m != nil && m.Workspace != nil && strings.TrimSpace(m.Workspace.Name) != "" {
 		return strings.TrimSpace(m.Workspace.Name), nil
 	}
-	if name := readPackageJSONName(projectRoot); name != "" {
-		return name, nil
+	if pkg, err := workspace.ReadPackageJSON(projectRoot); err == nil && pkg != nil && strings.TrimSpace(pkg.Name) != "" {
+		return strings.TrimSpace(pkg.Name), nil
 	}
 	if base := strings.TrimSpace(filepath.Base(projectRoot)); base != "" && base != "." && base != "/" {
 		return base, nil
 	}
 	return "", cliErrors.New(cliErrors.INFISICAL_NOT_CONFIGURED,
 		i18n.T("infisical.init.name_required"))
-}
-
-func readPackageJSONName(projectRoot string) string {
-	raw, err := os.ReadFile(filepath.Join(projectRoot, "package.json"))
-	if err != nil {
-		return ""
-	}
-	var doc struct {
-		Name string `json:"name"`
-	}
-	if err := json.Unmarshal(raw, &doc); err != nil {
-		return ""
-	}
-	return strings.TrimSpace(doc.Name)
-}
-
-// ensureManifestProject back-fills the workspace identity block when older
-// scaffolds left it empty. If the block already has both id and name, it
-// is left untouched.
-func ensureManifestProject(projectRoot, fallbackName string) error {
-	m, err := workspace.ReadManifest(projectRoot)
-	if err != nil {
-		// Don't escalate: a malformed manifest is a separate concern from
-		// env init. If we can't read it, skip back-fill.
-		return nil
-	}
-	if m != nil && m.Workspace != nil && strings.TrimSpace(m.Workspace.ID) != "" && strings.TrimSpace(m.Workspace.Name) != "" {
-		return nil
-	}
-	id := ""
-	name := strings.TrimSpace(fallbackName)
-	if m != nil && m.Workspace != nil {
-		id = strings.TrimSpace(m.Workspace.ID)
-		if existing := strings.TrimSpace(m.Workspace.Name); existing != "" {
-			name = existing
-		}
-	}
-	if id == "" {
-		id = workspace.GenerateProjectID(name)
-	}
-	return workspace.SetManifestWorkspaceIdentity(projectRoot, id, name)
 }
 
 func createWithRetryContext(ctx context.Context, client *Client, baseName string) (string, string, error) {
@@ -267,7 +165,7 @@ func createWithRetryContext(ctx context.Context, client *Client, baseName string
 		if err == nil {
 			return id, resolved, nil
 		}
-		var typed *output.Error
+		var typed *cliErrors.Error
 		if errors.As(err, &typed) && typed.Code == string(cliErrors.INFISICAL_PROJECT_NAME_TAKEN) {
 			candidate = baseName + "-" + randomSuffix(4)
 			continue
@@ -277,13 +175,6 @@ func createWithRetryContext(ctx context.Context, client *Client, baseName string
 	return "", "", cliErrors.New(cliErrors.INFISICAL_PROJECT_NAME_TAKEN,
 		i18n.Tf("infisical.init.name_conflicts",
 			baseName, maxCreateProjectRetries))
-}
-
-func applyInitDefaults(in InitInput) InitInput {
-	if len(in.Environments) == 0 {
-		in.Environments = append([]string{}, DefaultEnvironments...)
-	}
-	return in
 }
 
 // randomSuffix returns a hex string of n chars using crypto/rand. Falls back
@@ -316,7 +207,7 @@ func dedupeStrings(in []string) []string {
 
 func bindingWriteError(root string, cfg *WorkspaceConfig, err error) error {
 	code := cliErrors.ONE_CLI_ERROR
-	var original *output.Error
+	var original *cliErrors.Error
 	if errors.As(err, &original) {
 		switch original.Code {
 		case string(cliErrors.SERVE_MANIFEST_CONFLICT), string(cliErrors.INFISICAL_AUTH_MISSING), string(cliErrors.INFISICAL_AUTH_FAILED):

@@ -9,30 +9,29 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/execution"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/miseconfig"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 )
 
 // Catalog never evaluates templates, command inputs, env plugins or scripts.
 // The selected static subset is compiled for official Process Compose.
-func Catalog(w execution.Workspace) ([]Task, *miseconfig.Plan, error) {
+func Catalog(w execution.Workspace) ([]Task, error) {
 	all := map[string]Task{}
 	roots, err := staticScope(w, "", all)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	for _, pattern := range roots {
 		if strings.Contains(pattern, "{{") || strings.Contains(pattern, "**") || strings.HasPrefix(pattern, "!") || filepath.IsAbs(pattern) || strings.Contains(pattern, "..") {
-			return nil, nil, i18n.Errorf("tasks.dynamic_config", pattern)
+			return nil, i18n.Errorf("tasks.dynamic_config", pattern)
 		}
 		dirs, err := filepath.Glob(filepath.Join(w.Root(), pattern))
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		for _, dir := range dirs {
 			info, err := os.Stat(dir)
 			if err != nil {
-				return nil, nil, err
+				return nil, err
 			}
 			if !info.IsDir() {
 				continue
@@ -42,7 +41,7 @@ func Catalog(w execution.Workspace) ([]Task, *miseconfig.Plan, error) {
 				continue
 			}
 			if _, err = staticScope(w, filepath.ToSlash(relative), all); err != nil {
-				return nil, nil, err
+				return nil, err
 			}
 		}
 	}
@@ -51,7 +50,7 @@ func Catalog(w execution.Workspace) ([]Task, *miseconfig.Plan, error) {
 		out = append(out, task)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return out, nil, nil
+	return out, nil
 }
 
 func staticPatterns() []string {
@@ -121,7 +120,7 @@ func staticScope(w execution.Workspace, scope string, all map[string]Task) ([]st
 			layers = append(layers, layer{file, doc})
 		}
 	}
-	scripts, err := fileTasks(w.Root(), scope, "", includes)
+	scripts, err := fileTasks(w.Root(), scope, includes)
 	if err != nil {
 		return nil, err
 	}

@@ -33,9 +33,9 @@ Run `one serve` inside a workspace to open it in your browser, or launch it else
 
 ### Local data / 本机数据
 
-One stores workspace identities, settings, mirrors and Infisical sessions and bindings in `$ONE_HOME/data/one.db` (default `~/.one/data/one.db`). Close earlier One processes before the first upgrade. One imports existing records transactionally. It retains non-secret source files as a snapshot and removes the old session file after a successful commit. To return to the old version, use the pre-upgrade snapshot and sign in again. New changes belong to the database. Project manifests stay in each repository. Infisical holds secret values.
+One stores workspace identities, settings, mirrors and Infisical sessions and bindings in `$ONE_HOME/data/one.db` (default `~/.one/data/one.db`). Project manifests stay in each repository. Infisical holds secret values.
 
-工作区登记、偏好、镜像源、Infisical 会话及账号绑定统一存储在 `$ONE_HOME/data/one.db`，默认是 `~/.one/data/one.db`。首次升级前请退出旧版 One。新版在事务中导入已有数据，成功后保留非敏感旧文件作为升级时快照，并清理旧会话文件。退回旧版可使用该快照并重新登录。升级后的改动写入数据库。工作区清单随仓库保存，凭据值由 Infisical 管理。
+工作区登记、偏好、镜像源、Infisical 会话及账号绑定统一存储在 `$ONE_HOME/data/one.db`，默认是 `~/.one/data/one.db`。工作区清单随仓库保存，凭据值由 Infisical 管理。
 
 ## Download mirrors / 下载镜像
 
@@ -68,17 +68,17 @@ Switching or resetting a group prints a short confirmation; `status` shows sourc
 | `env` | Python packages / 依赖包 | TUNA / 清华 | Huawei Cloud / 华为云 |
 | `env` | Dart / Flutter | CFUG | CFUG |
 
-The `tools` group offers `gh-proxy` for mise bootstrap and Process Compose public release files, release metadata, and its aqua registry entry. Downloads keep their existing checksums and signatures. Acceleration is limited to these public tool URLs; unrelated GitHub requests are not rewritten. Explicit URL replacement rules or detected GitHub credential configuration preserve Process Compose's existing source. No credentials are passed by One's mise bootstrap downloader. `tools reset` restores default official sources, while migrated configurations preserve their previous mise CDN until reset or explicitly changed. These are download proxies, not a guarantee of servers located inside any region.
+The `tools` group offers `gh-proxy` for mise bootstrap and Process Compose public release files, release metadata, and its aqua registry entry. Downloads keep their existing checksums and signatures. Acceleration is limited to these public tool URLs; unrelated GitHub requests are not rewritten. Explicit URL replacement rules or detected GitHub credential configuration preserve Process Compose's existing source. No credentials are passed by One's mise bootstrap downloader. `tools reset` restores default official sources. These are download proxies, not a guarantee of servers located inside any region.
 
-`tools` 分组提供 `gh-proxy`，加速 mise 首次安装，以及 Process Compose 的公开发布文件、版本信息和 aqua 安装元数据。下载保留原有校验和签名验证。加速仅限这些公开工具地址，不改写无关 GitHub 请求。已有自定义 URL 改写规则或检测到 GitHub 凭据配置时，Process Compose 保留原来源。One 的 mise 首次下载不携带凭据。`tools reset` 恢复默认官方源；迁移配置中的 mise CDN 会保留，直到主动重置或切换。这类服务是下载中转，不保证服务器位于特定地区。
+`tools` 分组提供 `gh-proxy`，加速 mise 首次安装，以及 Process Compose 的公开发布文件、版本信息和 aqua 安装元数据。下载保留原有校验和签名验证。加速仅限这些公开工具地址，不改写无关 GitHub 请求。已有自定义 URL 改写规则或检测到 GitHub 凭据配置时，Process Compose 保留原来源。One 的 mise 首次下载不携带凭据。`tools reset` 恢复默认官方源。这类服务是下载中转，不保证服务器位于特定地区。
 
 Explicit environment variables, mise settings, package-manager registries and private scoped npm registries take precedence over presets; `status` identifies preserved configuration. Tool arguments and later task/secret injection keep their usual precedence. Direct shell commands keep their existing settings. Environment presets use npm to install pnpm unless a backend, plugin, or lockfile already selects one. Go archives use the selected mirror, while `.sha256` files stay on `dl.google.com`. Python/uv binaries, Bun/Deno binaries and other tools retain their native sources. Node source builds and uncommon platforms may need custom mirrors. Checks cover representative versions, not every version/platform, and never install tools or automatically switch providers.
 
 显式环境变量、mise 设置、包管理器 registry 和 npm 私有 scope 源优先于预设，`status` 标明保留配置的来源。工具参数、后续任务和密钥注入遵循原有优先级，直接执行的终端命令沿用已有设置。环境预设通过 npm 安装 pnpm，但会保留已指定的后端、插件或锁文件。Go 安装包使用所选镜像，`.sha256` 仍来自 `dl.google.com`。Python/uv 安装包、Bun/Deno 安装包及其他工具沿用原生源；Node 源码构建和特殊平台可能需要自定义镜像。检测使用代表性版本，不保证所有版本与平台，不安装工具或自动切换服务商。
 
-For compatibility, `one mirror use public|huawei` selects only `env`; ungrouped `list`, `status`, `test` and `reset` apply to both groups. `test public|huawei` previews the named environment preset. Legacy preferences are read without rewriting the file: runtime/package sources move to `env`, and the previous mise source remains in `tools`, with no automatic proxy activation. The next change saves version 2 preferences atomically. Resetting both groups can also recover a damaged preferences file.
+For compatibility, `one mirror use public|huawei` selects only `env`; ungrouped `list`, `status`, `test` and `reset` apply to both groups. `test public|huawei` previews the named environment preset. Resetting both groups can also recover a damaged preferences entry.
 
-兼容旧命令：`one mirror use public|huawei` 仅修改 `env`；未指定分组的 `list`、`status`、`test`、`reset` 作用于两组。`test public|huawei` 检测指定环境预设。读取旧配置不会立即改写文件：环境与依赖源迁入 `env`，旧 mise 来源保留到 `tools`，不自动启用加速。下次修改时原子保存为第 2 版配置。重置两组也可恢复损坏的偏好文件。
+兼容旧命令：`one mirror use public|huawei` 仅修改 `env`；未指定分组的 `list`、`status`、`test`、`reset` 作用于两组。`test public|huawei` 检测指定环境预设。重置两组也可恢复损坏的镜像配置。
 
 ## Sign in over SSH / SSH 远程登录
 
@@ -112,9 +112,9 @@ Templates and official One skills ship with the CLI. New workspaces copy embedde
 
 ## Bun, Deno and Python workspaces / Bun、Deno 与 Python 工作区
 
-Bun and Deno modules share the pnpm workspace with Node.js modules. Python modules share a uv workspace and its root `uv.lock` and `.venv`. Each runtime is pinned in `mise.toml`; `one run` prepares dependencies before running tasks.
+Bun and Deno modules share the pnpm workspace with Node.js modules. Python modules share a uv workspace and its root `uv.lock` and `.venv`. One pins managed runtimes and tasks in `.config/mise/conf.d/one.toml` (leaving root `mise.toml` and `.config/hk.pkl` user-owned); `one run` prepares dependencies before running tasks.
 
-Bun、Deno 模块与 Node.js 模块共用 pnpm workspace。Python 模块共用 uv workspace 及根目录的 `uv.lock`、`.venv`。运行时版本固定在 `mise.toml` 中，`one run` 在运行任务前准备依赖。
+Bun、Deno 模块与 Node.js 模块共用 pnpm workspace。Python 模块共用 uv workspace 及根目录的 `uv.lock`、`.venv`。One 在 `.config/mise/conf.d/one.toml` 中固定托管运行时与任务（根目录 `mise.toml` 与 `.config/hk.pkl` 归用户维护），`one run` 在运行任务前准备依赖。
 
 ```sh
 one add bun-api --name bun-service --yes

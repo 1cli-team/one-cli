@@ -2,12 +2,6 @@ package workspace
 
 // walkup.go centralises "given a possibly-empty -d / --dir flag, find
 // the workspace root by walking upward looking for one.manifest.toml".
-//
-// Before this lived as 28-line private helpers in internal/bootstrap/cli/run.go,
-// transport and adapter packages,
-// and environment command adapters. Each copy claimed the duplication
-// was unavoidable to dodge import cycles. Now there's one canonical
-// implementation everyone imports.
 
 import (
 	"os"
@@ -29,7 +23,7 @@ import (
 //   - absolute path    → walk up from that path
 //   - relative path    → join with cwd, walk up from there
 //
-// The walk-up behaviour is deliberate: domain commands and `one run` should
+// The walk-up behaviour is deliberate: workspace commands and `one run` should
 // work whether the user is at the workspace root or somewhere inside a
 // project. We only stop at filesystem boundaries; we don't enforce a depth
 // limit.

@@ -69,7 +69,6 @@ function SidebarPanels({ entryId, homeTo }: Pick<SidebarProps, "entryId" | "home
 	const detailMode = section !== null;
 	return (
 		<div className="flex h-full flex-col overflow-hidden" data-sidebar-level={section ?? "global"}>
-			{/* Electron hit-tests the title bar separately from the sliding panels. */}
 			<SidebarTitlebar homeTo={detailMode ? homeTo : undefined} />
 			<div
 				className={cn(
@@ -121,11 +120,14 @@ function SidebarTitlebar({ homeTo }: { homeTo?: string }) {
 					<span className="truncate text-base font-medium">One Dashboard</span>
 				</>
 			) : (
-				<Button variant="ghost" className="w-full min-w-0 justify-start [&>span]:truncate" asChild>
-					<EnvironmentLink to={homeTo}>
-						<ArrowLeft />
-						<span>{t("navigation.allWorkspaces")}</span>
-					</EnvironmentLink>
+				<Button
+					variant="ghost"
+					className="w-full min-w-0 justify-start [&>span]:truncate"
+					render={<EnvironmentLink to={homeTo} />}
+					nativeButton={false}
+				>
+					<ArrowLeft />
+					<span>{t("navigation.allWorkspaces")}</span>
 				</Button>
 			)}
 		</div>
@@ -138,17 +140,23 @@ function GlobalSidebar() {
 	return (
 		<>
 			<nav className="flex shrink-0 flex-col gap-0.5 p-3" aria-label={t("navigation.global")}>
-				<Button variant="navigation" size="navigation-compact" asChild>
-					<EnvironmentNavLink to="/workspaces" end>
-						<PanelsTopLeft strokeWidth={1.5} />
-						<span>{t("workspaces.home.title")}</span>
-					</EnvironmentNavLink>
+				<Button
+					variant="navigation"
+					size="navigation-compact"
+					render={<EnvironmentNavLink to="/workspaces" end />}
+					nativeButton={false}
+				>
+					<PanelsTopLeft strokeWidth={1.5} />
+					<span>{t("workspaces.home.title")}</span>
 				</Button>
-				<Button variant="navigation" size="navigation-compact" asChild>
-					<EnvironmentNavLink to="/credentials" end>
-						<KeyRound strokeWidth={1.5} />
-						<span>{t("global.title")}</span>
-					</EnvironmentNavLink>
+				<Button
+					variant="navigation"
+					size="navigation-compact"
+					render={<EnvironmentNavLink to="/credentials" end />}
+					nativeButton={false}
+				>
+					<KeyRound strokeWidth={1.5} />
+					<span>{t("global.title")}</span>
 				</Button>
 			</nav>
 			<Separator />
@@ -160,14 +168,20 @@ function GlobalSidebar() {
 						</Button>
 					)}
 					{registry.data?.workspaces.map((workspace) => (
-						<Button key={workspace.entryId} variant="navigation" size="navigation-compact" asChild>
-							<EnvironmentLink
-								to={workspacePath(workspace.entryId)}
-								title={`${workspace.name}\n${workspace.root}`}
-							>
-								<Folder strokeWidth={1.5} />
-								<span className="min-w-0 flex-1 truncate">{workspace.name}</span>
-							</EnvironmentLink>
+						<Button
+							key={workspace.entryId}
+							variant="navigation"
+							size="navigation-compact"
+							render={
+								<EnvironmentLink
+									to={workspacePath(workspace.entryId)}
+									title={`${workspace.name}\n${workspace.root}`}
+								/>
+							}
+							nativeButton={false}
+						>
+							<Folder strokeWidth={1.5} />
+							<span className="min-w-0 flex-1 truncate">{workspace.name}</span>
 						</Button>
 					))}
 				</nav>
@@ -176,11 +190,14 @@ function GlobalSidebar() {
 				className="flex shrink-0 flex-col gap-1 border-t border-border p-3"
 				aria-label={t("sidebar.settings")}
 			>
-				<Button variant="navigation" size="navigation-compact" asChild>
-					<EnvironmentNavLink to="/settings">
-						<Settings2 strokeWidth={1.5} />
-						<span>{t("sidebar.settings")}</span>
-					</EnvironmentNavLink>
+				<Button
+					variant="navigation"
+					size="navigation-compact"
+					render={<EnvironmentNavLink to="/settings" />}
+					nativeButton={false}
+				>
+					<Settings2 strokeWidth={1.5} />
+					<span>{t("sidebar.settings")}</span>
 				</Button>
 			</nav>
 		</>
@@ -194,17 +211,25 @@ function SettingsSidebar() {
 			<h2 className="shrink-0 px-5 py-4 font-medium">{t("sidebar.settings")}</h2>
 			<ScrollArea className="flex-1">
 				<nav className="flex flex-col gap-1 px-3 pb-3" aria-label={t("sidebar.settings")}>
-					<Button variant="navigation" size="navigation-compact" className="min-h-9" asChild>
-						<EnvironmentNavLink to="/settings/general" end>
-							<SlidersHorizontal />
-							<span>{t("navigation.generalSettings")}</span>
-						</EnvironmentNavLink>
+					<Button
+						variant="navigation"
+						size="navigation-compact"
+						className="min-h-9"
+						render={<EnvironmentNavLink to="/settings/general" end />}
+						nativeButton={false}
+					>
+						<SlidersHorizontal />
+						<span>{t("navigation.generalSettings")}</span>
 					</Button>
-					<Button variant="navigation" size="navigation-compact" className="min-h-9" asChild>
-						<EnvironmentNavLink to="/settings/credentials" end>
-							<KeyRound />
-							<span>{t("global.title")}</span>
-						</EnvironmentNavLink>
+					<Button
+						variant="navigation"
+						size="navigation-compact"
+						className="min-h-9"
+						render={<EnvironmentNavLink to="/settings/credentials" end />}
+						nativeButton={false}
+					>
+						<KeyRound />
+						<span>{t("global.title")}</span>
 					</Button>
 				</nav>
 			</ScrollArea>
@@ -237,30 +262,30 @@ function WorkspaceSidebar({ entryId, active }: { entryId: string; active: boolea
 	}
 	return (
 		<>
-			<div className="flex shrink-0 flex-col gap-1 px-5 py-4">
+			<div className="shrink-0 px-5 py-4">
 				<h2 className="truncate text-base font-semibold" title={workspace?.name}>
 					{workspace?.name ?? t("workspaces.workspaceLabel")}
 				</h2>
-				<p
-					className="truncate font-mono text-xs leading-5 text-muted-foreground"
-					title={workspace?.root}
-				>
-					{workspace?.root}
-				</p>
 			</div>
 			<ScrollArea className="flex-1">
 				<nav className="flex flex-col gap-1 px-3 pb-3" aria-label={t("navigation.workspace")}>
-					<Button variant="navigation" size="navigation-compact" asChild>
-						<EnvironmentNavLink to={workspacePath(entryId)} end>
-							<LayoutDashboard data-icon="inline-start" />
-							<span>{t("navigation.overview")}</span>
-						</EnvironmentNavLink>
+					<Button
+						variant="navigation"
+						size="navigation-compact"
+						render={<EnvironmentNavLink to={workspacePath(entryId)} end />}
+						nativeButton={false}
+					>
+						<LayoutDashboard data-icon="inline-start" />
+						<span>{t("navigation.overview")}</span>
 					</Button>
-					<Button variant="navigation" size="navigation-compact" asChild>
-						<EnvironmentNavLink to={`${workspacePath(entryId)}/credentials`} end>
-							<KeyRound />
-							<span>{t("global.title")}</span>
-						</EnvironmentNavLink>
+					<Button
+						variant="navigation"
+						size="navigation-compact"
+						render={<EnvironmentNavLink to={`${workspacePath(entryId)}/credentials`} end />}
+						nativeButton={false}
+					>
+						<KeyRound />
+						<span>{t("global.title")}</span>
 					</Button>
 					{overview.error && (
 						<Button variant="outline" onClick={() => void overview.mutate()}>
@@ -268,11 +293,14 @@ function WorkspaceSidebar({ entryId, active }: { entryId: string; active: boolea
 						</Button>
 					)}
 					{workspace && workspace.status !== "uninitialized" && (
-						<Button variant="navigation" size="navigation-compact" asChild>
-							<EnvironmentNavLink to={workspaceVariablesPath(entryId, projectName)}>
-								<KeyRound />
-								<span>{t("navigation.environmentVariables")}</span>
-							</EnvironmentNavLink>
+						<Button
+							variant="navigation"
+							size="navigation-compact"
+							render={<EnvironmentNavLink to={workspaceVariablesPath(entryId, projectName)} />}
+							nativeButton={false}
+						>
+							<KeyRound />
+							<span>{t("navigation.environmentVariables")}</span>
 						</Button>
 					)}
 				</nav>

@@ -15,15 +15,15 @@ scripts/
 └── release-rules.mts               # Pure release validation / 纯发布规则
 ```
 
-Keep entrypoint paths and exported compatibility APIs stable. Importing an entrypoint does not run it. Follow the named stages in `release/build.mts` and `release/publish.mts` when changing a workflow; add helpers where their behavior belongs, rather than collecting business logic in a generic utility module.
+Keep entrypoint paths stable. Importing an entrypoint does not run it. Follow the named stages in `release/build.mts` and `release/publish.mts` when changing a workflow; add helpers where their behavior belongs, rather than collecting business logic in a generic utility module.
 
-保留原有入口路径和兼容导出，导入入口模块不会执行流程。修改流程时，从 `release/build.mts` 和 `release/publish.mts` 中有明确名称的阶段入手，按职责放置辅助函数，避免把业务逻辑集中堆进通用工具模块。
+保留原有入口路径，导入入口模块不会执行流程。修改流程时，从 `release/build.mts` 和 `release/publish.mts` 中有明确名称的阶段入手，按职责放置辅助函数，避免把业务逻辑集中堆进通用工具模块。
 
 ## Run / 运行
 
-Use the Node version pinned in the root `mise.toml` to run `.mts` files directly. Node strips their TypeScript types; no compilation, `tsconfig` or npm dependencies are needed for the scripts. The command runner uses Bash on every platform; Windows development requires Git Bash with `bash` available on PATH. Frontend modules manage their own tooling dependencies.
+Use the Node version pinned in the workspace mise configuration (`.config/mise/conf.d/one.toml` and root `mise.toml`) to run `.mts` files directly. Node strips their TypeScript types; no compilation, `tsconfig` or npm dependencies are needed for the scripts. The command runner uses Bash on every platform; Windows development requires Git Bash with `bash` available on PATH. Frontend modules manage their own tooling dependencies.
 
-使用根 `mise.toml` 固定的 Node 直接运行 `.mts`。Node 会移除 TypeScript 类型，脚本无需编译、`tsconfig` 或 npm 依赖。命令执行器在所有平台使用 Bash，Windows 开发需安装 Git Bash 并将 `bash` 加入 PATH。前端模块自行管理其工具依赖。
+使用仓库 mise 配置（`.config/mise/conf.d/one.toml` 与根 `mise.toml`）固定的 Node 直接运行 `.mts`。Node 会移除 TypeScript 类型，脚本无需编译、`tsconfig` 或 npm 依赖。命令执行器在所有平台使用 Bash，Windows 开发需安装 Git Bash 并将 `bash` 加入 PATH。前端模块自行管理其工具依赖。
 
 ```sh
 node scripts/release.mts --help

@@ -56,9 +56,6 @@ export function plan(root: string, bump: Bump) {
     releases: remoteState.releases,
     bump,
     highestOnMaster,
-    legacyInstallers: Boolean(
-      highest && gitSucceeds(root, "cat-file", "-e", highest.sha + ":scripts/release-assets.mts"),
-    ),
   });
 }
 
@@ -106,7 +103,6 @@ export function revalidate(root: string, p: Plan): Release | undefined {
     assertReleaseAssets(
       p.tag,
       release.assets.map((a) => a.name),
-      gitSucceeds(root, "cat-file", "-e", p.sourceSha + ":scripts/release-assets.mts"),
     );
   return release;
 }

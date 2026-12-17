@@ -4,7 +4,7 @@ export const DASHBOARD_ENVIRONMENTS = ["dev", "staging", "prod"] as const;
 
 export type DashboardEnvironment = string;
 
-export function isDashboardEnvironment(value: string | null): value is DashboardEnvironment {
+function isDashboardEnvironment(value: string | null): value is DashboardEnvironment {
 	return value !== null && /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(value);
 }
 

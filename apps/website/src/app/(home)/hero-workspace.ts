@@ -202,8 +202,6 @@ const sceneScale = 0.84;
 const hitTargetPaddingX = 0.36;
 const hitTargetPaddingY = 0.28;
 
-export type WorkspaceModule = ModuleModel;
-
 type WorkspaceUpdate = {
 	elapsed: number;
 	pointerX: number;
@@ -249,15 +247,6 @@ export function createWorkspace(
 	const spotlights: ModuleSpotlightModel[] = [];
 	const amberPulse = new THREE.PointLight(0xea580c, 0.86, 7);
 	amberPulse.position.set(0.1, -0.15, 1.6);
-
-	const resetFocus = () => {
-		for (const spotlight of spotlights) {
-			spotlight.mix = 0;
-			spotlight.group.visible = false;
-			setOpacity(spotlight.materials, 0);
-			spotlight.signalLines.forEach((line) => setLineDrawCount(line, 0));
-		}
-	};
 
 	const update = ({
 		elapsed,
@@ -324,9 +313,7 @@ export function createWorkspace(
 		group,
 		modules,
 		update,
-		resetFocus,
 		launcher: new THREE.Vector3(launcherX - 0.24, launcherY, boardTopZ + 0.04),
-		settledAt: settleStart + 800,
 		reducedElapsed: settleStart + 900,
 		printedMarkIcon: printedMark.icon,
 		amberPulse,

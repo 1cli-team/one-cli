@@ -77,16 +77,14 @@ func registerWorkspacesRoutes(mux *http.ServeMux, opts MuxOpts) {
 	mux.HandleFunc("GET /workspaces/{entryId}/projects/{name}",
 		handleResolvedWorkspaceRead(opts, handleGetWorkspaceProject))
 
-	mux.HandleFunc("PUT /workspaces/{entryId}/manifest",
-		handleResolvedWorkspace(opts, handlePutWorkspaceManifest))
-	mux.HandleFunc("POST /workspaces/{entryId}/manifest/preview",
-		handleResolvedWorkspace(opts, handlePreviewWorkspaceManifest))
 	mux.HandleFunc("GET /workspaces/{entryId}/secrets",
-		handleResolvedWorkspace(opts, handleListSecrets))
+		handleResolvedWorkspaceRead(opts, handleListSecrets))
+	mux.HandleFunc("GET /workspaces/{entryId}/secret-tree",
+		handleResolvedWorkspaceRead(opts, handleListSecretsTree))
 	mux.HandleFunc("POST /workspaces/{entryId}/secrets",
 		handleResolvedWorkspace(opts, handleCreateSecret))
 	mux.HandleFunc("GET /workspaces/{entryId}/secrets/{key}",
-		handleResolvedWorkspace(opts, handleGetSecret))
+		handleResolvedWorkspaceRead(opts, handleGetSecret))
 	mux.HandleFunc("PUT /workspaces/{entryId}/secrets/{key}",
 		handleResolvedWorkspace(opts, handleUpdateSecret))
 	mux.HandleFunc("DELETE /workspaces/{entryId}/secrets/{key}",
@@ -96,9 +94,6 @@ func registerWorkspacesRoutes(mux *http.ServeMux, opts MuxOpts) {
 func handleListWorkspaces(opts MuxOpts) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if opts.RegistryService == nil {
-			// Backward-compatible composition: older embedders do not have a
-			// registry. Keep the endpoint stable and explicit instead of
-			// constructing a repository with ambient machine state here.
 			writeJSON(w, http.StatusOK, map[string]any{
 				"schema":     workspaceapp.WorkspaceRegistrySchema,
 				"workspaces": []any{},

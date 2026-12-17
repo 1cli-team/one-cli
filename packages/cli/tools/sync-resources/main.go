@@ -1,6 +1,6 @@
 // Command sync-resources refreshes the generated assets consumed by go:embed.
-// It intentionally uses only the Go standard library so the same Taskfile
-// commands work on Windows, macOS, and Linux.
+// It is written in pure Go (no shell-specific helpers) so the same Taskfile
+// commands work identically on Windows, macOS, and Linux.
 package main
 
 import (

@@ -9,10 +9,8 @@ import (
 	"sort"
 	"strings"
 
-	secretsapi "github.com/infisical/go-sdk/packages/api/secrets"
-	"github.com/infisical/go-sdk/packages/models"
+	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/localdb"
 	session "github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical/session"
 )
 
@@ -71,7 +69,7 @@ func ProjectWithSession(ctx context.Context, s *session.Session, id string) (*Re
 
 func projectFor(ctx context.Context, s *session.Session, id string) (*RemoteProject, error) {
 	if strings.TrimSpace(id) == "" {
-		return nil, i18n.Errorf("infisical.project_required")
+		return nil, cliErrors.New(cliErrors.INVALID_INPUT, i18n.T("infisical.project_required"))
 	}
 	var result struct {
 		Project RemoteProject `json:"workspace"`
@@ -88,22 +86,20 @@ func projectFor(ctx context.Context, s *session.Session, id string) (*RemoteProj
 		return nil, i18n.Errorf("infisical.project_response_invalid")
 	}
 	if s.OrganizationID != "" && p.OrganizationID != s.OrganizationID {
-		return nil, i18n.Errorf("infisical.organization_mismatch")
+		return nil, cliErrors.New(cliErrors.INFISICAL_CONFLICT, i18n.T("infisical.organization_mismatch"))
 	}
 	if p.Type != "secret-manager" {
-		return nil, i18n.Errorf("infisical.secret_manager_required")
+		return nil, cliErrors.New(cliErrors.INVALID_INPUT, i18n.T("infisical.secret_manager_required"))
 	}
 	return &p, nil
 }
-
-type GlobalLocation = localdb.Binding
 
 func LoadGlobalLocation() (*GlobalLocation, error) {
 	var site, user, org string
 	if current, err := session.Require(); err == nil {
 		site, user, org = current.SiteURL, current.UserID, current.OrganizationID
 	}
-	return localdb.LoadBinding(context.Background(), site, user, org)
+	return loadBinding(context.Background(), site, user, org)
 }
 func BindGlobal(ctx context.Context, projectID, env string) (*GlobalLocation, error) {
 	return withLocationLock(ctx, func() (*GlobalLocation, error) {
@@ -127,7 +123,7 @@ func saveGlobalBinding(ctx context.Context, s *session.Session, p *RemoteProject
 		return nil, e
 	}
 	location := &GlobalLocation{SiteURL: s.SiteURL, UserID: s.UserID, OrganizationID: p.OrganizationID, ProjectID: p.ID, ProjectName: p.Name, DefaultEnvironment: env}
-	if err := session.WithUnchanged(s, func() error { return localdb.SaveBinding(ctx, *location) }); err != nil {
+	if err := session.WithUnchanged(s, func() error { return saveBinding(ctx, *location) }); err != nil {
 		return nil, err
 	}
 	return location, nil
@@ -145,11 +141,11 @@ func ValidateGlobalPath(raw string) (string, error) {
 		raw = "/"
 	}
 	if !strings.HasPrefix(raw, "/") || strings.ContainsAny(raw, "\\\x00\r\n") {
-		return "", i18n.Errorf("global.path_absolute")
+		return "", cliErrors.New(cliErrors.INVALID_INPUT, i18n.T("global.path_absolute"))
 	}
 	for _, part := range strings.Split(raw, "/") {
 		if part == ".." || part == "." {
-			return "", i18n.Errorf("global.path_segments")
+			return "", cliErrors.New(cliErrors.INVALID_INPUT, i18n.T("global.path_segments"))
 		}
 	}
 	return path.Clean(raw), nil
@@ -164,17 +160,17 @@ func globalClient(ctx context.Context, env string) (*Client, *GlobalLocation, *R
 		return nil, nil, nil, "", e
 	}
 	if location == nil {
-		return nil, nil, nil, "", i18n.Errorf("global.location_required")
+		return nil, nil, nil, "", cliErrors.New(cliErrors.INFISICAL_NOT_CONFIGURED, i18n.T("global.location_required"))
 	}
 	if location.SiteURL != s.SiteURL || location.UserID != s.UserID || (s.OrganizationID != "" && location.OrganizationID != s.OrganizationID) {
-		return nil, nil, nil, "", i18n.Errorf("global.location_mismatch")
+		return nil, nil, nil, "", cliErrors.New(cliErrors.INFISICAL_CONFLICT, i18n.T("global.location_mismatch"))
 	}
 	p, e := projectFor(ctx, s, location.ProjectID)
 	if e != nil {
 		return nil, nil, nil, "", e
 	}
 	if p.OrganizationID != location.OrganizationID {
-		return nil, nil, nil, "", i18n.Errorf("global.organization_changed")
+		return nil, nil, nil, "", cliErrors.New(cliErrors.INFISICAL_CONFLICT, i18n.T("global.organization_changed"))
 	}
 	if env == "" {
 		env = location.DefaultEnvironment
@@ -229,42 +225,85 @@ func ListGlobal(ctx context.Context, env, folder string) (*GlobalListing, error)
 
 var envKey = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
-func GlobalSecret(ctx context.Context, action, env, folder, key, value string) (any, error) {
+// GlobalSecretValue is the revealed value of one shared-credentials key.
+type GlobalSecretValue struct {
+	Key         string `json:"key"`
+	Value       string `json:"value"`
+	Environment string `json:"environment"`
+	Path        string `json:"path"`
+}
+
+// GlobalSecretMutation reports the outcome of creating, updating, or deleting one
+// shared-credentials key.
+type GlobalSecretMutation struct {
+	Key         string `json:"key"`
+	Environment string `json:"environment"`
+	Path        string `json:"path"`
+	Action      string `json:"action"`
+}
+
+func prepareGlobalSecretOp(ctx context.Context, env, folder, key string) (*Client, string, string, error) {
 	if !envKey.MatchString(key) {
-		return nil, i18n.Errorf("global.key_format")
+		return nil, "", "", cliErrors.New(cliErrors.ENV_INVALID_KEY, i18n.T("global.key_format"))
 	}
-	folder, e := ValidateGlobalPath(folder)
-	if e != nil {
-		return nil, e
+	folder, err := ValidateGlobalPath(folder)
+	if err != nil {
+		return nil, "", "", err
 	}
-	c, _, _, env, e := globalClient(ctx, env)
-	if e != nil {
-		return nil, e
+	c, _, _, env, err := globalClient(ctx, env)
+	if err != nil {
+		return nil, "", "", err
 	}
-	switch action {
-	case "get":
-		v, e := c.retrieveGlobalSecret(env, folder, key)
-		if e != nil {
-			return nil, e
-		}
-		return map[string]string{"key": key, "value": v.SecretValue, "environment": env, "path": folder}, nil
-	case "create":
-		_, e = c.CreateSecret(env, folder, key, value)
-	case "update":
-		_, e = c.UpdateSecret(env, folder, key, value)
-	case "unset":
-		_, e = c.DeleteSecret(env, folder, key)
-	default:
-		return nil, i18n.Errorf("global.operation_unsupported")
+	return c, env, folder, nil
+}
+
+func GetGlobalSecret(ctx context.Context, env, folder, key string) (*GlobalSecretValue, error) {
+	c, env, folder, err := prepareGlobalSecretOp(ctx, env, folder, key)
+	if err != nil {
+		return nil, err
 	}
-	if e != nil {
-		return nil, e
+	v, err := c.retrieveGlobalSecret(env, folder, key)
+	if err != nil {
+		return nil, err
 	}
-	return map[string]string{"key": key, "environment": env, "path": folder, "action": action}, nil
+	return &GlobalSecretValue{Key: key, Value: v.SecretValue, Environment: env, Path: folder}, nil
+}
+
+func CreateGlobalSecret(ctx context.Context, env, folder, key, value string) (*GlobalSecretMutation, error) {
+	c, env, folder, err := prepareGlobalSecretOp(ctx, env, folder, key)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := c.CreateSecret(env, folder, key, value); err != nil {
+		return nil, err
+	}
+	return &GlobalSecretMutation{Key: key, Environment: env, Path: folder, Action: "create"}, nil
+}
+
+func UpdateGlobalSecret(ctx context.Context, env, folder, key, value string) (*GlobalSecretMutation, error) {
+	c, env, folder, err := prepareGlobalSecretOp(ctx, env, folder, key)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := c.UpdateSecret(env, folder, key, value); err != nil {
+		return nil, err
+	}
+	return &GlobalSecretMutation{Key: key, Environment: env, Path: folder, Action: "update"}, nil
+}
+
+func DeleteGlobalSecret(ctx context.Context, env, folder, key string) (*GlobalSecretMutation, error) {
+	c, env, folder, err := prepareGlobalSecretOp(ctx, env, folder, key)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := c.DeleteSecret(env, folder, key); err != nil {
+		return nil, err
+	}
+	return &GlobalSecretMutation{Key: key, Environment: env, Path: folder, Action: "unset"}, nil
 }
 func CreateGlobalFolder(ctx context.Context, env, folder, name string) error {
 	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\\\x00\r\n") {
-		return i18n.Errorf("global.folder_invalid")
+		return cliErrors.New(cliErrors.INVALID_INPUT, i18n.T("global.folder_invalid"))
 	}
 	folder, e := ValidateGlobalPath(folder)
 	if e != nil {
@@ -284,7 +323,7 @@ func CreateGlobalFolder(ctx context.Context, env, folder, name string) error {
 }
 func GlobalValues(ctx context.Context, env, folder string, keys []string) (map[string]string, error) {
 	if env == "" || folder == "" {
-		return nil, i18n.Errorf("global.scope_required")
+		return nil, cliErrors.New(cliErrors.INVALID_INPUT, i18n.T("global.scope_required"))
 	}
 	folder, e := ValidateGlobalPath(folder)
 	if e != nil {
@@ -299,7 +338,7 @@ func GlobalValues(ctx context.Context, env, folder string, keys []string) (map[s
 	if len(keys) > 0 {
 		for _, k := range keys {
 			if !envKey.MatchString(k) {
-				return nil, i18n.Errorf("global.key_invalid")
+				return nil, cliErrors.New(cliErrors.ENV_INVALID_KEY, i18n.T("global.key_invalid"))
 			}
 			v, e := c.retrieveGlobalSecret(env, folder, k)
 			if e != nil {
@@ -319,16 +358,22 @@ func GlobalValues(ctx context.Context, env, folder string, keys []string) (map[s
 	return vars, nil
 }
 
-func (c *Client) retrieveGlobalSecret(env, folder, key string) (*models.Secret, error) {
-	res, err := secretsapi.CallRetrieveSecretV3(nil, c.http, secretsapi.RetrieveSecretV3RawRequest{ProjectID: c.cfg.ProjectID, Environment: env, SecretPath: folder, SecretKey: key, ExpandSecretReferences: false})
+func (c *Client) retrieveGlobalSecret(env, folder, key string) (*Secret, error) {
+	secret, err := c.retrieveSecretRaw(env, folder, key, false)
 	if err != nil {
 		if c.ctx.Err() != nil {
 			return nil, c.ctx.Err()
 		}
+		if folder, folderEnv := parseFolderNotFound(err); folder != "" {
+			return nil, cliErrors.New(cliErrors.INFISICAL_FOLDER_NOT_FOUND, i18n.Tf("infisical.folder_missing", folderEnv, folder)).
+				WithContext(map[string]any{"folder": folder, "environment": folderEnv})
+		}
+		if isNotFound(err) {
+			return nil, cliErrors.New(cliErrors.ENV_KEY_NOT_FOUND, i18n.Tf("env.key_missing", key))
+		}
 		return nil, mapAPIError(err)
 	}
-	v := res.Secret
-	return &v, nil
+	return secret, nil
 }
 func GlobalSummary(ctx context.Context) (*GlobalLocation, []RemoteEnvironment, error) {
 	_, location, project, _, err := globalClient(ctx, "")

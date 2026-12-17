@@ -1,6 +1,7 @@
 package hooks
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"fmt"
@@ -24,7 +25,7 @@ type InstallPlan struct {
 
 // PlanInstall never invokes hk or downloads a tool. Git's machine-local
 // launchers enter through One so GUI clients need no activated mise shell.
-func PlanInstall(ctx context.Context, root, binary string, migrateHusky bool) (*InstallPlan, error) {
+func PlanInstall(ctx context.Context, root, binary string) (*InstallPlan, error) {
 	top, err := gitOutput(ctx, root, "rev-parse", "--show-toplevel")
 	if err != nil {
 		return nil, i18n.Errorf("hooks.git_required", err)
@@ -55,7 +56,7 @@ func PlanInstall(ctx context.Context, root, binary string, migrateHusky bool) (*
 		if !filepath.IsAbs(resolved) {
 			resolved = filepath.Join(root, resolved)
 		}
-		if filepath.Clean(resolved) != defaultPath && !(migrateHusky && (filepath.ToSlash(configured) == ".husky/_" || filepath.ToSlash(configured) == ".husky")) {
+		if filepath.Clean(resolved) != defaultPath {
 			return nil, conflict("core.hooksPath", i18n.Tf("hooks.custom_directory", configured))
 		}
 	}
@@ -91,7 +92,7 @@ func PlanInstall(ctx context.Context, root, binary string, migrateHusky bool) (*
 	}
 	nextPath := ""
 	if configured != "" && filepath.Clean(configured) != defaultPath {
-		// A local absolute path overrides the previous Husky/global setting
+		// A local absolute path overrides a global hooks setting
 		// without changing any user-global Git configuration.
 		nextPath = filepath.ToSlash(defaultPath)
 	}
@@ -142,3 +143,11 @@ func gitOutput(ctx context.Context, root string, args ...string) (string, error)
 }
 
 func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\"'\"'") + "'" }
+
+func validateManaged(path string, raw []byte, header string) error {
+	lines := bytes.SplitN(raw, []byte("\n"), 3)
+	if len(lines) != 3 || string(lines[0]) != fmt.Sprintf("%s%x", header, sha256.Sum256(lines[2])) {
+		return conflict(path, i18n.T("config.user_modified"))
+	}
+	return nil
+}

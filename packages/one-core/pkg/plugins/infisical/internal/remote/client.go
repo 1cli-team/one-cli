@@ -1,20 +1,21 @@
 package infisical
 
 import (
+	"bytes"
+	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
-
-	"github.com/go-resty/resty/v2"
-	infisical "github.com/infisical/go-sdk"
-	foldersapi "github.com/infisical/go-sdk/packages/api/folders"
-	secretsapi "github.com/infisical/go-sdk/packages/api/secrets"
-	"github.com/infisical/go-sdk/packages/models"
-	"github.com/infisical/go-sdk/packages/util"
 
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
@@ -27,35 +28,46 @@ const remoteRequestTimeout = 30 * time.Second
 // without leaking a fresh http.Transport pool per operation.
 var sharedHTTPTransport = http.DefaultTransport.(*http.Transport).Clone()
 
-func newRestyClient(ctx context.Context, siteURL, token string) *resty.Client {
-	if ctx == nil {
-		ctx = context.Background()
+// Secret mirrors the subset of Infisical's v3 secret JSON payload used by One.
+type Secret struct {
+	SecretKey     string `json:"secretKey"`
+	SecretValue   string `json:"secretValue"`
+	SecretComment string `json:"secretComment"`
+	SecretPath    string `json:"secretPath,omitempty"`
+}
+
+// Folder mirrors the subset of Infisical's v1 folder JSON payload used by One.
+type Folder struct {
+	Name string `json:"name"`
+}
+
+type apiError struct {
+	StatusCode   int
+	ErrorMessage string
+}
+
+func (e *apiError) Error() string {
+	if e.ErrorMessage != "" {
+		return fmt.Sprintf("infisical API error (%d): %s", e.StatusCode, e.ErrorMessage)
 	}
-	httpClient := &http.Client{
-		Transport: sharedHTTPTransport,
-		Timeout:   remoteRequestTimeout,
-		CheckRedirect: func(*http.Request, []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
+	return fmt.Sprintf("infisical API error (%d)", e.StatusCode)
+}
+
+func appendAPIEndpoint(siteURL string) string {
+	trimmed := strings.TrimRight(strings.TrimSpace(siteURL), "/")
+	if strings.HasSuffix(trimmed, "/api") {
+		return trimmed
 	}
-	return resty.NewWithClient(httpClient).
-		SetBaseURL(util.AppendAPIEndpoint(siteURL)).
-		SetHeader("User-Agent", "one-cli/"+clientVersion).
-		SetAuthToken(token).
-		SetRedirectPolicy(resty.NoRedirectPolicy()).
-		OnBeforeRequest(func(_ *resty.Client, request *resty.Request) error {
-			request.SetContext(ctx)
-			return ctx.Err()
-		})
+	return trimmed + "/api"
 }
 
 // Client wraps the Infisical REST endpoints with context cancellation,
 // bounded timeouts, no-redirect protection, and connection pooling.
 type Client struct {
 	ctx         context.Context
-	http        *resty.Client
+	http        *http.Client
+	baseURL     string
 	cfg         *WorkspaceConfig
-	credentials *Credentials
 	accessToken string
 }
 
@@ -66,63 +78,130 @@ func NewClient(ctx context.Context, cfg *WorkspaceConfig, creds *Credentials) (*
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	httpClient := &http.Client{
+		Transport: sharedHTTPTransport,
+		Timeout:   remoteRequestTimeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
 	return &Client{
 		ctx:         ctx,
-		http:        newRestyClient(ctx, cfg.SiteURLOrDefault(), creds.AccessToken),
+		http:        httpClient,
+		baseURL:     appendAPIEndpoint(cfg.SiteURLOrDefault()),
 		cfg:         cfg,
-		credentials: creds,
 		accessToken: creds.AccessToken,
 	}, nil
 }
 
-// clientVersion is overridden at link-time via -ldflags. We don't bother
-// reading the binary version because the cobra layer is the only place
-// that has it, and the secrets layer doesn't need it for any decision.
-var clientVersion = "0.0.0-dev"
+const userAgent = "one-cli/infisical"
 
-// ListSecrets reads every key at the given path/environment, optionally
-// recursively when the caller requests a folder subtree.
-func (c *Client) ListSecrets(env, secretPath string, recursive bool) ([]models.Secret, error) {
-	return c.listSecrets(env, secretPath, recursive, true)
+func (c *Client) doJSON(method, endpoint string, query url.Values, payload, out any) error {
+	target := c.baseURL + endpoint
+	if len(query) > 0 {
+		target += "?" + query.Encode()
+	}
+	var body io.Reader
+	if payload != nil {
+		raw, err := json.Marshal(payload)
+		if err != nil {
+			return err
+		}
+		body = bytes.NewReader(raw)
+	}
+	req, err := http.NewRequestWithContext(c.ctx, method, target, body)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+c.accessToken)
+	req.Header.Set("User-Agent", userAgent)
+	req.Header.Set("Accept", "application/json")
+	if payload != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+		_ = resp.Body.Close()
+	}()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		errBody, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		return &apiError{StatusCode: resp.StatusCode, ErrorMessage: strings.TrimSpace(string(errBody))}
+	}
+	if out == nil {
+		return nil
+	}
+	return json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(out)
 }
 
-func (c *Client) listSecrets(env, secretPath string, recursive, expandReferences bool) ([]models.Secret, error) {
-	res, err := secretsapi.CallListSecretsV3(nil, c.http, secretsapi.ListSecretsV3RawRequest{
-		ProjectID:              c.cfg.ProjectID,
-		Environment:            env,
-		SecretPath:             secretPath,
-		ExpandSecretReferences: expandReferences,
-		Recursive:              recursive,
-	})
-	if err != nil {
+// ListSecrets reads every key at the given path/environment.
+func (c *Client) ListSecrets(env, secretPath string) ([]Secret, error) {
+	return c.listSecrets(env, secretPath, true, false)
+}
+
+func (c *Client) listSecrets(env, secretPath string, expandReferences, recursive bool) ([]Secret, error) {
+	if secretPath == "" {
+		secretPath = "/"
+	}
+	query := url.Values{
+		"workspaceId":            {c.cfg.ProjectID},
+		"environment":            {env},
+		"secretPath":             {secretPath},
+		"expandSecretReferences": {strconv.FormatBool(expandReferences)},
+		"include_imports":        {"false"},
+		"recursive":              {strconv.FormatBool(recursive)},
+	}
+	var res struct {
+		Secrets []Secret `json:"secrets"`
+	}
+	if err := c.doJSON(http.MethodGet, "/v3/secrets/raw", query, nil, &res); err != nil {
 		if c.ctx.Err() != nil {
 			return nil, c.ctx.Err()
 		}
 		return nil, mapAPIError(err)
 	}
-	secrets := res.Secrets
-	if recursive {
-		util.EnsureUniqueSecretsByKey(&secrets, false)
+	slices.SortFunc(res.Secrets, func(a, b Secret) int {
+		return cmp.Compare(a.SecretKey, b.SecretKey)
+	})
+	return res.Secrets, nil
+}
+
+func (c *Client) retrieveSecretRaw(env, secretPath, key string, expandReferences bool) (*Secret, error) {
+	if secretPath == "" {
+		secretPath = "/"
 	}
-	return util.SortSecretsByKeys(secrets), nil
+	query := url.Values{
+		"workspaceId":            {c.cfg.ProjectID},
+		"environment":            {env},
+		"secretPath":             {secretPath},
+		"expandSecretReferences": {strconv.FormatBool(expandReferences)},
+		"include_imports":        {"false"},
+		"type":                   {"shared"},
+	}
+	var res struct {
+		Secret Secret `json:"secret"`
+	}
+	if err := c.doJSON(http.MethodGet, "/v3/secrets/raw/"+url.PathEscape(key), query, nil, &res); err != nil {
+		return nil, err
+	}
+	out := res.Secret
+	return &out, nil
 }
 
 // RetrieveSecret reads a single key. Returns ENV_KEY_NOT_FOUND when
-// the key does not exist (mapped from the SDK's 404).
-func (c *Client) RetrieveSecret(env, secretPath, key string) (*models.Secret, error) {
-	res, err := secretsapi.CallRetrieveSecretV3(nil, c.http, secretsapi.RetrieveSecretV3RawRequest{
-		ProjectID:              c.cfg.ProjectID,
-		Environment:            env,
-		SecretPath:             secretPath,
-		SecretKey:              key,
-		ExpandSecretReferences: true,
-	})
+// the key does not exist (mapped from 404).
+func (c *Client) RetrieveSecret(env, secretPath, key string) (*Secret, error) {
+	secret, err := c.retrieveSecretRaw(env, secretPath, key, true)
 	if err != nil {
 		if c.ctx.Err() != nil {
 			return nil, c.ctx.Err()
 		}
 		if folder, folderEnv := parseFolderNotFound(err); folder != "" {
-			return nil, cliErrors.New(cliErrors.INFISICAL_FOLDER_NOT_FOUND, i18n.Tf("infisical.folder_missing", folderEnv, folder))
+			return nil, cliErrors.New(cliErrors.INFISICAL_FOLDER_NOT_FOUND, i18n.Tf("infisical.folder_missing", folderEnv, folder)).
+				WithContext(map[string]any{"folder": folder, "environment": folderEnv})
 		}
 		if isNotFound(err) {
 			return nil, cliErrors.New(cliErrors.ENV_KEY_NOT_FOUND,
@@ -130,17 +209,21 @@ func (c *Client) RetrieveSecret(env, secretPath, key string) (*models.Secret, er
 		}
 		return nil, mapAPIError(err)
 	}
-	out := res.Secret
-	return &out, nil
+	return secret, nil
 }
 
-func (c *Client) listFolders(env, folderPath string) ([]models.Folder, error) {
-	res, err := foldersapi.CallListFoldersV1(c.http, foldersapi.ListFoldersV1Request{
-		ProjectID:   c.cfg.ProjectID,
-		Environment: env,
-		Path:        folderPath,
-	})
-	if err != nil {
+func (c *Client) listFolders(env, folderPath string) ([]Folder, error) {
+	query := url.Values{
+		"workspaceId": {c.cfg.ProjectID},
+		"environment": {env},
+	}
+	if folderPath != "" {
+		query.Set("path", folderPath)
+	}
+	var res struct {
+		Folders []Folder `json:"folders"`
+	}
+	if err := c.doJSON(http.MethodGet, "/v1/folders", query, nil, &res); err != nil {
 		if c.ctx.Err() != nil {
 			return nil, c.ctx.Err()
 		}
@@ -150,13 +233,18 @@ func (c *Client) listFolders(env, folderPath string) ([]models.Folder, error) {
 }
 
 func (c *Client) createFolder(env, folderPath, name string) error {
-	_, err := foldersapi.CallCreateFolderV1(c.http, foldersapi.CreateFolderV1Request{
+	body := struct {
+		ProjectID   string `json:"workspaceId"`
+		Environment string `json:"environment"`
+		Name        string `json:"name"`
+		Path        string `json:"path,omitempty"`
+	}{
 		ProjectID:   c.cfg.ProjectID,
 		Environment: env,
-		Path:        folderPath,
 		Name:        name,
-	})
-	if err != nil {
+		Path:        folderPath,
+	}
+	if err := c.doJSON(http.MethodPost, "/v1/folders", nil, body, nil); err != nil {
 		if c.ctx.Err() != nil {
 			return c.ctx.Err()
 		}
@@ -167,7 +255,7 @@ func (c *Client) createFolder(env, folderPath, name string) error {
 
 // folderStep is one (name, parent) pair the EnsureFolder walker emits
 // per path segment. Extracted as a named type so the segment-splitting
-// logic is unit-testable without an SDK mock.
+// logic is unit-testable without an HTTP mock.
 type folderStep struct {
 	Name   string
 	Parent string
@@ -222,15 +310,22 @@ func (c *Client) EnsureFolder(env, secretPath string) error {
 // CreateSecret inserts a new key. Caller should already know the key
 // doesn't exist; if it does, Infisical returns 409 and we surface that
 // as INFISICAL_API_ERROR (callers can then retry with Update).
-func (c *Client) CreateSecret(env, secretPath, key, value string) (*models.Secret, error) {
-	res, err := secretsapi.CallCreateSecretV3(c.http, secretsapi.CreateSecretV3RawRequest{
+func (c *Client) CreateSecret(env, secretPath, key, value string) (*Secret, error) {
+	body := struct {
+		ProjectID   string `json:"workspaceId"`
+		Environment string `json:"environment"`
+		SecretPath  string `json:"secretPath,omitempty"`
+		SecretValue string `json:"secretValue"`
+	}{
 		ProjectID:   c.cfg.ProjectID,
 		Environment: env,
 		SecretPath:  secretPath,
-		SecretKey:   key,
 		SecretValue: value,
-	})
-	if err != nil {
+	}
+	var res struct {
+		Secret Secret `json:"secret"`
+	}
+	if err := c.doJSON(http.MethodPost, "/v3/secrets/raw/"+url.PathEscape(key), nil, body, &res); err != nil {
 		if c.ctx.Err() != nil {
 			return nil, c.ctx.Err()
 		}
@@ -241,15 +336,22 @@ func (c *Client) CreateSecret(env, secretPath, key, value string) (*models.Secre
 }
 
 // UpdateSecret writes a new value to an existing key.
-func (c *Client) UpdateSecret(env, secretPath, key, value string) (*models.Secret, error) {
-	res, err := secretsapi.CallUpdateSecretV3(c.http, secretsapi.UpdateSecretV3RawRequest{
-		ProjectID:      c.cfg.ProjectID,
-		Environment:    env,
-		SecretPath:     secretPath,
-		SecretKey:      key,
-		NewSecretValue: value,
-	})
-	if err != nil {
+func (c *Client) UpdateSecret(env, secretPath, key, value string) (*Secret, error) {
+	body := struct {
+		ProjectID   string `json:"workspaceId"`
+		Environment string `json:"environment"`
+		SecretPath  string `json:"secretPath,omitempty"`
+		SecretValue string `json:"secretValue"`
+	}{
+		ProjectID:   c.cfg.ProjectID,
+		Environment: env,
+		SecretPath:  secretPath,
+		SecretValue: value,
+	}
+	var res struct {
+		Secret Secret `json:"secret"`
+	}
+	if err := c.doJSON(http.MethodPatch, "/v3/secrets/raw/"+url.PathEscape(key), nil, body, &res); err != nil {
 		if c.ctx.Err() != nil {
 			return nil, c.ctx.Err()
 		}
@@ -262,19 +364,26 @@ func (c *Client) UpdateSecret(env, secretPath, key, value string) (*models.Secre
 // DeleteSecret removes one key from an exact Infisical folder. A missing key
 // is mapped to ENV_KEY_NOT_FOUND so Dashboard and CLI transports can present
 // the same stable error contract as Get.
-func (c *Client) DeleteSecret(env, secretPath, key string) (*models.Secret, error) {
-	res, err := secretsapi.CallDeleteSecretV3(c.http, secretsapi.DeleteSecretV3RawRequest{
+func (c *Client) DeleteSecret(env, secretPath, key string) (*Secret, error) {
+	body := struct {
+		ProjectID   string `json:"workspaceId"`
+		Environment string `json:"environment"`
+		SecretPath  string `json:"secretPath,omitempty"`
+	}{
 		ProjectID:   c.cfg.ProjectID,
 		Environment: env,
 		SecretPath:  secretPath,
-		SecretKey:   key,
-	})
-	if err != nil {
+	}
+	var res struct {
+		Secret Secret `json:"secret"`
+	}
+	if err := c.doJSON(http.MethodDelete, "/v3/secrets/raw/"+url.PathEscape(key), nil, body, &res); err != nil {
 		if c.ctx.Err() != nil {
 			return nil, c.ctx.Err()
 		}
 		if folder, folderEnv := parseFolderNotFound(err); folder != "" {
-			return nil, cliErrors.New(cliErrors.INFISICAL_FOLDER_NOT_FOUND, i18n.Tf("infisical.folder_missing", folderEnv, folder))
+			return nil, cliErrors.New(cliErrors.INFISICAL_FOLDER_NOT_FOUND, i18n.Tf("infisical.folder_missing", folderEnv, folder)).
+				WithContext(map[string]any{"folder": folder, "environment": folderEnv})
 		}
 		if isNotFound(err) {
 			return nil, cliErrors.New(cliErrors.ENV_KEY_NOT_FOUND, i18n.Tf("env.key_missing", key))
@@ -283,30 +392,6 @@ func (c *Client) DeleteSecret(env, secretPath, key string) (*models.Secret, erro
 	}
 	out := res.Secret
 	return &out, nil
-}
-
-// VerifyProjectExists is what `env init` calls after a successful
-// auth to confirm the projectId is reachable. We use a List on env=dev,
-// path="/" — which always exists if the project does — and translate
-// 404 into a typed error.
-func (c *Client) VerifyProjectExists(env string) error {
-	_, err := secretsapi.CallListSecretsV3(nil, c.http, secretsapi.ListSecretsV3RawRequest{
-		ProjectID:   c.cfg.ProjectID,
-		Environment: env,
-		SecretPath:  "/",
-	})
-	if err == nil {
-		return nil
-	}
-	if c.ctx.Err() != nil {
-		return c.ctx.Err()
-	}
-	if isNotFound(err) {
-		return cliErrors.New(cliErrors.INFISICAL_PROJECT_NOT_FOUND,
-			i18n.Tf("infisical.project_missing", c.cfg.ProjectID)).
-			WithContext(map[string]any{"project_id": c.cfg.ProjectID, "site_url": c.cfg.SiteURLOrDefault()})
-	}
-	return mapAPIError(err)
 }
 
 // ----- error helpers below -----
@@ -318,14 +403,13 @@ func mapAPIError(err error) error {
 	if isNetworkError(err) {
 		return cliErrors.New(cliErrors.INFISICAL_NETWORK_ERROR, i18n.T("infisical.network"))
 	}
-	// The SDK exposes the HTTP status. Error strings also contain URLs and
-	// request IDs, whose digits must not determine authentication state.
-	var response *infisical.APIError
+	var response *apiError
 	if errors.As(err, &response) && response.StatusCode == http.StatusUnauthorized {
 		return cliErrors.New(cliErrors.INFISICAL_AUTH_FAILED, i18n.T("infisical.relogin"))
 	}
 	if folder, env := parseFolderNotFound(err); folder != "" {
-		return cliErrors.New(cliErrors.INFISICAL_FOLDER_NOT_FOUND, i18n.Tf("infisical.folder_missing", env, folder))
+		return cliErrors.New(cliErrors.INFISICAL_FOLDER_NOT_FOUND, i18n.Tf("infisical.folder_missing", env, folder)).
+			WithContext(map[string]any{"folder": folder, "environment": env})
 	}
 	return cliErrors.New(cliErrors.INFISICAL_API_ERROR, i18n.T("infisical.request_failed"))
 }
@@ -334,8 +418,7 @@ func mapAPIError(err error) error {
 //
 //	Folder with path '/apps' in environment 'prod' was not found.
 //
-// Captures (path, environment). The SDK error wraps this verbatim inside
-// its multi-line APIError dump, so we just regex-search the whole string.
+// Captures (path, environment).
 var folderNotFoundRE = regexp.MustCompile(`Folder with path '([^']+)' in environment '([^']+)'`)
 
 func parseFolderNotFound(err error) (folder, env string) {
@@ -370,14 +453,14 @@ func isNotFound(err error) bool {
 	if err == nil {
 		return false
 	}
-	var response *infisical.APIError
+	var response *apiError
 	if errors.As(err, &response) {
 		return response.StatusCode == http.StatusNotFound
 	}
 	return strings.Contains(strings.ToLower(err.Error()), "not found")
 }
 
-// isAlreadyExistsError reports whether an Infisical SDK error indicates the
+// isAlreadyExistsError reports whether an Infisical API error indicates the
 // resource we tried to create is already present. Infisical signals this with
 // an HTTP 400 + a message containing "already exists" / "duplicate" or HTTP 409.
 // EnsureFolder swallows these so the helper stays idempotent across re-invocations.
@@ -385,7 +468,7 @@ func isAlreadyExistsError(err error) bool {
 	if err == nil {
 		return false
 	}
-	var response *infisical.APIError
+	var response *apiError
 	if errors.As(err, &response) {
 		if response.StatusCode == http.StatusConflict {
 			return true

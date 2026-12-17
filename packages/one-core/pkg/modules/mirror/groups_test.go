@@ -101,45 +101,6 @@ func TestConcurrentGroupUpdatesDoNotLoseSelections(t *testing.T) {
 	}
 }
 
-func TestLegacySelectionMigratesWithoutEnablingProxy(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("ONE_HOME", home)
-	path := filepath.Join(home, "config", "mirrors.json")
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	sources := Presets(EnvGroup)[1].Sources
-	sources["mise"] = "https://mise.jdx.dev"
-	old, err := json.Marshal(map[string]any{"version": 1, "preset": "huawei", "sources": sources})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, old, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	c, err := Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if c.Version != 2 || c.Env.Preset != "huawei" || Current(c, ToolsGroup).Sources["mise"] != "https://mise.jdx.dev" {
-		t.Fatalf("migration=%+v", c)
-	}
-	if Current(c, ToolsGroup).Sources["process-compose"] != composeReleases {
-		t.Fatal("migration enabled proxy")
-	}
-	raw, _ := os.ReadFile(path)
-	if string(raw) != string(old) {
-		t.Fatal("read rewrote legacy config")
-	}
-	if err := Reset(t.Context(), EnvGroup, false); err != nil {
-		t.Fatal(err)
-	}
-	c, err = Load()
-	if err != nil || c.Env != nil || c.Tools == nil {
-		t.Fatalf("partial reset=%+v %v", c, err)
-	}
-}
-
 func TestToolsResetLeavesEnvironmentSources(t *testing.T) {
 	t.Setenv("ONE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir())

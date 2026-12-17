@@ -8,11 +8,7 @@ export function useWorkspace(entryId?: string) {
 	const { search } = useLocation();
 	const environment = environmentFromSearch(search);
 	const registry = useSWR(workspacesKey, getWorkspaces);
-	const workspace = registry.data?.workspaces.find(
-		(entry) =>
-			entry.entryId === entryId ||
-			entry.aliases?.some((alias) => alias.entryId === entryId && !alias.unavailable),
-	);
+	const workspace = registry.data?.workspaces.find((entry) => entry.entryId === entryId);
 	const contextEntryId = workspace?.entryId || entryId || "";
 	const available = workspace?.status === "ready" || workspace?.status === "identity-conflict";
 	const overview = useSWR(
@@ -20,5 +16,5 @@ export function useWorkspace(entryId?: string) {
 		() => getOverview(contextEntryId, environment),
 		{ shouldRetryOnError: false },
 	);
-	return { registry, workspace, contextEntryId, overview, environment, available };
+	return { registry, workspace, contextEntryId, overview, available };
 }

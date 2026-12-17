@@ -1,43 +1,5 @@
 // types/api.ts mirrors the transport-neutral shapes exposed by the Go
-// application layer. Backend identities and project fields intentionally come
-// from GET /api/catalog instead of a second hard-coded frontend registry.
-
-export type BackendDomain = "env";
-export type SectionKey = `${BackendDomain}/${string}`;
-export interface BackendRequirement {
-	kind: "binary" | "capability";
-	name: string;
-	optional?: boolean;
-}
-
-export interface BackendSpec {
-	id: SectionKey;
-	domain: BackendDomain;
-	name: string;
-	capabilities: string[];
-	traits?: string[];
-	requirements?: BackendRequirement[];
-	project?: {
-		configurable: boolean;
-		fields?: ProjectFieldSpec[];
-	};
-}
-
-export type ProjectFieldType = "string" | "environment";
-
-export interface ProjectFieldSpec {
-	path: string;
-	input_name: string;
-	type: ProjectFieldType;
-	label_key: string;
-	required?: boolean;
-	placeholder?: string;
-}
-
-export interface CatalogResponse {
-	schema: "one-cli/catalog/v1";
-	backends: BackendSpec[];
-}
+// application layer.
 
 // ──────────────────────────── error envelope ────────────────────────────
 
@@ -45,7 +7,6 @@ export interface RemediationStep {
 	action: string;
 	hint?: string;
 	command?: string;
-	destructive?: boolean;
 }
 
 export interface ErrorEnvelope {
@@ -71,22 +32,8 @@ export interface HttpError {
 
 // ──────────────────────────── workspace overview ────────────────────────
 //
-// Mirrors workspace.Overview in internal/core/workspace/overview.go.
+// Mirrors workspace.Overview in packages/one-core/pkg/core/workspace/overview.go.
 // Returned by registry-scoped Workspace overview routes.
-
-export type OverviewIssueDomain = "env";
-export type OverviewIssueSeverity = "missing";
-export type OverviewIssueReason = "backend" | "profile";
-
-export interface OverviewIssue {
-	domain: OverviewIssueDomain;
-	severity: OverviewIssueSeverity;
-	message: string;
-	reason?: OverviewIssueReason;
-	backend?: string;
-	section?: SectionKey;
-	profile?: string;
-}
 
 export type OverviewProjectKind = "app" | "service" | "package";
 
@@ -95,8 +42,6 @@ export interface OverviewProject {
 	relativeDir: string;
 	kind: OverviewProjectKind;
 	toolchain?: string;
-	domains?: Partial<Record<OverviewIssueDomain, string>>;
-	issues?: OverviewIssue[];
 }
 
 export interface OverviewWorkspaceSummary {
@@ -105,7 +50,6 @@ export interface OverviewWorkspaceSummary {
 	manifestVersion: number;
 	defaultEnvironment?: string;
 	environments?: string[];
-	domains?: Partial<Record<OverviewIssueDomain, string>>;
 }
 
 export interface Overview {
@@ -115,7 +59,6 @@ export interface Overview {
 	environment?: string;
 	workspace?: OverviewWorkspaceSummary;
 	projects?: OverviewProject[];
-	issues?: OverviewIssue[];
 }
 
 // ───────────────────────── workspace registry ──────────────────────────
@@ -136,7 +79,6 @@ export interface WorkspaceRegistryEntry {
 	status: WorkspaceRegistryStatus;
 	projectCount: number;
 	lastSeenAt: string;
-	aliases?: { entryId: string; unavailable?: boolean }[];
 }
 
 export interface WorkspacesResponse {
@@ -145,78 +87,22 @@ export interface WorkspacesResponse {
 	workspaces: WorkspaceRegistryEntry[];
 }
 
-// ─────────────────────────── project configuration ─────────────────────
-
-export interface ProjectEnvironmentSettings {
-	backend?: string;
-	path?: string;
-	inherits: boolean;
-}
-
-export interface ProjectSettings {
-	name: string;
-	relativeDir: string;
-	kind: OverviewProjectKind;
-	defaultEnvironment?: string;
-	availableEnvironments?: string[];
-	environment: ProjectEnvironmentSettings;
-}
-
-export interface ProjectSettingsResponse {
-	schema: "one-cli/workspace-project/v1";
-	root: string;
-	environment?: string;
-	revision: string;
-	project: ProjectSettings;
-}
-
-// ───────────────────────── manifest draft publication ──────────────────
-
-export interface WorkspaceEnvironmentPatch {
-	environments?: string[];
-	backend: string;
-	projectId?: string;
-	siteUrl?: string;
-}
-
-export interface WorkspaceManifestPatch {
-	environment?: WorkspaceEnvironmentPatch;
-}
-
-export interface ProjectManifestPatch {
-	project: string;
-}
-
-export interface ApplyManifestRequest {
-	workspace?: WorkspaceManifestPatch;
-	revision: string;
-	changes: ProjectManifestPatch[];
-}
-
-export interface ApplyManifestResponse {
-	schema: "one-cli/workspace-manifest-apply/v1";
-	revision: string;
-	applied: number;
-}
-
-export interface PreviewManifestRequest extends ApplyManifestRequest {
-	workspace?: WorkspaceManifestPatch;
-}
-
-export interface PreviewManifestResponse {
-	schema: "one-cli/workspace-manifest-preview/v1";
-	revision: string;
-	before: string;
-	after: string;
-}
-
 // ─────────────────────────── Infisical secrets ─────────────────────────
 
-export interface SecretListResponse {
-	schema: "one-cli/env-list/v1";
-	env: string;
+export interface SecretTreeEntry {
+	key: string;
+	description?: string;
+}
+
+export interface SecretTreeScope {
 	path: string;
-	keys: string[];
+	variables: SecretTreeEntry[];
+}
+
+export interface SecretTreeResponse {
+	schema: "one-cli/env-tree/v1";
+	env: string;
+	scopes: SecretTreeScope[];
 	total: number;
 }
 

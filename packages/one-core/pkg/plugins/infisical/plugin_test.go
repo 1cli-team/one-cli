@@ -17,6 +17,7 @@ import (
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/execution"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/environment"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/localdb"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical"
 	session "github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical/session"
@@ -77,15 +78,13 @@ func TestPluginRemoteOperationsAndInvocationSnapshot(t *testing.T) {
 	defer server.Close()
 	root := t.TempDir()
 	writeFixture(t, filepath.Join(root, "one.manifest.toml"), []byte("version = 2\n[workspace]\nid = 'test'\nname = 'Test'\n[env.infisical]\nsiteUrl = '"+server.URL+"'\nprojectId = 'fixture-project'\nenvironments = ['dev']\n[projects.api]\npath = 'services/api'\ntoolchain = 'go'\n[projects.web]\npath = 'apps/web'\ntoolchain = 'go'\n"))
-	path, err := session.ConfigPath("session.json")
-	if err != nil {
-		t.Fatal(err)
-	}
 	stored, err := json.Marshal(session.Session{Info: session.Info{SiteURL: server.URL, ExpiresAt: time.Now().Add(time.Hour)}, Token: "fixture-token"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeFixture(t, path, stored)
+	if err := localdb.Set(context.Background(), "account-session", stored); err != nil {
+		t.Fatal(err)
+	}
 	registry, err := plugins.New(infisical.New())
 	if err != nil {
 		t.Fatal(err)
@@ -102,6 +101,18 @@ func TestPluginRemoteOperationsAndInvocationSnapshot(t *testing.T) {
 	if strings.Contains(string(encoded), "private-value") {
 		t.Fatal("invalid listing")
 	}
+	tree, err := registry.Environments.ListTree(context.Background(), environment.ListTreeInput{Scope: scope})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tree.Total != 5 || len(tree.Scopes) != 4 || tree.Scopes[0].Path != "/" {
+		t.Fatalf("unexpected tree = %+v", tree)
+	}
+	treeEncoded, _ := json.Marshal(tree)
+	if strings.Contains(string(treeEncoded), `"root"`) || strings.Contains(string(treeEncoded), `"parent"`) {
+		t.Fatalf("tree leaked secret values: %s", treeEncoded)
+	}
+	snapshots.Store(0)
 	value, err := registry.Environments.Get(context.Background(), environment.GetInput{Scope: scope, Key: "EXAMPLE"})
 	if err != nil || value.Value != "private-value" {
 		t.Fatalf("get = %v, %v", value, err)
@@ -148,7 +159,7 @@ func TestRegistryWithoutInfisical(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(registry.Catalog.All()) != 0 || registry.Loaders.Find("infisical") != nil || registry.Global != nil {
+	if len(registry.Environments.Backends()) != 0 || registry.Loaders.Find("infisical") != nil || registry.Global != nil {
 		t.Fatal("plugin leaked into empty registry")
 	}
 	if _, err := plugins.New(infisical.New(), infisical.New()); err == nil {

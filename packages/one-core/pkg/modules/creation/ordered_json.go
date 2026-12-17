@@ -2,6 +2,8 @@ package creation
 
 import (
 	"bytes"
+
+	"github.com/torchstellar-team/one-cli/packages/one-core/internal/platform/jsonedit"
 )
 
 // orderedJSON is a key/value list that marshals into a JSON object preserving
@@ -35,13 +37,13 @@ func (o orderedJSON) MarshalJSON() ([]byte, error) {
 		if i > 0 {
 			buf.WriteByte(',')
 		}
-		k, err := marshalJSONValue(entry.Key)
+		k, err := jsonedit.Marshal(entry.Key)
 		if err != nil {
 			return nil, err
 		}
 		buf.Write(k)
 		buf.WriteByte(':')
-		v, err := marshalJSONValue(entry.Value)
+		v, err := jsonedit.Marshal(entry.Value)
 		if err != nil {
 			return nil, err
 		}

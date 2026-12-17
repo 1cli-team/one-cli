@@ -6,9 +6,10 @@ import (
 	"io"
 
 	"github.com/spf13/cobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/output"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/updatecheck"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/updatecheck"
 )
 
 func Command() *cobra.Command { return command(updatecheck.Upgrade) }
@@ -16,7 +17,7 @@ func Command() *cobra.Command { return command(updatecheck.Upgrade) }
 func command(upgrade func(context.Context, string) (*updatecheck.Result, error)) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "upgrade",
-		Args:    i18n.NoArgs,
+		Args:    i18ncobra.NoArgs,
 		Example: "  one upgrade\n  one upgrade -o json",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if output.IsTTY() {
@@ -30,8 +31,8 @@ func command(upgrade func(context.Context, string) (*updatecheck.Result, error))
 			return nil
 		},
 	}
-	i18n.MarkShort(cmd, "upgrade.short")
-	i18n.MarkLong(cmd, "upgrade.long")
+	i18ncobra.MarkShort(cmd, "upgrade.short")
+	i18ncobra.MarkLong(cmd, "upgrade.long")
 	return cmd
 }
 

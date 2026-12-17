@@ -6,7 +6,7 @@ import (
 	"context"
 	"slices"
 
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/backend"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/environment"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins"
 	remote "github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical/internal/remote"
@@ -17,15 +17,10 @@ import (
 type Plugin struct{}
 
 func New() *Plugin         { return &Plugin{} }
-func (*Plugin) ID() string { return backend.EnvInfisical }
+func (*Plugin) ID() string { return workspace.EnvBackendInfisical }
 
 func (p *Plugin) Contributions() plugins.Contributions {
 	return plugins.Contributions{
-		Backends: []backend.BackendSpec{{
-			ID: backend.BackendID{Domain: backend.DomainEnv, Name: p.ID()},
-			Capabilities: []backend.Capability{backend.CapabilityEnvGet, backend.CapabilityEnvSet,
-				backend.CapabilityEnvDelete, backend.CapabilityEnvList, backend.CapabilityEnvInject, backend.CapabilityScaffold},
-		}},
 		Environments: []environment.Backend{p},
 		Loaders:      []secrets.Loader{remote.Loader()},
 		Global:       p,
@@ -68,6 +63,31 @@ func (*Plugin) List(ctx context.Context, root, env, path string) (*environment.L
 	}
 	total := result.Total
 	return &environment.ListResult{Schema: result.Schema, Environment: result.Env, Path: result.Path, Keys: result.Keys, Total: &total}, nil
+}
+
+func (*Plugin) ListTree(ctx context.Context, root, env string) (*environment.TreeResult, error) {
+	cfg, creds, err := credentials()
+	if err != nil {
+		return nil, err
+	}
+	result, err := remote.ListTree(ctx, root, remote.ListTreeInput{Env: env, Cfg: cfg, Creds: creds})
+	if result == nil || err != nil {
+		return nil, err
+	}
+	scopes := make([]environment.SecretScope, len(result.Scopes))
+	for i, scope := range result.Scopes {
+		vars := make([]environment.SecretEntry, len(scope.Variables))
+		for j, v := range scope.Variables {
+			vars[j] = environment.SecretEntry{Key: v.Key, Description: v.Description}
+		}
+		scopes[i] = environment.SecretScope{Path: scope.Path, Variables: vars}
+	}
+	return &environment.TreeResult{
+		Schema:      result.Schema,
+		Environment: result.Env,
+		Scopes:      scopes,
+		Total:       result.Total,
+	}, nil
 }
 
 func (*Plugin) Set(ctx context.Context, root, env, path, key, value string, overwrite bool) (*environment.SetResult, error) {

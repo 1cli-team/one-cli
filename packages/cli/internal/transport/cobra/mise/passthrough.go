@@ -4,7 +4,7 @@ import (
 	"os"
 
 	"github.com/spf13/cobra"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
 	platformprocess "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/process"
 	runtimeport "github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/runtime"
 )
@@ -33,7 +33,7 @@ func RuntimeCommands(provider runtimeport.Provider) []*cobra.Command {
 			return platformprocess.RunForwarded(cmd.Context(), child)
 		},
 	}
-	i18n.MarkShort(cmd, "mise.short")
-	i18n.MarkLong(cmd, "mise.tip")
+	i18ncobra.MarkShort(cmd, "mise.short")
+	i18ncobra.MarkLong(cmd, "mise.tip")
 	return []*cobra.Command{cmd}
 }

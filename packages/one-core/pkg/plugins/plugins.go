@@ -4,7 +4,6 @@ package plugins
 import (
 	"fmt"
 
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/backend"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/environment"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/secrets"
 )
@@ -17,14 +16,12 @@ type Plugin interface {
 }
 
 type Contributions struct {
-	Backends     []backend.BackendSpec
 	Environments []environment.Backend
 	Loaders      []secrets.Loader
 	Global       secrets.GlobalLoader
 }
 
 type Registry struct {
-	Catalog      *backend.Catalog
 	Environments *environment.Service
 	Loaders      *secrets.Registry
 	Global       secrets.GlobalLoader
@@ -32,7 +29,6 @@ type Registry struct {
 
 func New(installed ...Plugin) (*Registry, error) {
 	seen := make(map[string]bool, len(installed))
-	var specs []backend.BackendSpec
 	var environments []environment.Backend
 	var loaders []secrets.Loader
 	var global secrets.GlobalLoader
@@ -45,7 +41,6 @@ func New(installed ...Plugin) (*Registry, error) {
 		}
 		seen[plugin.ID()] = true
 		contributions := plugin.Contributions()
-		specs = append(specs, contributions.Backends...)
 		environments = append(environments, contributions.Environments...)
 		loaders = append(loaders, contributions.Loaders...)
 		if contributions.Global != nil {
@@ -55,11 +50,7 @@ func New(installed ...Plugin) (*Registry, error) {
 			global = contributions.Global
 		}
 	}
-	catalog, err := backend.New(specs...)
-	if err != nil {
-		return nil, err
-	}
-	environmentService, err := environment.NewService(catalog, environments...)
+	environmentService, err := environment.NewService(environments...)
 	if err != nil {
 		return nil, err
 	}
@@ -67,5 +58,5 @@ func New(installed ...Plugin) (*Registry, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Registry{Catalog: catalog, Environments: environmentService, Loaders: registry, Global: global}, nil
+	return &Registry{Environments: environmentService, Loaders: registry, Global: global}, nil
 }

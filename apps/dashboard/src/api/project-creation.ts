@@ -1,7 +1,7 @@
 import { workspaceBasePath } from "@/api/workspaces";
 import http from "@/lib/http";
 
-export interface ProjectTemplate {
+interface ProjectTemplate {
 	id: string;
 	name: string;
 	description: string;
@@ -11,7 +11,7 @@ export interface ProjectTemplate {
 	projects?: { directory: string; suffix: string }[];
 }
 
-export interface CreatedProject {
+interface CreatedProject {
 	name: string;
 	relativeDir: string;
 	templateId: string;

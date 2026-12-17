@@ -2,18 +2,10 @@ import { useId, type ReactNode } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageContent, PageHeader } from "@/components/ui/page-layout";
 
-export function SettingsPage({
-	title,
-	children,
-	status,
-}: {
-	title: string;
-	children: ReactNode;
-	status?: ReactNode;
-}) {
+export function SettingsPage({ title, children }: { title: string; children: ReactNode }) {
 	return (
 		<PageContent>
-			<PageHeader title={title} status={status} />
+			<PageHeader title={title} />
 			<div className="@container flex w-full max-w-3xl flex-col gap-6">{children}</div>
 		</PageContent>
 	);

@@ -1,9 +1,9 @@
-import { Layers3 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import {
 	Select,
 	SelectContent,
+	SelectGroup,
 	SelectItem,
 	SelectTrigger,
 	SelectValue,
@@ -20,11 +20,11 @@ import {
  * fixed CLI default environment.
  */
 export function EnvironmentSelector({
-	variant = "default",
 	environments = DASHBOARD_ENVIRONMENTS,
+	disabled,
 }: {
-	variant?: "default" | "icon";
 	environments?: readonly string[];
+	disabled?: boolean;
 }) {
 	const { t } = useTranslation();
 	const [searchParams, setSearchParams] = useSearchParams();
@@ -34,7 +34,14 @@ export function EnvironmentSelector({
 		? baseEnvironments
 		: [selected, ...baseEnvironments];
 	const label = t("environmentSwitcher.label", { defaultValue: "Environment" });
-	const selectedLabel = t(`environmentSwitcher.${selected}`, { defaultValue: selected });
+	const formatEnvironment = (environment: string) => {
+		const display = t(`environmentSwitcher.${environment}`, { defaultValue: environment });
+		return display === environment ? environment : `${display} (${environment})`;
+	};
+	const selectedLabel = formatEnvironment(selected);
+	const items = Object.fromEntries(
+		visibleEnvironments.map((environment) => [environment, formatEnvironment(environment)]),
+	);
 
 	function selectEnvironment(environment: DashboardEnvironment) {
 		const next = new URLSearchParams(searchParams);
@@ -43,34 +50,29 @@ export function EnvironmentSelector({
 	}
 
 	return (
-		<>
-			<Select
-				value={selected}
-				onValueChange={(value) => selectEnvironment(value as DashboardEnvironment)}
+		<Select
+			items={items}
+			value={selected}
+			disabled={disabled}
+			onValueChange={(value) => {
+				if (value) selectEnvironment(value as DashboardEnvironment);
+			}}
+		>
+			<SelectTrigger
+				className="w-40 shrink-0 ud-sm:w-48 [&>span:first-child]:truncate"
+				aria-label={`${label}: ${selectedLabel}`}
 			>
-				<SelectTrigger
-					size="sm"
-					showChevron={variant !== "icon"}
-					className={
-						variant === "icon"
-							? "h-9 w-9 shrink-0 justify-center border-0 bg-transparent p-0 shadow-none hover:bg-accent"
-							: "w-20 shrink-0 px-2 text-xs font-medium ud-sm:w-28 [&>span:first-child]:truncate"
-					}
-					title={variant === "icon" ? `${label}: ${selectedLabel}` : undefined}
-					aria-label={`${label}: ${selectedLabel}`}
-				>
-					{variant === "icon" ? <Layers3 className="size-4" /> : <SelectValue />}
-				</SelectTrigger>
-				<SelectContent>
+				<SelectValue />
+			</SelectTrigger>
+			<SelectContent>
+				<SelectGroup>
 					{visibleEnvironments.map((environment) => (
-						<SelectItem key={environment} value={environment} className="font-mono text-xs">
-							{t(`environmentSwitcher.${environment}`, {
-								defaultValue: environment,
-							})}
+						<SelectItem key={environment} value={environment}>
+							{items[environment]}
 						</SelectItem>
 					))}
-				</SelectContent>
-			</Select>
-		</>
+				</SelectGroup>
+			</SelectContent>
+		</Select>
 	);
 }

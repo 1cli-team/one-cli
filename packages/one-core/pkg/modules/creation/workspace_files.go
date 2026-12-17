@@ -23,7 +23,6 @@ type workspaceFilesOptions struct {
 // time, not at runtime.
 const (
 	WorkspaceFilename = "pnpm-workspace.yaml"
-	ManifestFilename  = workspace.ManifestFilename
 )
 
 // generateWorkspaceFiles writes the workspace skeleton. Project files are

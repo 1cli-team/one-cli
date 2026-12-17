@@ -11,7 +11,7 @@ import { App } from "@/App";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { useWorkspace } from "@/features/workspace-navigation/useWorkspace";
 import { WorkspaceOverview } from "@/features/workspace-navigation/WorkspaceOverview";
-import { legacyWorkspaceLocation, workspacePath, workspaceVariablesPath } from "./paths";
+import { workspacePath, workspaceVariablesPath } from "./paths";
 import { AccountSettings } from "@/features/infisical-session/AccountSettings";
 import { GlobalVariables } from "@/features/global-variables/GlobalVariables";
 
@@ -32,39 +32,16 @@ const NotFoundRoute: React.FC = () => {
 				title={t("notFound.title")}
 				description={t("notFound.description")}
 			>
-				<Button asChild>
-					<EnvironmentLink to="/workspaces">
-						<ArrowLeft />
-						{t("workspaces.unknown.back")}
-					</EnvironmentLink>
+				<Button render={<EnvironmentLink to="/workspaces" />} nativeButton={false}>
+					<ArrowLeft />
+					{t("workspaces.unknown.back")}
 				</Button>
 			</StatePanel>
 		</PageContent>
 	);
 };
 
-const LegacySettingsRedirect: React.FC = () => {
-	const { search } = useLocation();
-	return <Navigate replace to={{ pathname: "/settings/general", search }} />;
-};
-
-const LegacyWorkspaceRedirect: React.FC = () => {
-	const { entryId = "", projectName } = useParams();
-	const { search } = useLocation();
-	const location = legacyWorkspaceLocation(entryId, search);
-	return (
-		<Navigate
-			replace
-			to={
-				projectName
-					? { ...location, pathname: workspaceVariablesPath(entryId, projectName) }
-					: location
-			}
-		/>
-	);
-};
-
-const LegacyGlobalRedirect: React.FC<{ to: string }> = ({ to }) => {
+const EnvironmentRedirect: React.FC<{ to: string }> = ({ to }) => {
 	const { search } = useLocation();
 	return <Navigate replace to={{ pathname: to, search }} />;
 };
@@ -97,9 +74,6 @@ const WorkspaceRoute: React.FC<{ view?: "overview" | "variables" | "credentials"
 		);
 	if (view === "credentials") return <GlobalVariables />;
 	if (view === "overview" && (available || workspace.status === "uninitialized")) {
-		const params = new URLSearchParams(search);
-		if (available && (params.has("project") || params.has("tab")))
-			return <LegacyWorkspaceRedirect />;
 		return <WorkspaceOverview key={contextEntryId} workspace={workspace} />;
 	}
 	if (workspace.status === "uninitialized") {
@@ -125,16 +99,17 @@ const WorkspaceRoute: React.FC<{ view?: "overview" | "variables" | "credentials"
 		);
 
 	const projects = overview.data.projects ?? [];
-	const project = projectName ? projects.find((item) => item.name === projectName) : projects[0];
+	const project = projectName ? projects.find((item) => item.name === projectName) : undefined;
 	if (projectName && !project)
 		return <Navigate replace to={{ pathname: workspaceVariablesPath(contextEntryId), search }} />;
 
 	return (
 		<Overview
 			key={contextEntryId}
-			project={project}
 			projects={projects}
+			environments={overview.data.workspace?.environments}
 			workspaceEntryId={contextEntryId}
+			initialFocusPath={project ? `/${project.relativeDir.replace(/^\/+|\/+$/g, "")}` : undefined}
 			readOnly={workspace.status === "identity-conflict"}
 		/>
 	);
@@ -164,8 +139,8 @@ const WorkspaceRegistryError: React.FC<{ onRetry(): void }> = ({ onRetry }) => {
 				<RefreshCw />
 				{t("workspaces.retry")}
 			</Button>
-			<Button asChild>
-				<EnvironmentLink to="/settings">{t("workspaces.openProfiles")}</EnvironmentLink>
+			<Button render={<EnvironmentLink to="/settings" />} nativeButton={false}>
+				{t("workspaces.openSettings")}
 			</Button>
 		</StatePanel>
 	);
@@ -187,11 +162,13 @@ const WorkspaceStatusPage: React.FC<{ workspace: WorkspaceRegistryEntry }> = ({ 
 			>
 				<p className="w-full text-xs text-muted-foreground">{t("workspaces.forget.pageHint")}</p>
 				{workspace.status === "missing" && <OpenWorkspace workspace={workspace} />}
-				<Button asChild variant="outline">
-					<EnvironmentLink to="/workspaces">
-						<ArrowLeft />
-						{t("workspaces.unknown.back")}
-					</EnvironmentLink>
+				<Button
+					render={<EnvironmentLink to="/workspaces" />}
+					nativeButton={false}
+					variant="outline"
+				>
+					<ArrowLeft />
+					{t("workspaces.unknown.back")}
 				</Button>
 			</StatePanel>
 		</>
@@ -229,8 +206,8 @@ const UnknownWorkspace: React.FC = () => {
 			title={t("workspaces.unknown.title")}
 			description={t("workspaces.unknown.description")}
 		>
-			<Button asChild variant="outline">
-				<EnvironmentLink to="/workspaces">{t("workspaces.unknown.back")}</EnvironmentLink>
+			<Button render={<EnvironmentLink to="/workspaces" />} nativeButton={false} variant="outline">
+				{t("workspaces.unknown.back")}
 			</Button>
 		</StatePanel>
 	);
@@ -250,19 +227,15 @@ export const routes: RouteObject[] = [
 			</ErrorBoundary>
 		),
 		children: [
-			{ index: true, element: <LegacyGlobalRedirect to="/workspaces" /> },
-			{ path: "projects/:id", element: <LegacyGlobalRedirect to="/workspaces" /> },
+			{ index: true, element: <EnvironmentRedirect to="/workspaces" /> },
 			{ path: "workspaces", element: <WorkspaceHome /> },
-			{ path: "git/repositories", element: <LegacyGlobalRedirect to="/workspaces" /> },
-			{ path: "git/repositories/:repositoryId", element: <LegacyRepositoryRedirect /> },
 			credentialsRoute,
 			{
 				path: "settings",
 				children: [
-					{ index: true, element: <LegacySettingsRedirect /> },
+					{ index: true, element: <EnvironmentRedirect to="/settings/general" /> },
 					{ path: "general", element: <AccountSettings /> },
 					credentialsRoute,
-					{ path: ":domain/:backend", element: <LegacySettingsRedirect /> },
 				],
 			},
 			{
@@ -270,28 +243,13 @@ export const routes: RouteObject[] = [
 				children: [
 					{ index: true, element: <WorkspaceRoute /> },
 					{ ...credentialsRoute, element: <WorkspaceRoute view="credentials" /> },
-					{ path: "projects/:projectName", element: <LegacyWorkspaceRedirect /> },
 					{
 						path: "environment-variables/:projectName?",
 						element: <WorkspaceRoute view="variables" />,
 					},
 				],
 			},
-			{ path: "workspace/:entryId", element: <LegacyWorkspaceRedirect /> },
-			{ path: "global", element: <LegacyGlobalRedirect to="/credentials" /> },
-			{ path: "profile", element: <LegacySettingsRedirect /> },
-			{ path: "section/:domain/:backend", element: <LegacySettingsRedirect /> },
 			{ path: "*", element: <NotFoundRoute /> },
 		],
 	},
 ];
-
-function LegacyRepositoryRedirect() {
-	const { repositoryId = "" } = useParams();
-	const { registry, workspace, contextEntryId } = useWorkspace(repositoryId);
-	if (registry.isLoading || !workspace)
-		return (
-			<PageContent>{registry.isLoading ? <WorkspaceLoading /> : <UnknownWorkspace />}</PageContent>
-		);
-	return <Navigate replace to={workspacePath(contextEntryId)} />;
-}

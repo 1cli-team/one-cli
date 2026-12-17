@@ -37,9 +37,6 @@ func DiscoverTasks(root string, p Project, read func(string) ([]byte, error)) ([
 	var result []ProjectTask
 	switch p.Toolchain {
 	case "node", "bun", "deno":
-		if p.PackageManager != "" && p.PackageManager != "pnpm" {
-			return nil, i18n.Errorf("workspace.package_manager_unsupported", p.PackageManager)
-		}
 		source := p.RelativeDir + "/package.json"
 		raw, err := read(source)
 		if err != nil {

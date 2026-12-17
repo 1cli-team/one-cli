@@ -7,12 +7,8 @@ import (
 	"strings"
 )
 
-// Any task may be long-running. Automatic parallelism allocates a slot per
-// graph node. Process Compose schedules dependencies without a slot limit.
+// Any task may be long-running. Process Compose schedules dependencies without a slot limit.
 func executionOptions(p *Plan, opts *Options) error {
-	if !opts.JobsExplicit {
-		opts.Jobs = max(1, len(p.Tasks))
-	}
 	commands := 0
 	for _, task := range p.Tasks {
 		if hasRun(task.Run) || task.File != "" {
@@ -26,9 +22,6 @@ func executionOptions(p *Plan, opts *Options) error {
 			}
 			opts.UI = "raw"
 		}
-	}
-	if opts.JobsExplicit && opts.Jobs < commands {
-		return i18n.Errorf("tasks.compose_concurrency")
 	}
 	if opts.UI == "raw" && commands > 1 {
 		return i18n.Errorf("tasks.compose_raw_multiple")

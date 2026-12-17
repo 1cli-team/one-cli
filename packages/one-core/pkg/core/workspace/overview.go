@@ -1,16 +1,9 @@
 package workspace
 
-// overview.go builds the workspace-shaped payload consumed by the dashboard
-// Overview page. It reads the shared manifest plus the machine-local profile
-// store, but never returns credential values. Drift-vs-disk checks (e.g. "the
-// Dockerfile this manifest claims doesn't exist") live elsewhere — this is
-// the first read for "does this workspace have the four key configs filled
-// in".
+// overview.go builds the workspace-shaped payload consumed by the Dashboard
+// Overview page from one.manifest.toml without returning credential values.
 
-import (
-	"sort"
-	"strings"
-)
+import "strings"
 
 // OverviewSchema is the JSON envelope version stamp.
 const OverviewSchema = "one-cli/workspace-overview/v1"
@@ -20,17 +13,6 @@ const (
 	ProjectKindApp     = "app"
 	ProjectKindService = "service"
 	ProjectKindPackage = "package"
-)
-
-// Issue domains and severities the dashboard knows how to render.
-//
-// Executable task capabilities are read from mise, separately from this metadata.
-const (
-	IssueDomainEnv = "env"
-
-	IssueSeverityMissing = "missing"
-
-	IssueReasonBackend = "backend"
 )
 
 // Overview is the response shape for GET /api/workspaces/{entryId}/overview. Present is
@@ -43,45 +25,23 @@ type Overview struct {
 	Environment string             `json:"environment,omitempty"`
 	Workspace   *OverviewWorkspace `json:"workspace,omitempty"`
 	Projects    []OverviewProject  `json:"projects,omitempty"`
-	Issues      []OverviewIssue    `json:"issues,omitempty"`
 }
 
-// OverviewWorkspace surfaces workspace-level identity and the bare backend
-// kinds selected at workspace scope. The kind map only includes domains
-// that have a backend chosen — missing keys mean "not configured at
-// workspace scope".
+// OverviewWorkspace surfaces workspace-level identity and declared environments.
 type OverviewWorkspace struct {
-	ID                 string            `json:"id,omitempty"`
-	Name               string            `json:"name,omitempty"`
-	ManifestVersion    int               `json:"manifestVersion"`
-	DefaultEnvironment string            `json:"defaultEnvironment,omitempty"`
-	Environments       []string          `json:"environments,omitempty"`
-	Domains            map[string]string `json:"domains,omitempty"`
+	ID                 string   `json:"id,omitempty"`
+	Name               string   `json:"name,omitempty"`
+	ManifestVersion    int      `json:"manifestVersion"`
+	DefaultEnvironment string   `json:"defaultEnvironment,omitempty"`
+	Environments       []string `json:"environments,omitempty"`
 }
 
-// OverviewProject is one entry in manifest.projects[], plus per-project
-// issues. Domains carries the resolved per-project backend kinds (workspace
-// default merged with per-project overrides) so the UI can render the
-// effective state without duplicating selector logic.
+// OverviewProject is one entry in manifest.projects[].
 type OverviewProject struct {
-	Name        string            `json:"name"`
-	RelativeDir string            `json:"relativeDir"`
-	Kind        string            `json:"kind"`
-	Toolchain   string            `json:"toolchain,omitempty"`
-	Domains     map[string]string `json:"domains,omitempty"`
-	Issues      []OverviewIssue   `json:"issues,omitempty"`
-}
-
-// OverviewIssue is one "missing configuration" finding. Message is a short
-// English fallback; the dashboard maps (domain, severity) to localized
-// strings via i18n.
-type OverviewIssue struct {
-	Domain   string `json:"domain"`
-	Severity string `json:"severity"`
-	Message  string `json:"message"`
-	Reason   string `json:"reason,omitempty"`
-	Backend  string `json:"backend,omitempty"`
-	Section  string `json:"section,omitempty"`
+	Name        string `json:"name"`
+	RelativeDir string `json:"relativeDir"`
+	Kind        string `json:"kind"`
+	Toolchain   string `json:"toolchain,omitempty"`
 }
 
 // BuildOverview reads the manifest at root and produces the Overview
@@ -113,17 +73,8 @@ func BuildOverview(root string, environments ...string) (Overview, error) {
 		Projects:    make([]OverviewProject, 0, len(m.Projects)),
 	}
 
-	if m.Env == nil {
-		ov.Issues = append(ov.Issues, OverviewIssue{
-			Domain:   IssueDomainEnv,
-			Severity: IssueSeverityMissing,
-			Message:  "workspace env backend is not selected",
-			Reason:   IssueReasonBackend,
-		})
-	}
-
 	for i := range m.Projects {
-		ov.Projects = append(ov.Projects, buildProject(m, &m.Projects[i]))
+		ov.Projects = append(ov.Projects, buildProject(&m.Projects[i]))
 	}
 	return ov, nil
 }
@@ -136,58 +87,21 @@ func buildWorkspaceSummary(m *Manifest) *OverviewWorkspace {
 	}
 	s.DefaultEnvironment = "dev"
 	s.Environments = EnvironmentNames(m)
-	if m.Env != nil {
-		domains := map[string]string{}
-		if m.Env != nil {
-			domains[IssueDomainEnv] = EnvBackend(m)
-		}
-		if len(domains) > 0 {
-			s.Domains = domains
-		}
-	}
 	return s
 }
 
-func buildProject(m *Manifest, p *ManifestProject) OverviewProject {
-	kind := projectKindFromDir(p.RelativeDir)
-	out := OverviewProject{
+func buildProject(p *ManifestProject) OverviewProject {
+	return OverviewProject{
 		Name:        p.Name,
 		RelativeDir: p.RelativeDir,
-		Kind:        kind,
+		Kind:        ProjectKindFromDir(p.RelativeDir),
 		Toolchain:   p.Toolchain,
-		Domains:     projectResolvedDomains(m, p),
 	}
-
-	return out
 }
 
-func projectResolvedDomains(m *Manifest, p *ManifestProject) map[string]string {
-	out := map[string]string{}
-	if env := EnvBackend(m); env != "" {
-		out[IssueDomainEnv] = env
-	}
-	if len(out) == 0 {
-		return nil
-	}
-	// Stable order for snapshot-friendly callers; map iteration is random.
-	keys := make([]string, 0, len(out))
-	for k := range out {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	ordered := make(map[string]string, len(out))
-	for _, k := range keys {
-		ordered[k] = out[k]
-	}
-	return ordered
-}
-
-// projectKindFromDir maps the manifest's RelativeDir to a coarse "app /
-// service / package" label. Anything outside the hard-wired roots
-// (apps/services/packages) falls through to "app" — workspaces only carry
-// projects under those three trees, so the fallback is a defensive default
-// for hand-written manifests rather than an expected path.
-func projectKindFromDir(relativeDir string) string {
+// ProjectKindFromDir maps a manifest RelativeDir to a coarse "app /
+// service / package" label.
+func ProjectKindFromDir(relativeDir string) string {
 	dir := strings.TrimSpace(relativeDir)
 	dir = strings.TrimPrefix(dir, "./")
 	switch {

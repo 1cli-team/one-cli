@@ -30,11 +30,6 @@ func (p *Plugin) BindWorkspace(ctx context.Context, input environment.BindWorksp
 		return nil, err
 	}
 	defer unlock()
-	unlockManifest, err := fsutil.WorkspaceLock(ctx, projectRoot, "manifest")
-	if err != nil {
-		return nil, err
-	}
-	defer unlockManifest()
 	checkRevision := func() error {
 		if input.Revision == "" {
 			return nil
@@ -50,18 +45,30 @@ func (p *Plugin) BindWorkspace(ctx context.Context, input environment.BindWorksp
 		}
 		return nil
 	}
-	if err := checkRevision(); err != nil {
-		return nil, err
-	}
-	// Re-read after locking: another explicit binding may have completed.
-	config, err := remote.LoadWorkspaceConfig(projectRoot)
+	// Hold the manifest lock only around local reads/writes, never across remote
+	// Infisical HTTP requests. remote.Init re-acquires it before publishing.
+	var config *remote.WorkspaceConfig
+	err = func() error {
+		unlockManifest, lockErr := fsutil.WorkspaceLock(ctx, projectRoot, "manifest")
+		if lockErr != nil {
+			return lockErr
+		}
+		defer unlockManifest()
+		if err := checkRevision(); err != nil {
+			return err
+		}
+		// Re-read after locking: another explicit binding may have completed.
+		var loadErr error
+		config, loadErr = remote.LoadWorkspaceConfig(projectRoot)
+		return loadErr
+	}()
 	if err != nil {
 		return nil, err
 	}
 	projectID := strings.TrimSpace(input.ProjectID)
 	if projectID == "" && config != nil && strings.TrimSpace(config.ProjectID) != "" {
 		return &environment.WorkspaceBindingResult{
-			Schema: "one-cli/env-bind/v1", BindingResult: environment.BindingResult{ProjectID: config.ProjectID, ProjectName: config.ProjectName},
+			Schema: "one-cli/env-bind/v1", BindingResult: environment.BindingResult{ProjectID: config.ProjectID},
 			Environments: config.Environments, WrittenTo: workspace.ManifestPath(projectRoot),
 		}, nil
 	}
@@ -85,7 +92,6 @@ func (p *Plugin) BindWorkspace(ctx context.Context, input environment.BindWorksp
 		if !contains(initInput.Environments, "dev") {
 			return nil, i18n.Errorf("manifest.dev_required")
 		}
-		initInput.ProjectVerified = true
 	}
 	result, err := remote.Init(ctx, projectRoot, initInput)
 	if err != nil {

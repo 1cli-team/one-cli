@@ -1,7 +1,6 @@
 package template
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"sort"
@@ -61,8 +60,8 @@ func (r *ListResult) RenderTTY(w io.Writer) {
 
 // List returns the registry payload ready to emit. It does not consult
 // any flags — the caller decides JSON vs TTY rendering.
-func List(ctx context.Context) (*ListResult, error) {
-	registry, err := Fetch(ctx, "")
+func List() (*ListResult, error) {
+	registry, err := Fetch()
 	if err != nil {
 		return nil, err
 	}

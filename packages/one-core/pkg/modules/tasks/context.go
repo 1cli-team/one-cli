@@ -14,15 +14,14 @@ import (
 )
 
 type environmentSession struct {
-	env       []string
 	snapshots map[string]map[string]string
 	uncached  map[string]bool
 }
 
 // Batch-load an immutable invocation snapshot. Values never enter a task plan,
 // a temporary config, a plugin or a cache. Even an empty snapshot bypasses freshness.
-func (s Service) prepareEnvironment(ctx context.Context, w execution.Workspace, p *Plan, base []string) (*environmentSession, error) {
-	session := &environmentSession{env: base, snapshots: map[string]map[string]string{}, uncached: map[string]bool{}}
+func (s Service) prepareEnvironment(ctx context.Context, w execution.Workspace, p *Plan) (*environmentSession, error) {
+	session := &environmentSession{snapshots: map[string]map[string]string{}, uncached: map[string]bool{}}
 	projectDirs := map[string]string{}
 	dirs := []string{}
 	for _, task := range p.Tasks {
@@ -30,7 +29,7 @@ func (s Service) prepareEnvironment(ctx context.Context, w execution.Workspace, 
 			continue
 		}
 		project, _ := w.Project(task.Project)
-		if !workspace.EnvironmentEnabled(w.Manifest(), project.RelativeDir) {
+		if !workspace.EnvironmentEnabled(w.Manifest()) {
 			continue
 		}
 		projectDirs[task.Project] = project.RelativeDir

@@ -77,14 +77,6 @@ func NewRegistry(loaders ...Loader) (*Registry, error) {
 	return &Registry{loaders: copyOfLoaders}, nil
 }
 
-func MustRegistry(loaders ...Loader) *Registry {
-	registry, err := NewRegistry(loaders...)
-	if err != nil {
-		panic(err)
-	}
-	return registry
-}
-
 // Find returns the loader with the given ID, or nil if it is not part of this
 // registry. Missing loaders never trigger a fallback.
 func (r *Registry) Find(id string) Loader {

@@ -19,7 +19,6 @@ const (
 type Preferences struct {
 	Version  int    `json:"version"`
 	Locale   string `json:"locale"`
-	TaskUI   string `json:"taskUI,omitempty"`
 	Theme    string `json:"theme,omitempty"`
 	original map[string]string
 }
@@ -48,13 +47,10 @@ func Load() (*Preferences, error) {
 	if err != nil {
 		return nil, err
 	}
-	rawLocale, rawTaskUI, rawTheme := fields["locale"], fields["taskUI"], fields["theme"]
-	locale, taskUI, theme := rawLocale, rawTaskUI, rawTheme
+	rawLocale, rawTheme := fields["locale"], fields["theme"]
+	locale, theme := rawLocale, rawTheme
 	if !IsValidLocale(locale) {
 		locale = LocaleAuto
-	}
-	if taskUI != "tui" && taskUI != "stream" {
-		taskUI = ""
 	}
 	if !IsValidTheme(theme) {
 		theme = ""
@@ -62,8 +58,8 @@ func Load() (*Preferences, error) {
 	// Preserve the raw database values in original so invalid stored entries
 	// are rewritten when normalized back to defaults and saved.
 	return &Preferences{
-		Version: SchemaVersion, Locale: locale, TaskUI: taskUI, Theme: theme,
-		original: map[string]string{"locale": rawLocale, "taskUI": rawTaskUI, "theme": rawTheme},
+		Version: SchemaVersion, Locale: locale, Theme: theme,
+		original: map[string]string{"locale": rawLocale, "theme": rawTheme},
 	}, nil
 }
 func Save(p *Preferences) error {
@@ -73,14 +69,11 @@ func Save(p *Preferences) error {
 	if !IsValidLocale(p.Locale) {
 		return i18n.Errorf("preferences.locale_invalid")
 	}
-	if p.TaskUI != "" && p.TaskUI != "tui" && p.TaskUI != "stream" {
-		return i18n.Errorf("preferences.task_ui_invalid")
-	}
 	if !IsValidTheme(p.Theme) {
 		return i18n.Errorf("preferences.theme_invalid")
 	}
 	ctx := context.Background()
-	fields := map[string]string{"locale": p.Locale, "taskUI": p.TaskUI, "theme": p.Theme}
+	fields := map[string]string{"locale": p.Locale, "theme": p.Theme}
 	err := localdb.WithDB(ctx, func(db *sql.DB) error {
 		return localdb.Transaction(ctx, db, func(tx *sql.Tx) error {
 			for key, value := range fields {

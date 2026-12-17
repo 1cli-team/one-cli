@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
 	"github.com/torchstellar-team/one-cli/packages/cli/internal/lifecycle"
 	"github.com/torchstellar-team/one-cli/packages/cli/internal/plugins/infisical"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
@@ -49,7 +50,7 @@ func TestApplicationPluginIsolation(t *testing.T) {
 		if err := i18n.Init(locale); err != nil {
 			t.Fatal(err)
 		}
-		i18n.RefreshTree(full.root)
+		i18ncobra.RefreshTree(full.root)
 		command, _, err := full.root.Find([]string{"login"})
 		if err != nil || command.Short != i18n.T("auth.login.short") {
 			t.Fatalf("plugin locale was not refreshed: %s", locale)

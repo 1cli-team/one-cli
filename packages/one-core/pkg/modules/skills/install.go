@@ -207,12 +207,7 @@ func decodeLock(raw []byte, path string) (*projectLock, error) {
 
 func sameSource(entry lockEntry, source string) bool {
 	if source == "" {
-		if entry.SourceType == "github" {
-			return entry.Source == oneSource
-		}
-		// Preserve old local-source locks and team edits when adding projects.
-		// Updating an existing copy requires an explicit command.
-		return entry.SourceType == "local" && (strings.HasPrefix(filepath.ToSlash(entry.Source), "./.one/skill-sources/") || entry.Source == "./packages/agent-skills" || entry.Source == "./.agents/skills")
+		return entry.SourceType == "github" && entry.Source == oneSource
 	}
 	return entry.SourceType == "github" && entry.Source == sourceRepo(source)
 }

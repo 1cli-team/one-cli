@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/terminalui"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/terminalui"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/userdirs"
 )
 
@@ -17,8 +17,6 @@ type createResult struct {
 	ProjectName    string   `json:"project_name"`
 	CreatedPath    string   `json:"created_path"`
 	CreatedInPlace bool     `json:"created_in_place"`
-	PackageManager string   `json:"package_manager"`
-	SecretsBackend string   `json:"secrets_backend,omitempty"`
 	DevEnabled     bool     `json:"dev_enabled"`
 	Warnings       []string `json:"warnings,omitempty"`
 	displayPath    string
@@ -33,17 +31,10 @@ func (r *createResult) RenderTTY(w io.Writer) {
 	ui.Header("one create")
 	ui.Success(i18n.Tf("create.success", r.ProjectName))
 	ui.Blank()
-	fields := []terminalui.Field{{Label: i18n.T("create.location"), Value: compactHomePath(r.CreatedPath)}}
-	if r.PackageManager != "" {
-		fields = append(fields, terminalui.Field{Label: i18n.T("create.package_manager"), Value: r.PackageManager})
-	}
-	if r.SecretsBackend == "" {
-		fields = append(fields, terminalui.Field{Label: i18n.T("create.env_source"), Value: i18n.T("create.env_local")})
-	} else {
-		fields = append(fields, terminalui.Field{Label: i18n.T("create.env_source"), Value: r.SecretsBackend})
-	}
-	if r.DevEnabled {
-		fields = append(fields, terminalui.Field{Label: i18n.T("create.dev_enabled"), Value: "one dev"})
+	fields := []terminalui.Field{
+		{Label: i18n.T("create.location"), Value: compactHomePath(r.CreatedPath)},
+		{Label: i18n.T("create.env_source"), Value: i18n.T("create.env_local")},
+		{Label: i18n.T("create.dev_enabled"), Value: "one dev"},
 	}
 	ui.Fields(fields...)
 	if len(r.Warnings) > 0 {

@@ -11,15 +11,11 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 tmp
-.astro/
 
 # Go
 bin/
 go-dist/
 *.out
-
-# seo-cli local state
-.seo/
 
 # Templates and skills embedded by Go; generated with mise run sync-bundled.
 # The Dashboard bundle is built into services/dashboard/dist.
@@ -30,28 +26,11 @@ packages/one-core/internal/resources/bundled/_skills/
 # go-task
 .task/
 
-# npm postinstall download landing zone
-bin-go/
-
 # Claude Code local worktrees / per-session state
 .claude/
 
-# SEO agent local state and generated artifacts
+# Local secrets
 .secrets/
-.seo/config.json
-.seo/cache/
-.seo/blog-drafts/
-.seo/skills/
-.seo/patches/
-# Legacy mise build resources from older checkouts; no longer used or embedded.
-/packages/cli/internal/adapters/runtime/mise/assets/
-/packages/one-core/internal/adapters/runtime/mise/assets/
-
-# Legacy Dashboard output copied during the core directory migration.
-/packages/one-core/internal/resources/bundled/_web/
-
-# mise task artifacts
-.cache/mise-task-artifacts/
 
 # Local template development; generated projects resolve their own workspace lock.
 /packages/templates/**/pnpm-lock.yaml
@@ -60,12 +39,6 @@ bin-go/
 /.one/
 /.cache
 
-# Local package-manager cache and previous desktop builds
+# Local package-manager cache and Dashboard bundle
 .pnpm-store/
-/desktop-dist/
-/services/desktop-main/dist/
-/packages/desktop-preload/dist/
-/services/desktop-main/build/
-/services/desktop-main/build-config.json
-/services/desktop-main/resources/
 /services/dashboard/dist/

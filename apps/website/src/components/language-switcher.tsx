@@ -5,28 +5,18 @@ import { Check, Languages } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { htmlLang, localeLabels, locales, type Locale } from "@/i18n";
 
-export function LanguageSwitcher({
-	lang,
-	variant = "light",
-}: {
-	lang: Locale;
-	variant?: "light" | "dark";
-}) {
+export function LanguageSwitcher({ lang }: { lang: Locale }) {
 	const pathname = usePathname();
 	const label = lang === "zh" ? "切换语言" : "Change language";
 
 	return (
 		<Menu.Root key={pathname} modal={false}>
-			<Menu.Trigger
-				className="one-language-trigger"
-				data-variant={variant}
-				aria-label={`${label}: ${localeLabels[lang]}`}
-			>
+			<Menu.Trigger className="one-language-trigger" aria-label={`${label}: ${localeLabels[lang]}`}>
 				<Languages aria-hidden="true" className="size-[18px]" />
 			</Menu.Trigger>
 			<Menu.Portal>
 				<Menu.Positioner align="end" sideOffset={8} className="z-[60]">
-					<Menu.Popup className="one-language-menu" data-variant={variant} aria-label={label}>
+					<Menu.Popup className="one-language-menu" aria-label={label}>
 						{locales.map((locale) => (
 							<Menu.Item
 								key={locale}

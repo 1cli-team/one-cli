@@ -1,19 +1,6 @@
 package infisical
 
-import (
-	"strings"
-
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/secrets"
-)
-
-// SanitizeEnvName uses the shared environment-name contract.
-func SanitizeEnvName(s string) (string, error) { return secrets.ValidateEnvName(s) }
-
-// AssertValidKey validates a secret key against the POSIX env-var pattern.
-// Delegates to internal/secrets — the validation is a cross-backend concern
-// and the canonical implementation lives there. Returns ENV_INVALID_KEY.
-func AssertValidKey(s string) error { return secrets.AssertValidKey(s) }
+import "strings"
 
 // NormalizePath canonicalises a user-supplied Infisical folder path.
 // Always returns a leading slash and no trailing slash (except the root /).
@@ -38,42 +25,33 @@ func NormalizePath(p string) string {
 }
 
 // PathResolution holds the resolved Infisical path for a subproject and the
-// chain of parent paths to inherit from when --inherits is on.
+// chain of parent paths to merge in order.
 type PathResolution struct {
-	Path     string   // e.g. "/services/user-api"
-	Inherits bool     // whether to merge parent folder keys
-	Chain    []string // root → ancestors → self, for merge order
+	Path  string   // e.g. "/services/user-api"
+	Chain []string // root → ancestors → self, for merge order
 }
 
-// ResolveSubprojectPath derives the remote folder from the local project path.
-func ResolveSubprojectPath(sub *workspace.Project) PathResolution {
-	if sub == nil {
+// ResolveSubprojectPath derives the remote folder inheritance chain from a
+// workspace-relative POSIX path (empty for workspace root).
+func ResolveSubprojectPath(relativeDir string) PathResolution {
+	if strings.TrimSpace(relativeDir) == "" {
 		return PathResolution{Path: "/", Chain: []string{"/"}}
 	}
-	path := NormalizePath("/" + sub.RelativeDir)
-	return PathResolution{Path: path, Inherits: true, Chain: pathInheritanceChain("/", path, true)}
+	path := NormalizePath("/" + relativeDir)
+	return PathResolution{Path: path, Chain: pathInheritanceChain(path)}
 }
 
-// pathInheritanceChain returns the merge order for a pull. With inherits
-// turned off the chain is just [path]. With inherits on it starts at the
-// workspace root and walks down each segment so a key at /services
-// overrides /, and a key at /services/user-api overrides /services.
-func pathInheritanceChain(rootPath, path string, inherits bool) []string {
-	rootPath = NormalizePath(rootPath)
+// pathInheritanceChain returns the merge order from "/" down to path so
+// a key at /services overrides /, and /services/user-api overrides /services.
+func pathInheritanceChain(path string) []string {
 	path = NormalizePath(path)
-	if !inherits || path == rootPath {
-		return []string{path}
+	if path == "/" {
+		return []string{"/"}
 	}
-	// Walk from rootPath down to path, accumulating segments.
-	chain := []string{rootPath}
-	rel := strings.TrimPrefix(path, rootPath)
-	rel = strings.TrimPrefix(rel, "/")
-	if rel == "" {
-		return chain
-	}
-	parts := strings.Split(rel, "/")
-	cur := rootPath
-	for _, p := range parts {
+	chain := []string{"/"}
+	rel := strings.TrimPrefix(path, "/")
+	cur := "/"
+	for _, p := range strings.Split(rel, "/") {
 		if p == "" {
 			continue
 		}

@@ -8,29 +8,6 @@
 		"languageZh": "中文",
 		"languageEn": "English"
 	},
-	"topbar": {
-		"workspaces": "主页",
-		"settings": "设置",
-		"profile": "凭据 profile",
-		"sectionsRoot": "配置分区"
-	},
-	"manifestDraft": {
-		"saveButton": "保存更改 · {{count}}",
-		"title": "要把这些修改写入 Manifest 吗？",
-		"description": "这会修改工作区里的 one.manifest.toml。继续前请确认下面的具体差异。",
-		"currentManifest": "当前 Manifest",
-		"updatedManifest": "修改后",
-		"confirm": "保存到 Manifest",
-		"saving": "保存中…",
-		"previewing": "正在生成完整 Manifest 差异…",
-		"previewFailed": "无法生成 Manifest 差异",
-		"discard": "放弃草稿",
-		"saved": "Manifest 修改已保存",
-		"saveFailed": "无法保存 Manifest 修改",
-		"conflict": "草稿打开后 one.manifest.toml 已发生变化。请放弃草稿、检查最新配置后再修改。",
-		"changedFields": "修改字段",
-		"jumpToChange": "定位首处修改"
-	},
 	"environmentSwitcher": {
 		"label": "环境",
 		"dev": "开发",
@@ -41,7 +18,7 @@
 		"workspaceLabel": "Workspace",
 		"loading": "正在加载 Workspace",
 		"retry": "重试",
-		"openProfiles": "打开设置",
+		"openSettings": "打开设置",
 		"overview": {
 			"directory": "本地目录",
 			"modules": "模块数",
@@ -53,10 +30,8 @@
 			"loadFailedTitle": "无法加载工作区",
 			"loadFailedDescription": "无法读取本机工作区注册表。",
 			"retry": "重试",
-			"projectCount": "{{count}} 个模块",
 			"projectCount_one": "{{count}} 个模块",
 			"projectCount_other": "{{count}} 个模块",
-			"projects": "模块",
 			"projects_one": "模块",
 			"projects_other": "模块",
 			"emptyTitle": "尚未登记工作区",
@@ -67,13 +42,7 @@
 			"clearSearch": "清除搜索",
 			"noResults": "没有匹配的工作区",
 			"noResultsDescription": "试试其他名称、路径或 ID，或清除搜索。",
-			"clearFilters": "清除筛选",
 			"resultCount": "找到 {{count}} 个工作区"
-		},
-		"rail": {
-			"title": "工作区",
-			"empty": "执行 one create，或选择“打开工作区”，即可添加到这里。",
-			"loadFailed": "无法加载 Workspace 注册表。"
 		},
 		"status": {
 			"ready": "可用",
@@ -85,7 +54,7 @@
 		},
 		"conflict": {
 			"title": "只读：另一个目录正在使用相同的 Workspace ID",
-			"description": "你仍可查看其中的 模块，但配置操作已禁用，避免复制出来的 Workspace 共享并串用 Profile 绑定。"
+			"description": "你仍可查看其中的模块，但配置操作已禁用，避免复制出来的 Workspace 串用环境变量绑定。"
 		},
 		"state": {
 			"missing": {
@@ -99,10 +68,6 @@
 			"identity-missing": {
 				"title": "Workspace 缺少稳定 ID",
 				"description": "请先在 one.manifest.toml 中补齐 workspace.id，再连接工作区的环境变量存储。"
-			},
-			"identity-conflict": {
-				"title": "Workspace ID 重复",
-				"description": "Workspace 仍可查看，但为了避免 Profile 绑定串用，配置保持只读。"
 			}
 		},
 		"forget": {
@@ -114,7 +79,7 @@
 		},
 		"registryError": {
 			"title": "Workspace 注册表不可用",
-			"description": "One Serve 无法读取本机 Workspace 注册表；模块 文件和凭据 Profile 均未被修改。"
+			"description": "One Dashboard 无法读取本机 Workspace 注册表；模块文件和共享凭据均未被修改。"
 		},
 		"overviewError": {
 			"title": "无法打开 {{name}}",
@@ -147,104 +112,31 @@
 		"reload": "重新加载",
 		"home": "返回首页"
 	},
-	"sections": {
-		"groupLabel": {
-			"env": "环境变量"
-		},
-		"env": {
-			"infisical": {
-				"title": "Infisical",
-				"description": "Universal Auth 凭据 + Infisical site URL（env 域）"
-			}
-		}
-	},
-	"home": {
-		"title": "机器级 profile",
-		"loadFailedTitle": "加载 profile 失败",
-		"loading": "加载中…"
-	},
 	"form": {
 		"cancel": "取消",
 		"close": "关闭",
 		"discardTitle": "放弃未保存的修改？",
 		"discardDescription": "当前修改尚未保存。放弃后将关闭编辑窗口。",
-		"continueEditing": "继续编辑",
-		"save": "保存"
+		"continueEditing": "继续编辑"
 	},
 	"http": {
 		"networkError": "网络请求失败，请检查网络连接。"
 	},
 	"projectInspector": {
-		"workspaceTitle": "模块设置",
-		"projectListLabel": "工作区模块",
-		"selectModule": "切换模块，当前为 {{module}}",
-		"searchModules": "搜索模块名或路径",
-		"noMatchingModules": "没有找到匹配的模块。",
-		"empty": "这个工作区还没有模块。",
-		"loadFailed": "无法加载模块配置",
-		"retry": "重试",
-		"manifestReadOnly": "Manifest · 只读",
-		"manifestDraft": "Manifest 草稿",
-		"unsavedChangesTitle": "放弃未保存的修改？",
-		"unsavedChanges": "当前修改尚未保存。要放弃修改并继续吗？",
-		"discardAndContinue": "放弃并继续",
-		"general": {
-			"path": "模块路径",
-			"metadata": "模块信息"
-		}
+		"manifestReadOnly": "Manifest · 只读"
 	},
 	"secrets": {
-		"title": "Infisical 密钥",
 		"unavailableTitle": "远端密钥尚未启用",
 		"unavailableDescription": "绑定存放项目后即可管理环境变量。",
-		"scope": "密钥作用域",
-		"workspaceScope": "Workspace 共享",
-		"add": "新增密钥",
-		"key": "Key",
-		"value": "值",
-		"actions": "操作",
-		"empty": "当前作用域还没有直接定义的密钥。",
+		"loginRequired": "登录 Infisical 后即可查看和管理环境变量。",
+		"scope": "目录",
 		"emptyValue": "空值",
 		"retry": "重试",
-		"reveal": "显示原文",
-		"hide": "隐藏原文",
-		"copy": "复制值",
-		"edit": "修改密钥",
-		"delete": "删除密钥",
-		"createTitle": "新增 Infisical 密钥",
-		"editTitle": "修改 Infisical 密钥",
 		"editorDescription": "密钥值会直接发送到 Infisical，不会写入 Manifest。",
-		"save": "保存密钥",
-		"created": "密钥已创建",
-		"updated": "密钥已更新",
 		"deleted": "密钥已删除",
-		"saveFailed": "无法保存密钥",
-		"revealFailed": "无法读取密钥原文",
-		"deleteFailed": "无法删除密钥",
-		"deleteTitle": "删除 {{key}}？",
-		"deleteDescription": "这会从当前 Infisical 环境和 folder 中移除该值，无法在这里撤销。",
-		"deleteConfirmation": "输入 {{key}} 确认删除",
-		"notConfiguredTitle": "尚未配置环境变量存储",
-		"notConfiguredHint": "绑定存放项目后即可添加环境变量。",
-		"connectStorage": "连接 Infisical 项目",
-		"search": "搜索密钥名称",
-		"noMatches": "没有匹配的密钥",
-		"scopeHint": "此处的修改会直接保存到 Infisical。",
-		"loadError": "无法加载密钥",
-		"more": "{{key}} 的更多操作",
-		"initializing": "正在创建存储项目…",
-		"invalidKey": "变量名只能包含字母、数字和下划线，并以字母或下划线开头，例如 API_TOKEN。",
-		"storageCreated": "已创建 Infisical 项目：{{name}}",
-		"storageRenamed": "名称 {{requested}} 已被占用，已创建 Infisical 项目：{{name}}",
-		"loading": "正在加载密钥…"
-	},
-	"project": {
-		"fields": {
-			"environment": "部署环境"
-		}
+		"invalidKey": "变量名只能包含字母、数字和下划线，并以字母或下划线开头，例如 API_TOKEN。"
 	},
 	"session": {
-		"description": "One Dashboard 与 CLI 共用 Infisical 登录",
 		"loading": "正在加载…",
 		"organization": "组织",
 		"logout": "退出登录",
@@ -257,13 +149,9 @@
 		"custom": "使用自定义实例",
 		"site": "实例地址",
 		"language": "显示语言",
-		"unavailable": "登录状态暂不可用",
-		"settingsHint": "管理已连接的账号与界面偏好。",
 		"connected": "已连接",
 		"account": "账号",
-		"languageHint": "选择显示语言，或跟随系统设置。",
 		"theme": "外观主题",
-		"themeHint": "选择浅色或深色主题，偏好会保存在当前浏览器中。",
 		"themeLight": "浅色",
 		"themeDark": "深色",
 		"accountConnection": "账号连接",
@@ -279,9 +167,7 @@
 		"project": "存放项目",
 		"selectProject": "选择存放项目",
 		"environment": "浏览环境",
-		"parent": "上级目录",
 		"refresh": "刷新",
-		"folders": "目录",
 		"rootFolder": "根目录",
 		"expandFolder": "展开 {{name}}",
 		"collapseFolder": "收起 {{name}}",
@@ -305,16 +191,12 @@
 		"copied": "已复制变量值",
 		"saved": "变量已保存",
 		"folderCreated": "文件夹已创建",
-		"noFolders": "暂无子文件夹",
 		"count_one": "{{count}} 个变量",
 		"count_other": "{{count}} 个变量",
 		"more": "{{key}} 的更多操作",
 		"noMatches": "没有匹配的变量",
-		"noMatchesHint": "尝试其他名称，或清除搜索条件。",
-		"emptyHint": "添加变量，让多个项目共享使用。",
 		"preparing": "正在准备共享凭据…",
-		"preparationFailed": "已登录，但共享凭据准备失败。",
-		"description": "管理多个工作区共用的凭据，按目录和环境查找变量"
+		"preparationFailed": "已登录，但共享凭据准备失败。"
 	},
 	"projectCreate": {
 		"title": "新建模块",
@@ -443,14 +325,10 @@
 		"installSkills": "安装开发 skills",
 		"skillsHint": "安装 One 用法和技术栈指导。业务 skills 由用户另行手动安装。"
 	},
-	"appMenu": {
-		"label": "One CLI 导航菜单"
-	},
 	"binding": {
 		"storageProject": "存放项目",
 		"workspaceTitle": "绑定存放项目",
 		"change": "更换存放项目",
-		"unbound": "尚未绑定 Infisical",
 		"method": "绑定方式",
 		"automatic": "自动创建",
 		"existing": "选择已有项目",
@@ -460,7 +338,6 @@
 		"organizationRequired": "请选择组织并重新登录",
 		"devRequired": "用于工作区的 Infisical 项目必须包含 dev 环境。",
 		"noProjects": "暂无可用项目，可切换到自动创建。",
-		"pendingDraft": "此工作区有未保存的配置，请先保存或放弃，再绑定项目。",
 		"conflict": "工作区配置已发生变化。请刷新并核对绑定目标后重试。",
 		"success": "已绑定到项目 {{name}}",
 		"binding": "正在绑定…",

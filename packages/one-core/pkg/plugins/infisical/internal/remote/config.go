@@ -1,7 +1,6 @@
 package infisical
 
 import (
-	"encoding/json"
 	"strings"
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
@@ -16,9 +15,6 @@ const DefaultSiteURL = "https://app.infisical.com"
 // DefaultEnvironment is the canonical first environment every workspace
 // gets.
 const DefaultEnvironment = "dev"
-
-// DefaultEnvironments matches the default Infisical project slugs.
-var DefaultEnvironments = []string{"dev", "staging", "prod"}
 
 // WorkspaceConfig holds the remote binding and transient remote display metadata.
 type WorkspaceConfig struct {
@@ -36,11 +32,6 @@ func (c *WorkspaceConfig) SiteURLOrDefault() string {
 	}
 	return c.SiteURL
 }
-
-// DefaultEnvOrFallback is fixed; --env selects a different environment per operation.
-func (c *WorkspaceConfig) DefaultEnvOrFallback() string { return "dev" }
-
-func (c *WorkspaceConfig) RootPathOrDefault() string { return "/" }
 
 // LoadWorkspaceConfig reads the workspace's Infisical config from the
 // manifest. Returns nil config (no error) when no env backend is selected
@@ -112,9 +103,4 @@ func RequireWorkspaceConfig(projectRoot string) (*WorkspaceConfig, error) {
 			i18n.T("infisical.binding_missing"))
 	}
 	return cfg, nil
-}
-
-// EncodeManifestConfig contains only persisted binding fields.
-func EncodeManifestConfig(cfg *WorkspaceConfig) (json.RawMessage, error) {
-	return json.Marshal(workspace.EnvironmentConfig{SiteURL: cfg.SiteURL, ProjectID: cfg.ProjectID, Environments: cfg.Environments})
 }

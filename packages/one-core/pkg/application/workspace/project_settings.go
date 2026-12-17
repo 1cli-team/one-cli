@@ -30,9 +30,8 @@ type ProjectSettingsProject struct {
 }
 
 type ProjectEnvironmentSettings struct {
-	Backend  string `json:"backend,omitempty"`
-	Path     string `json:"path,omitempty"`
-	Inherits bool   `json:"inherits"`
+	Backend string `json:"backend,omitempty"`
+	Path    string `json:"path,omitempty"`
 }
 
 // ProjectSettings returns manifest-owned project and environment metadata.
@@ -56,9 +55,8 @@ func (s *Service) ProjectSettings(
 	environments, defaultEnvironment := projectEnvironments(manifest)
 
 	env := ProjectEnvironmentSettings{
-		Backend:  strings.TrimSpace(workspacecore.EnvBackend(manifest)),
-		Inherits: true,
-		Path:     "/" + project.RelativeDir,
+		Backend: strings.TrimSpace(workspacecore.EnvBackend(manifest)),
+		Path:    "/" + project.RelativeDir,
 	}
 	return ProjectSettings{
 		Schema:      ProjectSettingsSchema,
@@ -68,24 +66,12 @@ func (s *Service) ProjectSettings(
 		Project: ProjectSettingsProject{
 			Name:                  project.Name,
 			RelativeDir:           project.RelativeDir,
-			Kind:                  projectKind(project.RelativeDir),
+			Kind:                  workspacecore.ProjectKindFromDir(project.RelativeDir),
 			DefaultEnvironment:    defaultEnvironment,
 			AvailableEnvironments: environments,
 			Environment:           env,
 		},
 	}, nil
-}
-
-func projectKind(relativeDir string) string {
-	dir := strings.TrimPrefix(strings.TrimSpace(relativeDir), "./")
-	switch {
-	case dir == "services" || strings.HasPrefix(dir, "services/"):
-		return workspacecore.ProjectKindService
-	case dir == "packages" || strings.HasPrefix(dir, "packages/"):
-		return workspacecore.ProjectKindPackage
-	default:
-		return workspacecore.ProjectKindApp
-	}
 }
 
 func projectEnvironments(manifest *workspacecore.Manifest) ([]string, string) {

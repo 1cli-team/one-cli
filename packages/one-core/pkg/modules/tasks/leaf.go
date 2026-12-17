@@ -56,8 +56,6 @@ func RunProcessLeaf(ctx context.Context, id string, in io.Reader, out, errOut io
 		}
 		return nil
 	}
-	ctx, stop := process.SignalContext(ctx)
-	defer stop()
 	if !spec.Force && fresh(spec.Task) {
 		fmtErr := report("cached", 0)
 		if fmtErr == nil {

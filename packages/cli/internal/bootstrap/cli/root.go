@@ -3,10 +3,15 @@
 package cli
 
 import (
+	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/helpui"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
 	"github.com/torchstellar-team/one-cli/packages/cli/internal/lifecycle"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/output"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/prompt"
 	addcmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/add"
 	createcmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/create"
 	execcmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/exec"
@@ -22,10 +27,9 @@ import (
 	upgradecmd "github.com/torchstellar-team/one-cli/packages/cli/internal/transport/cobra/upgrade"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/bootstrap"
 	skillsmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/skills"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/helpui"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins"
+	"github.com/torchstellar-team/one-cli/services/dashboard"
 )
 
 type Application struct {
@@ -38,14 +42,21 @@ type Application struct {
 // making network requests. An empty plugin list is a valid core-only CLI.
 // Application owns a single invocation; construct a fresh instance for each run.
 func NewApplication(installed ...plugins.Plugin) (*Application, error) {
-	deps, err := bootstrap.ComposePlugins(installed...)
+	deps, err := bootstrap.ComposePluginsWithOptions(bootstrap.ComposeOptions{
+		RuntimeOut:     os.Stderr,
+		SkillsProgress: prompt.ReportProgress,
+	}, installed...)
 	if err != nil {
 		return nil, err
 	}
 	var hooks []lifecycle.Plugin
+	var dashboardPlugins []dashboard.Plugin
 	for _, plugin := range installed {
 		if cliPlugin, ok := plugin.(lifecycle.Plugin); ok {
 			hooks = append(hooks, cliPlugin)
+		}
+		if dashPlugin, ok := plugin.(dashboard.Plugin); ok {
+			dashboardPlugins = append(dashboardPlugins, dashPlugin)
 		}
 	}
 	phases, err := lifecycle.New(hooks...)
@@ -67,18 +78,18 @@ func NewApplication(installed ...plugins.Plugin) (*Application, error) {
 		hookscmd.Commands(deps.Runtime),
 		execcmd.Commands(deps.Loaders, deps.Runtime, deps.Global),
 		runcmd.Commands(deps.Loaders, deps.Runtime),
-		servecmd.Commands(deps),
+		servecmd.Commands(deps, dashboardPlugins...),
 		templatescmd.Commands(),
 	}
 	for _, commands := range groups {
 		root.AddCommand(commands...)
 	}
-	i18n.MarkShort(root, "root.short")
+	i18ncobra.MarkShort(root, "root.short")
 	root.SetVersionTemplate("{{.Version}}\n")
 	root.SetHelpFunc(helpui.Render)
-	root.SetFlagErrorFunc(i18n.FlagError)
+	root.SetFlagErrorFunc(i18ncobra.FlagError)
 	root.PersistentFlags().StringP("output", "o", "", i18n.T("common.flag.output"))
-	i18n.MarkFlagUsage(root, "output", "common.flag.output")
+	i18ncobra.MarkFlagUsage(root, "output", "common.flag.output")
 	if err := phases.Register(lifecycle.Host{Root: root, Dependencies: deps}); err != nil {
 		return nil, err
 	}
@@ -113,17 +124,6 @@ var helpFlags = map[string]struct{}{
 	"-h":     {},
 	"--help": {},
 	"help":   {},
-}
-
-// shouldRenderRootHelp reports whether `args` should bypass cobra and
-// render the curated rootHelp text. Returns true for root help requests.
-// A bare invocation is handled earlier: it renders a workspace summary
-// inside a workspace and this help outside one.
-//
-// Returns false for help on a subcommand (`one env --help`,
-// `one help create`) so cobra's per-subcommand help template runs.
-func shouldRenderRootHelp(args []string) bool {
-	return shouldRenderHelp(args, isKnownSubcommand)
 }
 
 func shouldRenderHelp(args []string, known func(string) bool) bool {
@@ -197,11 +197,6 @@ func firstPositional(args []string) (string, bool) {
 	return "", false
 }
 
-// isKnownSubcommand reports whether name is registered on the root cobra
-// command. We inspect the explicitly assembled rootCmd.Commands() collection
-// so this validation never maintains a second command-name list.
-func isKnownSubcommand(name string) bool { return knownSubcommand(RootCmd(), name) }
-
 func knownSubcommand(root *cobra.Command, name string) bool {
 	for _, c := range root.Commands() {
 		if c.Name() == name {
@@ -221,7 +216,7 @@ func knownSubcommand(root *cobra.Command, name string) bool {
 //  2. ModeAuto — TTY auto-detect at decision time (pipe → JSON, terminal → text)
 //
 // We scan os.Args manually because subcommand arg validation can call
-// output.IsJSON() before cobra has parsed the flag set.
+// output.IsStructured() before cobra has parsed the flag set.
 func detectOutputMode(args []string) {
 	mode := output.ModeAuto
 	if v := scanOutputValue(args); v != "" {
@@ -276,7 +271,6 @@ func scanOutputValue(args []string) string {
 	return ""
 }
 
-// (Previously: the rootHelp constant. The curated help text now lives
-// in internal/platform/i18n/locales/{en-US,zh-CN}.json under the "root.help"
-// key. Edit the JSON, not Go. The text is rendered via i18n.T at
-// runtime in Execute().)
+// Curated root help text lives in
+// packages/one-core/pkg/platform/i18n/locales/{en-US,zh-CN}.json under the
+// "root.help" key and is rendered via i18n.T at runtime.

@@ -5,11 +5,11 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/output"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/prompt"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/mirror"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/process"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/prompt"
 )
 
 type result struct {
@@ -40,7 +40,7 @@ func sourceKeys(group string) []string {
 }
 
 func Command() *cobra.Command {
-	cmd := &cobra.Command{Use: "mirror", Args: i18n.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+	cmd := &cobra.Command{Use: "mirror", Args: i18ncobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		if !output.CanPrompt() {
 			return emitStatus("", false)
 		}
@@ -57,17 +57,17 @@ func Command() *cobra.Command {
 		}
 		return pick(cmd, choice)
 	}}
-	i18n.MarkShort(cmd, "mirror.short")
-	i18n.MarkLong(cmd, "mirror.long")
+	i18ncobra.MarkShort(cmd, "mirror.short")
+	i18ncobra.MarkLong(cmd, "mirror.long")
 	cmd.Example = "  one mirror env use huawei\n  one mirror tools use gh-proxy\n  one mirror status\n  one mirror test\n  one mirror env reset"
 	for _, group := range groups("") {
-		groupCmd := &cobra.Command{Use: group, Args: i18n.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		groupCmd := &cobra.Command{Use: group, Args: i18ncobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 			if !output.CanPrompt() {
 				return emitStatus(group, false)
 			}
 			return pick(cmd, group)
 		}}
-		i18n.MarkShort(groupCmd, "mirror.group."+group)
+		i18ncobra.MarkShort(groupCmd, "mirror.group."+group)
 		groupCmd.AddCommand(actions(group)...)
 		cmd.AddCommand(groupCmd)
 	}
@@ -91,7 +91,7 @@ func pick(cmd *cobra.Command, group string) error {
 }
 
 func actions(group string) []*cobra.Command {
-	list := &cobra.Command{Use: "list", Args: i18n.NoArgs, RunE: func(_ *cobra.Command, _ []string) error {
+	list := &cobra.Command{Use: "list", Args: i18ncobra.NoArgs, RunE: func(_ *cobra.Command, _ []string) error {
 		path, err := mirror.Path()
 		if err != nil {
 			return err
@@ -103,9 +103,9 @@ func actions(group string) []*cobra.Command {
 		output.Emit(&result{Schema: "one-cli/mirror/v2", Action: "list", Group: group, ConfigPath: path, Presets: presets})
 		return nil
 	}}
-	i18n.MarkShort(list, "mirror.list.short")
-	status := &cobra.Command{Use: "status", Args: i18n.NoArgs, RunE: func(_ *cobra.Command, _ []string) error { return emitStatus(group, false) }}
-	i18n.MarkShort(status, "mirror.status.short")
+	i18ncobra.MarkShort(list, "mirror.list.short")
+	status := &cobra.Command{Use: "status", Args: i18ncobra.NoArgs, RunE: func(_ *cobra.Command, _ []string) error { return emitStatus(group, false) }}
+	i18ncobra.MarkShort(status, "mirror.status.short")
 	useGroup := group
 	if useGroup == "" {
 		useGroup = mirror.EnvGroup
@@ -115,22 +115,22 @@ func actions(group string) []*cobra.Command {
 		ids = append(ids, p.ID)
 	}
 	var dryRun bool
-	use := &cobra.Command{Use: "use <preset>", Args: i18n.ExactArgs(1), ValidArgs: ids, RunE: func(cmd *cobra.Command, args []string) error {
+	use := &cobra.Command{Use: "use <preset>", Args: i18ncobra.ExactArgs(1), ValidArgs: ids, RunE: func(cmd *cobra.Command, args []string) error {
 		if args[0] == "reset" {
 			return i18n.Errorf("mirror.preset_unknown", args[0])
 		}
 		return apply(cmd, useGroup, args[0], dryRun)
 	}}
-	i18n.MarkShort(use, "mirror.use.short")
+	i18ncobra.MarkShort(use, "mirror.use.short")
 	use.Flags().BoolVar(&dryRun, "dry-run", false, "")
-	i18n.MarkFlagUsage(use, "dry-run", "mirror.flag.dry_run")
+	i18ncobra.MarkFlagUsage(use, "dry-run", "mirror.flag.dry_run")
 	var resetDry bool
-	reset := &cobra.Command{Use: "reset", Args: i18n.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error { return apply(cmd, group, "reset", resetDry) }}
-	i18n.MarkShort(reset, "mirror.reset.short")
+	reset := &cobra.Command{Use: "reset", Args: i18ncobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error { return apply(cmd, group, "reset", resetDry) }}
+	i18ncobra.MarkShort(reset, "mirror.reset.short")
 	reset.Flags().BoolVar(&resetDry, "dry-run", false, "")
-	i18n.MarkFlagUsage(reset, "dry-run", "mirror.flag.dry_run")
+	i18ncobra.MarkFlagUsage(reset, "dry-run", "mirror.flag.dry_run")
 	var timeout time.Duration
-	test := &cobra.Command{Use: "test [preset]", Args: i18n.MaximumNArgs(1), ValidArgs: ids, RunE: func(cmd *cobra.Command, args []string) error {
+	test := &cobra.Command{Use: "test [preset]", Args: i18ncobra.MaximumNArgs(1), ValidArgs: ids, RunE: func(cmd *cobra.Command, args []string) error {
 		id := ""
 		if len(args) > 0 {
 			id = args[0]
@@ -139,8 +139,7 @@ func actions(group string) []*cobra.Command {
 		if err != nil {
 			return err
 		}
-		ctx, stop := process.SignalContext(cmd.Context())
-		defer stop()
+		ctx := cmd.Context()
 		effectiveGroup := group
 		if id != "" && id != "official" && effectiveGroup == "" {
 			effectiveGroup = mirror.EnvGroup
@@ -157,9 +156,9 @@ func actions(group string) []*cobra.Command {
 		}
 		return nil
 	}}
-	i18n.MarkShort(test, "mirror.test.short")
+	i18ncobra.MarkShort(test, "mirror.test.short")
 	test.Flags().DurationVar(&timeout, "timeout", 8*time.Second, "")
-	i18n.MarkFlagUsage(test, "timeout", "mirror.flag.timeout")
+	i18ncobra.MarkFlagUsage(test, "timeout", "mirror.flag.timeout")
 	return []*cobra.Command{list, status, use, reset, test}
 }
 

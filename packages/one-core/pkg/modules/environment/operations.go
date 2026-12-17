@@ -5,9 +5,9 @@ import (
 	"strings"
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/execution"
-	catalog "github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/backend"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/fsutil"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/secrets"
 )
@@ -22,7 +22,6 @@ type GetInput struct {
 func (s *Service) Get(ctx context.Context, input GetInput) (*GetResult, error) {
 	resolution, err := s.resolve(resolveInput{
 		Scope: input.Scope, Requested: input.Environment,
-		Capability: catalog.CapabilityEnvGet, Verb: "get",
 	})
 	if err != nil {
 		return nil, err
@@ -52,7 +51,6 @@ type ListInput struct {
 func (s *Service) List(ctx context.Context, input ListInput) (*ListResult, error) {
 	resolution, err := s.resolve(resolveInput{
 		Scope: input.Scope, Requested: input.Environment,
-		Capability: catalog.CapabilityEnvList, Verb: "list",
 	})
 	if err != nil {
 		return nil, err
@@ -71,6 +69,30 @@ func (s *Service) List(ctx context.Context, input ListInput) (*ListResult, error
 		return nil, err
 	}
 	return provider.List(ctx, root, environment, path)
+}
+
+type ListTreeInput struct {
+	Scope       execution.Scope
+	Environment string
+}
+
+func (s *Service) ListTree(ctx context.Context, input ListTreeInput) (*TreeResult, error) {
+	resolution, err := s.resolve(resolveInput{
+		Scope: input.Scope, Requested: input.Environment,
+	})
+	if err != nil {
+		return nil, err
+	}
+	root := resolution.Workspace.Root()
+	environment := resolution.Scope.Environment()
+	provider, err := s.backend(resolution)
+	if err != nil {
+		return nil, err
+	}
+	if err := provider.Require(root); err != nil {
+		return nil, err
+	}
+	return provider.ListTree(ctx, root, environment)
 }
 
 type PlanSetInput struct {
@@ -93,7 +115,6 @@ type SetPlan struct {
 func (s *Service) PlanSet(input PlanSetInput) (SetPlan, error) {
 	resolved, err := s.resolve(resolveInput{
 		Scope: input.Scope, Requested: input.Environment, AllowUnknown: true,
-		Capability: catalog.CapabilityEnvSet, Verb: "set",
 	})
 	if err != nil {
 		return SetPlan{}, err
@@ -177,8 +198,14 @@ func (s *Service) Set(ctx context.Context, input SetInput) (*SetResult, error) {
 	}
 	createdEnvironment := false
 	if !input.RepositoryReadOnly && environment != "" && !contains(resolution.Declared, environment) {
-		if _, err := workspace.EnsureEnvironment(root, environment); err != nil {
+		unlockManifest, err := fsutil.WorkspaceLock(ctx, root, "manifest")
+		if err != nil {
 			return nil, err
+		}
+		_, ensureErr := workspace.EnsureEnvironment(root, environment)
+		unlockManifest()
+		if ensureErr != nil {
+			return nil, ensureErr
 		}
 		createdEnvironment = true
 	}
@@ -199,7 +226,6 @@ type DeleteInput struct {
 func (s *Service) Delete(ctx context.Context, input DeleteInput) (*DeleteResult, error) {
 	resolution, err := s.resolve(resolveInput{
 		Scope: input.Scope, Requested: input.Environment,
-		Capability: catalog.CapabilityEnvDelete, Verb: "delete",
 	})
 	if err != nil {
 		return nil, err

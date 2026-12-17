@@ -19,7 +19,7 @@
 - 将长流程拆成有明确名称的阶段函数，不用布尔开关混合不同命令策略。不维护独立的脚本测试代码，保留发布流程自身的产物校验。
 - 命令执行器使用 Bash；Windows 本地开发需安装 Git Bash，并确保 `bash` 在 PATH 中。脚本本身没有 npm 依赖；前端所需的锁定依赖由 mise 任务安装。
 - 命令参数通过模板插值传入，数组直接插值，不拼接完整命令字符串。保留原始 stdout/stderr 和退出状态；凭据相关命令必须隐藏参数及输出，错误信息也不得泄露凭据。
-- 使用根 `mise.toml` 固定的 Node 直接运行 `.mts`，无需编译或独立 `tsconfig`。修改后按仓库流程运行 `mise run check`。目录约定见 [scripts/README.md](scripts/README.md)。
+- 使用仓库 mise 配置（`.config/mise/conf.d/one.toml` 与根 `mise.toml`）固定的 Node 直接运行 `.mts`，无需编译或独立 `tsconfig`。修改后按仓库流程运行 `mise run check`。目录约定见 [scripts/README.md](scripts/README.md)。
 
 ## 默认考虑多语言
 
@@ -30,7 +30,7 @@
 - 复用 `packages/one-core/pkg/platform/i18n` 的 `T`、`Tf` 和 `Errorf`，同步维护 `locales/zh-CN.json` 与 `locales/en-US.json`。使用能表达用途的语义键，避免在业务代码中硬编码用户可见的中文或英文句子。
 - 覆盖命令帮助、参数说明、交互选项、校验错误、进度、结果、恢复建议、TUI 状态与快捷键说明，以及内置模板的展示名称和说明。
 - 用完整句子的格式模板表达动态文案，避免拼接译文片段。两种语言的格式参数必须匹配；错误包装继续使用 `%w`，保留错误链。
-- Cobra 命令帮助使用 `MarkShort`、`MarkLong`、`MarkFlagUsage` 注册翻译键，使 `RefreshTree` 能在语言确定或切换后更新文案。参数数量校验和 flag 错误复用 i18n 中的公共处理逻辑。
+- Cobra 命令帮助使用 `packages/cli/internal/i18ncobra` 的 `MarkShort`、`MarkLong`、`MarkFlagUsage` 注册翻译键，使 `RefreshTree` 能在语言确定或切换后更新文案。参数数量校验和 flag 错误复用 `i18ncobra` 中的公共处理逻辑。
 - 沿用现有语言偏好与 `auto` 解析逻辑，不另设语言环境变量或检测流程。除可刷新的命令元数据外，不在包初始化或全局变量中缓存译文。切换语言后的确认信息使用新语言。
 - 错误输出保留具体原因、项目名、模块名、路径和恢复建议；不要用错误码的通用描述覆盖具体错误信息。
 

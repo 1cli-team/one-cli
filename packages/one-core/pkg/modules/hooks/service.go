@@ -20,7 +20,6 @@ type Result struct {
 	GitChanges   []fsutil.FileChange `json:"git_changes"`
 	GitDirectory string              `json:"git_directory"`
 	HooksPath    string              `json:"hooks_path,omitempty"`
-	Warnings     []string            `json:"warnings,omitempty"`
 }
 
 func (r *Result) RenderTTY(w io.Writer) {
@@ -30,19 +29,12 @@ func (r *Result) RenderTTY(w io.Writer) {
 		fmt.Fprintln(w, i18n.T("hooks.updated"))
 	}
 	for _, change := range append(append([]fsutil.FileChange{}, r.Changes...), r.GitChanges...) {
-		action := i18n.T("hooks.write")
-		if change.Remove {
-			action = i18n.T("hooks.remove")
-		}
-		fmt.Fprintf(w, "  %s %s\n", action, change.Path)
-	}
-	for _, warning := range r.Warnings {
-		fmt.Fprintf(w, "  %s\n", warning)
+		fmt.Fprintf(w, "  %s %s\n", i18n.T("hooks.write"), change.Path)
 	}
 	fmt.Fprintln(w, i18n.T("hooks.next_steps"))
 }
 
-// Configure validates the complete migration before publishing any files. It
+// Configure validates the planned changes before publishing any files. It
 // neither downloads tools nor installs application dependencies.
 func Configure(ctx context.Context, root, binary string, dryRun bool) (*Result, error) {
 	root, err := filepath.EvalSymlinks(root)
@@ -67,10 +59,6 @@ func Configure(ctx context.Context, root, binary string, dryRun bool) (*Result, 
 	if err != nil {
 		return nil, err
 	}
-	legacy, err := planLegacy(p)
-	if err != nil {
-		return nil, err
-	}
 	if err := PlanFiles(p, m); err != nil {
 		return nil, err
 	}
@@ -88,14 +76,11 @@ func Configure(ctx context.Context, root, binary string, dryRun bool) (*Result, 
 			return nil, err
 		}
 	}
-	install, err := PlanInstall(ctx, root, binary, legacy)
+	install, err := PlanInstall(ctx, root, binary)
 	if err != nil {
 		return nil, err
 	}
 	result := &Result{Schema: "one-cli/hooks-config/v1", Root: root, DryRun: dryRun, Changes: p.Changes(), GitChanges: install.Files.Changes(), GitDirectory: install.Files.Root, HooksPath: install.nextPath}
-	if legacy {
-		result.Warnings = []string{i18n.T("hooks.migrated")}
-	}
 	if !dryRun {
 		if err := p.Apply(ctx); err != nil {
 			return nil, err

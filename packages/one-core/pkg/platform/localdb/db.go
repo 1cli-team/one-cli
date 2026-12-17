@@ -154,12 +154,6 @@ CREATE TABLE workspaces(
  workspace_id TEXT NOT NULL, name TEXT NOT NULL, root TEXT NOT NULL CHECK(trim(root) <> ''),
  registered_at TEXT NOT NULL, last_seen_at TEXT NOT NULL, last_seen_by TEXT NOT NULL, git_common_dir TEXT NOT NULL
 );
-CREATE TABLE workspace_aliases(workspace TEXT NOT NULL REFERENCES workspaces(entry_id) ON DELETE CASCADE,
- position INTEGER NOT NULL, entry_id TEXT NOT NULL, checkout_id TEXT NOT NULL, PRIMARY KEY(workspace,position));
-CREATE TABLE credential_bindings(site TEXT NOT NULL, user_id TEXT NOT NULL, organization TEXT NOT NULL,
- project_id TEXT NOT NULL, project_name TEXT NOT NULL, environment TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 0,
- PRIMARY KEY(site,user_id,organization));
-CREATE UNIQUE INDEX active_binding ON credential_bindings(active) WHERE active=1;
 `
 
 func Path() (string, error) {
@@ -187,20 +181,14 @@ func OpenAt(ctx context.Context, path string) (*sql.DB, error) {
 	dir := filepath.Dir(path)
 
 	standard := false
-	var sources userdirs.Paths
 	if resolved, resolveErr := userdirs.Resolve(); resolveErr == nil {
-		sources = resolved
-		standard = path == filepath.Clean(filepath.Join(sources.Data, "one.db"))
-	}
-	if !standard {
-		sources.Config = dir
-		sources.Cache = filepath.Join(dir, "cache")
+		standard = path == filepath.Clean(filepath.Join(resolved.Data, "one.db"))
 	}
 
 	existingInfo, statErr := os.Stat(path)
 	alreadyPrepared := statErr == nil && isPrepared(path, existingInfo)
 	if !alreadyPrepared {
-		if err := ensureInitialized(ctx, path, dir, sources, standard); err != nil {
+		if err := ensureInitialized(ctx, path, dir, standard); err != nil {
 			return nil, err
 		}
 	}
@@ -227,7 +215,7 @@ func openHandle(path string) (*sql.DB, error) {
 	return db, nil
 }
 
-func ensureInitialized(ctx context.Context, path, dir string, sources userdirs.Paths, standard bool) error {
+func ensureInitialized(ctx context.Context, path, dir string, standard bool) error {
 	initMu.Lock()
 	defer initMu.Unlock()
 	if info, err := os.Stat(path); err == nil && isPrepared(path, info) {
@@ -259,7 +247,7 @@ func ensureInitialized(ctx context.Context, path, dir string, sources userdirs.P
 		return err
 	}
 	defer db.Close()
-	if err = prepare(ctx, db, path, sources, standard); err != nil {
+	if err = prepare(ctx, db); err != nil {
 		return err
 	}
 	markPrepared(path)
@@ -284,7 +272,7 @@ func enableWAL(ctx context.Context, db *sql.DB) error {
 	return err
 }
 
-func prepare(ctx context.Context, db *sql.DB, path string, sources userdirs.Paths, standard bool) error {
+func prepare(ctx context.Context, db *sql.DB) error {
 	var version int
 	if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		return err
@@ -296,7 +284,7 @@ func prepare(ctx context.Context, db *sql.DB, path string, sources userdirs.Path
 		if err := enableWAL(ctx, db); err != nil {
 			return err
 		}
-		err := Transaction(ctx, db, func(tx *sql.Tx) error {
+		return Transaction(ctx, db, func(tx *sql.Tx) error {
 			if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 				return err
 			}
@@ -309,17 +297,11 @@ func prepare(ctx context.Context, db *sql.DB, path string, sources userdirs.Path
 			if _, err := tx.ExecContext(ctx, schema); err != nil {
 				return err
 			}
-			if err := importLegacy(ctx, tx, sources, standard); err != nil {
-				return err
-			}
 			_, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version=%d", schemaVersion))
 			return err
 		})
-		if err != nil {
-			return err
-		}
 	}
-	return finishSessionImport(ctx, db, sources.Config)
+	return nil
 }
 
 func Transaction(ctx context.Context, db *sql.DB, fn func(*sql.Tx) error) error {

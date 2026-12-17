@@ -32,7 +32,7 @@ to existing workspaces that have only one-cli installed.
   Do not rely on the retired next-best-practices package. Static-export
   modules cannot adopt server-only runtime behavior without a product change.
 - **NestJS:** preserve Nest modules/providers, class-validator, Drizzle ORM/Kit,
-  and Jest. The starter has no database connection or driver. Add a driver,
+  and Pino. The starter has no database connection or driver. Add a driver,
   schema, and migration tasks only after the user chooses persistence. An upstream ORM or logging
   example does not authorize replacing the module's data or log stack.
 - **Expo:** the One template uses React Native styles, Axios/SWR, MMKV, and

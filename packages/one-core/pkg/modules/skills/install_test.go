@@ -45,10 +45,8 @@ func TestExistingSkillsArePreserved(t *testing.T) {
 		name, buildRef, entry string
 	}{
 		{"release commit", "release", `{"source":"1cli-team/one-cli","sourceType":"github","ref":"old-commit"}`},
-		{"legacy local", "release", `{"source":"./.one/skill-sources/old","sourceType":"local"}`},
 		{"master branch", "release", `{"source":"1cli-team/one-cli","sourceType":"github","ref":"master"}`},
 		{"default branch", "release", `{"source":"1cli-team/one-cli","sourceType":"github"}`},
-		{"development source", "", `{"source":"./packages/agent-skills","sourceType":"local"}`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			bundledSourceRef = tt.buildRef

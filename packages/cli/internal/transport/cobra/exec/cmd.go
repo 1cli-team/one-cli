@@ -14,13 +14,14 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/output"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/execution"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/mirror"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/toolenv"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 	platformprocess "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/process"
 	runtimeport "github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/runtime"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/secrets"
@@ -37,10 +38,8 @@ type runFlags struct {
 	globalKeys   []string
 	project      string
 	envName      string
-	runtime      string
 	provider     runtimeport.Provider
 	dryRun       bool
-	outputFormat string
 }
 
 func newRunCmd(loaders *secrets.Registry, provider runtimeport.Provider, global secrets.GlobalLoader) *cobra.Command {
@@ -52,7 +51,6 @@ func newRunCmd(loaders *secrets.Registry, provider runtimeport.Provider, global 
 		Args:                  cobra.ArbitraryArgs,
 		DisableFlagParsing:    false,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			flags.outputFormat, _ = cmd.Flags().GetString("output")
 			commandArgs, err := parseRunArgs(cmd, flags, args)
 			if err != nil {
 				return err
@@ -75,20 +73,20 @@ func newRunCmd(loaders *secrets.Registry, provider runtimeport.Provider, global 
 			return runRun(cmd.Context(), loaders, flags, commandArgs)
 		},
 	}
-	i18n.MarkLong(cmd, "exec.tip")
+	i18ncobra.MarkLong(cmd, "exec.tip")
 	cmd.Flags().StringVarP(&flags.project, "project", "p", "", i18n.T("exec.flag.project"))
-	i18n.MarkFlagUsage(cmd, "project", "exec.flag.project")
+	i18ncobra.MarkFlagUsage(cmd, "project", "exec.flag.project")
 	cmd.Flags().StringVar(&flags.envName, "env", "", i18n.T("exec.flag.env"))
-	i18n.MarkFlagUsage(cmd, "env", "exec.flag.env")
+	i18ncobra.MarkFlagUsage(cmd, "env", "exec.flag.env")
 	cmd.Flags().BoolVar(&flags.dryRun, "dry-run", false, i18n.T("exec.flag.dry_run"))
-	i18n.MarkFlagUsage(cmd, "dry-run", "exec.flag.dry_run")
+	i18ncobra.MarkFlagUsage(cmd, "dry-run", "exec.flag.dry_run")
 	cmd.Flags().BoolVar(&flags.global, "global", false, i18n.T("exec.flag.global"))
-	i18n.MarkFlagUsage(cmd, "global", "exec.flag.global")
+	i18ncobra.MarkFlagUsage(cmd, "global", "exec.flag.global")
 	cmd.Flags().StringVar(&flags.globalPath, "path", "", i18n.T("exec.flag.path"))
-	i18n.MarkFlagUsage(cmd, "path", "exec.flag.path")
+	i18ncobra.MarkFlagUsage(cmd, "path", "exec.flag.path")
 	cmd.Flags().StringSliceVar(&flags.globalKeys, "keys", nil, i18n.T("exec.flag.keys"))
-	i18n.MarkFlagUsage(cmd, "keys", "exec.flag.keys")
-	i18n.MarkShort(cmd, "exec.short")
+	i18ncobra.MarkFlagUsage(cmd, "keys", "exec.flag.keys")
+	i18ncobra.MarkShort(cmd, "exec.short")
 	return cmd
 }
 
@@ -142,8 +140,6 @@ func parseRunArgs(cmd *cobra.Command, flags *runFlags, args []string) ([]string,
 }
 
 func runRun(ctx context.Context, loaders *secrets.Registry, flags *runFlags, args []string) (resultErr error) {
-	ctx, stop := platformprocess.SignalContext(ctx)
-	defer stop()
 	defer func() {
 		if ctx.Err() != nil {
 			resultErr = &platformprocess.ExitStatus{Code: platformprocess.ExitCode(context.Cause(ctx))}
@@ -160,15 +156,12 @@ func runRun(ctx context.Context, loaders *secrets.Registry, flags *runFlags, arg
 		return err
 	}
 
-	flags.runtime, err = execution.RuntimeKind(projectRoot)
+	runtimeKind, err := execution.RuntimeKind(projectRoot)
 	if err != nil {
 		return err
 	}
-	if err := runtimeport.Validate(flags.runtime); err != nil {
-		return err
-	}
 	if flags.dryRun {
-		output.Emit(map[string]any{"schema": "one-cli/run-plan/v1", "runtime": flags.runtime, "directory": targetDir, "argv": args, "environment": flags.envName, "dry_run": true})
+		output.Emit(map[string]any{"schema": "one-cli/run-plan/v1", "runtime": runtimeKind, "directory": targetDir, "argv": args, "environment": flags.envName, "dry_run": true})
 		return nil
 	}
 	mirrors, err := mirror.Resolve(targetDir, os.Environ())
@@ -176,7 +169,7 @@ func runRun(ctx context.Context, loaders *secrets.Registry, flags *runFlags, arg
 		return err
 	}
 	childEnv := mirrors.Env
-	if flags.runtime == runtimeport.Mise {
+	if runtimeKind == runtimeport.Mise {
 		if flags.provider == nil {
 			return i18n.Errorf("exec.mise_missing")
 		}
@@ -254,7 +247,7 @@ func loadRunSecrets(
 	relativeDir string,
 ) (map[string]string, string, error) {
 	providerID := workspace.EnvBackend(manifest)
-	if !workspace.EnvironmentEnabled(manifest, relativeDir) {
+	if !workspace.EnvironmentEnabled(manifest) {
 		return map[string]string{}, "", nil
 	}
 

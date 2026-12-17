@@ -56,19 +56,18 @@ structured output.
 默认补齐缺失的 `one-cli`，并检查其他已经安装或登记的官方技能。可用
 `--skill one-cli,one-go` 或重复 `--skill` 指定技能；加 `-o json` 可获取结构化结果。
 
-Initialization never replaces existing skill files. Known older local copies
-are registered with the GitHub update source only if their files still match
-the installation hash, or are identical to the current bundle. New, changed or
-deleted files count as local edits and are skipped. Unknown sources, separate
-agent copies, global installations and existing GitHub source choices are
-preserved. Unchanged legacy GitHub entries missing the skill path can have it
-repaired without changing their selected ref. The preview reports each action.
+Initialization never replaces existing skill files. Untracked copies are
+registered with the GitHub update source only if their files are identical to
+the current bundle, and unchanged GitHub entries missing the skill path can
+have it repaired without changing their selected ref. New, changed or deleted
+files count as local edits and are skipped. Unknown sources, separate agent
+copies, global installations and existing GitHub source choices are preserved.
+The preview reports each action.
 
-初始化不会替换已有技能文件。旧本地副本只有在文件与安装摘要一致，或与当前
-内置文件完全相同时，才会登记 GitHub 更新来源。文件新增、修改或删除都算本地
-修改，会跳过。未知来源、单独维护的 Agent 副本、全局安装，以及已经选择的
-GitHub 来源均保留。缺少技能路径的旧 GitHub 记录可以在内容未修改时补齐路径，
-保留原有分支或固定版本。预览会说明各项操作。
+初始化不会替换已有技能文件。未登记的副本只有在与当前内置文件完全相同时才会登记
+GitHub 更新来源；缺少技能路径的 GitHub 记录可以在内容未修改时补齐路径，保留原
+有分支或固定版本。文件新增、修改或删除都算本地修改，会跳过。未知来源、单独维护的
+Agent 副本、全局安装，以及已经选择的 GitHub 来源均保留。预览会说明各项操作。
 
 ## Install missing stack skills / 补装技术栈技能
 
@@ -220,11 +219,10 @@ master 分支、技能路径和 64 位摘要；第二次初始化应显示 `mana
 联网后运行上述 update 命令，确认它不会因“本地来源”被跳过。更新取得的是仓库
 已发布的 master 内容，可能与当前尚未提交的代码不同。
 
-Repository checks include initialization, legacy migration, local edits, source
-preservation, lock compatibility, bilingual help and command passthrough:
+Repository checks include initialization, local edits, source preservation,
+lock compatibility, bilingual help and command passthrough:
 
-仓库检查覆盖初始化、旧来源迁移、本地修改保护、来源保留、锁文件兼容、中英文
-帮助和命令透传：
+仓库检查覆盖初始化、本地修改保护、来源保留、锁文件兼容、中英文帮助和命令透传：
 
 ```sh
 mise run --jobs 1 check

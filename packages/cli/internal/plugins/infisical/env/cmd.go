@@ -8,11 +8,11 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/output"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/execution"
 	environmentmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/environment"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/helpui"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 )
 
 type Dependencies struct {
@@ -24,7 +24,7 @@ func Commands(deps Dependencies) []*cobra.Command {
 		Use:     "env",
 		Long:    i18n.T("env.tip"),
 		Example: "  one env\n  one env set DATABASE_URL\n  one env list",
-		Args:    i18n.NoArgs,
+		Args:    i18ncobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			summary, err := deps.Service.Summary(commandScope(cmd))
 			if err != nil {
@@ -34,16 +34,10 @@ func Commands(deps Dependencies) []*cobra.Command {
 			return nil
 		},
 	}
-	children := []*cobra.Command{
-		newSetCmd(deps), newListCmd(deps),
-	}
-	for _, child := range children {
-		helpui.MarkAdvanced(child)
-	}
-	parent.AddCommand(children...)
+	parent.AddCommand(newSetCmd(deps), newListCmd(deps))
 	configureGlobal(parent, deps)
-	i18n.MarkShort(parent, "env.short")
-	i18n.MarkLong(parent, "env.tip")
+	i18ncobra.MarkShort(parent, "env.short")
+	i18ncobra.MarkLong(parent, "env.tip")
 	return []*cobra.Command{parent}
 }
 
@@ -53,11 +47,4 @@ func commandScope(cmd *cobra.Command) execution.Scope {
 	}
 	workingDirectory, _ := os.Getwd()
 	return execution.NewScope(cmd.Context(), workingDirectory)
-}
-
-func markEnvFlagUsage(cmd *cobra.Command, names ...string) {
-	keys := map[string]string{"project": "env.flag.project", "env": "env.flag.environment", "yes": "env.flag.yes"}
-	for _, name := range names {
-		i18n.MarkFlagUsage(cmd, name, keys[name])
-	}
 }

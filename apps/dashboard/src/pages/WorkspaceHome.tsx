@@ -70,10 +70,17 @@ const WorkspaceCard: React.FC<{ workspace: WorkspaceRegistryEntry; onForget(): v
 			}
 			action={
 				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button variant="danger-ghost" size="icon" aria-label={forgetLabel} onClick={onForget}>
-							<Trash2 />
-						</Button>
+					<TooltipTrigger
+						render={
+							<Button
+								variant="danger-ghost"
+								size="icon"
+								aria-label={forgetLabel}
+								onClick={onForget}
+							/>
+						}
+					>
+						<Trash2 />
 					</TooltipTrigger>
 					<TooltipContent>{forgetLabel}</TooltipContent>
 				</Tooltip>
@@ -287,10 +294,7 @@ export const WorkspaceHome: React.FC = () => {
 						<AlertDialogAction
 							variant="destructive"
 							disabled={forgetting}
-							onClick={(event) => {
-								event.preventDefault();
-								void confirmForget();
-							}}
+							onClick={() => void confirmForget()}
 						>
 							{forgetting ? <Spinner /> : <Trash2 />}
 							{workspaceToForget

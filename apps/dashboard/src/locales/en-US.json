@@ -8,29 +8,6 @@
 		"languageZh": "中文",
 		"languageEn": "English"
 	},
-	"topbar": {
-		"workspaces": "Home",
-		"settings": "Settings",
-		"profile": "Credential profiles",
-		"sectionsRoot": "Sections"
-	},
-	"manifestDraft": {
-		"saveButton": "Save changes · {{count}}",
-		"title": "Write these changes to the manifest?",
-		"description": "This updates one.manifest.toml in the Workspace. Review the exact changes before continuing.",
-		"currentManifest": "Current manifest",
-		"updatedManifest": "After changes",
-		"confirm": "Save to manifest",
-		"saving": "Saving…",
-		"previewing": "Generating the complete manifest diff…",
-		"previewFailed": "Could not generate the manifest diff",
-		"discard": "Discard draft",
-		"saved": "Manifest changes saved",
-		"saveFailed": "Could not save manifest changes",
-		"conflict": "one.manifest.toml changed after this draft was opened. Discard the draft, review the latest configuration, and try again.",
-		"changedFields": "Changed fields",
-		"jumpToChange": "Go to first change"
-	},
 	"environmentSwitcher": {
 		"label": "Environment",
 		"dev": "Development",
@@ -41,7 +18,7 @@
 		"workspaceLabel": "Workspace",
 		"loading": "Loading workspace",
 		"retry": "Retry",
-		"openProfiles": "Open settings",
+		"openSettings": "Open settings",
 		"overview": {
 			"directory": "Local directory",
 			"modules": "Module count",
@@ -53,10 +30,8 @@
 			"loadFailedTitle": "Could not load Workspaces",
 			"loadFailedDescription": "The local Workspace registry could not be read.",
 			"retry": "Retry",
-			"projectCount": "{{count}} modules",
 			"projectCount_one": "{{count}} module",
 			"projectCount_other": "{{count}} modules",
-			"projects": "modules",
 			"projects_one": "module",
 			"projects_other": "modules",
 			"emptyTitle": "No Workspaces yet",
@@ -67,13 +42,7 @@
 			"clearSearch": "Clear search",
 			"noResults": "No matching workspaces",
 			"noResultsDescription": "Try another name, path, or ID, or clear the search.",
-			"clearFilters": "Clear filters",
 			"resultCount": "{{count}} matching workspaces"
-		},
-		"rail": {
-			"title": "Workspaces",
-			"empty": "Run one create, or choose Open workspace, to add a workspace here.",
-			"loadFailed": "Workspace registry could not be loaded."
 		},
 		"status": {
 			"ready": "Ready",
@@ -85,7 +54,7 @@
 		},
 		"conflict": {
 			"title": "Read-only: this Workspace ID is used by another path",
-			"description": "You can inspect its modules, but configuration is disabled to prevent Profile bindings from crossing between copied Workspaces."
+			"description": "You can inspect its modules, but configuration is disabled to prevent environment variable bindings from crossing between copied Workspaces."
 		},
 		"state": {
 			"missing": {
@@ -99,10 +68,6 @@
 			"identity-missing": {
 				"title": "This Workspace has no stable ID",
 				"description": "Add workspace.id to one.manifest.toml before connecting environment variable storage for this workspace."
-			},
-			"identity-conflict": {
-				"title": "This Workspace ID is duplicated",
-				"description": "The Workspace remains available for inspection, but configuration is read-only."
 			}
 		},
 		"forget": {
@@ -114,7 +79,7 @@
 		},
 		"registryError": {
 			"title": "Workspace registry unavailable",
-			"description": "One Serve could not read the machine-local Workspace registry. Module files and credential Profiles have not been changed."
+			"description": "One Dashboard could not read the machine-local Workspace registry. Module files and shared credentials have not been changed."
 		},
 		"overviewError": {
 			"title": "Could not open {{name}}",
@@ -147,104 +112,31 @@
 		"reload": "Reload",
 		"home": "Back home"
 	},
-	"sections": {
-		"groupLabel": {
-			"env": "Environment variables"
-		},
-		"env": {
-			"infisical": {
-				"title": "Infisical",
-				"description": "Universal Auth credentials and Infisical site URL for the env domain."
-			}
-		}
-	},
-	"home": {
-		"title": "Machine-level profiles",
-		"loadFailedTitle": "Failed to load profiles",
-		"loading": "Loading…"
-	},
 	"form": {
 		"cancel": "Cancel",
 		"close": "Close",
 		"discardTitle": "Discard unsaved changes?",
 		"discardDescription": "Your changes have not been saved. Discard them to close this editor.",
-		"continueEditing": "Keep editing",
-		"save": "Save"
+		"continueEditing": "Keep editing"
 	},
 	"http": {
 		"networkError": "Network request failed. Check your connection."
 	},
 	"projectInspector": {
-		"workspaceTitle": "Module settings",
-		"projectListLabel": "Workspace modules",
-		"selectModule": "Switch module, currently {{module}}",
-		"searchModules": "Search modules by name or path",
-		"noMatchingModules": "No matching modules.",
-		"empty": "This workspace has no modules.",
-		"loadFailed": "Unable to load module configuration",
-		"retry": "Retry",
-		"manifestReadOnly": "Manifest · read-only",
-		"manifestDraft": "Manifest draft",
-		"unsavedChangesTitle": "Discard unsaved changes?",
-		"unsavedChanges": "You have unsaved changes. Discard them and continue?",
-		"discardAndContinue": "Discard and continue",
-		"general": {
-			"path": "Module path",
-			"metadata": "Module information"
-		}
+		"manifestReadOnly": "Manifest · read-only"
 	},
 	"secrets": {
-		"title": "Infisical secrets",
 		"unavailableTitle": "Remote secrets are not enabled",
 		"unavailableDescription": "Bind a storage project to manage environment variables.",
-		"scope": "Secret scope",
-		"workspaceScope": "Workspace shared",
-		"add": "Add secret",
-		"key": "Key",
-		"value": "Value",
-		"actions": "Actions",
-		"empty": "No secrets are defined directly in this scope yet.",
+		"loginRequired": "Sign in to Infisical to manage environment variables.",
+		"scope": "Folder",
 		"emptyValue": "Empty value",
 		"retry": "Retry",
-		"reveal": "Reveal value",
-		"hide": "Hide value",
-		"copy": "Copy value",
-		"edit": "Edit secret",
-		"delete": "Delete secret",
-		"createTitle": "Add an Infisical secret",
-		"editTitle": "Update Infisical secret",
 		"editorDescription": "The value is sent directly to Infisical and is never written to the manifest.",
-		"save": "Save secret",
-		"created": "Secret created",
-		"updated": "Secret updated",
 		"deleted": "Secret deleted",
-		"saveFailed": "Could not save the secret",
-		"revealFailed": "Could not reveal the secret",
-		"deleteFailed": "Could not delete the secret",
-		"deleteTitle": "Delete {{key}}?",
-		"deleteDescription": "This removes the value from the selected Infisical environment and folder. This action cannot be undone here.",
-		"deleteConfirmation": "Type {{key}} to confirm",
-		"notConfiguredTitle": "Environment variable storage is not set up",
-		"notConfiguredHint": "Bind a storage project to add environment variables.",
-		"connectStorage": "Connect Infisical project",
-		"search": "Search secret keys",
-		"noMatches": "No matching secrets",
-		"scopeHint": "Changes here are saved directly to Infisical.",
-		"loadError": "Unable to load secrets",
-		"more": "More actions for {{key}}",
-		"initializing": "Setting up storage…",
-		"invalidKey": "Use letters, digits, and underscores for the key, starting with a letter or underscore, such as API_TOKEN.",
-		"storageCreated": "Created Infisical project: {{name}}",
-		"storageRenamed": "Name {{requested}} was taken. Created Infisical project: {{name}}",
-		"loading": "Loading secrets…"
-	},
-	"project": {
-		"fields": {
-			"environment": "Deployment environment"
-		}
+		"invalidKey": "Use letters, digits, and underscores for the key, starting with a letter or underscore, such as API_TOKEN."
 	},
 	"session": {
-		"description": "One Dashboard and the CLI share the same Infisical session",
 		"loading": "Loading…",
 		"organization": "Organization",
 		"logout": "Log out",
@@ -257,13 +149,9 @@
 		"custom": "Use a custom instance",
 		"site": "Instance URL",
 		"language": "Display language",
-		"unavailable": "Session unavailable",
-		"settingsHint": "Manage your connected account and dashboard preferences.",
 		"connected": "Connected",
 		"account": "Account",
-		"languageHint": "Choose a language or follow your system setting.",
 		"theme": "Appearance",
-		"themeHint": "Choose a light or dark theme. Your choice is saved in this browser.",
 		"themeLight": "Light",
 		"themeDark": "Dark",
 		"accountConnection": "Account connection",
@@ -279,9 +167,7 @@
 		"project": "Storage project",
 		"selectProject": "Select a project",
 		"environment": "Browsing environment",
-		"parent": "Parent folder",
 		"refresh": "Refresh",
-		"folders": "Folders",
 		"rootFolder": "Root",
 		"expandFolder": "Expand {{name}}",
 		"collapseFolder": "Collapse {{name}}",
@@ -305,16 +191,12 @@
 		"copied": "Value copied",
 		"saved": "Variable saved",
 		"folderCreated": "Folder created",
-		"noFolders": "No subfolders",
 		"count_one": "{{count}} variable",
 		"count_other": "{{count}} variables",
 		"more": "More actions for {{key}}",
 		"noMatches": "No matching variables",
-		"noMatchesHint": "Try another name or clear the search.",
-		"emptyHint": "Add a variable to share it across your projects.",
 		"preparing": "Preparing shared credentials…",
-		"preparationFailed": "You are signed in, but shared credentials could not be prepared.",
-		"description": "Manage shared workspace credentials and browse variables by folder and environment"
+		"preparationFailed": "You are signed in, but shared credentials could not be prepared."
 	},
 	"projectCreate": {
 		"title": "New module",
@@ -443,14 +325,10 @@
 		"installSkills": "Install development skills",
 		"skillsHint": "Add One usage and technology-stack guidance. Business skills are installed separately on request."
 	},
-	"appMenu": {
-		"label": "One CLI navigation menu"
-	},
 	"binding": {
 		"storageProject": "Storage project",
 		"workspaceTitle": "Bind storage project",
 		"change": "Change storage project",
-		"unbound": "Infisical is not bound",
 		"method": "Binding method",
 		"automatic": "Create automatically",
 		"existing": "Select an existing project",
@@ -460,7 +338,6 @@
 		"organizationRequired": "Select an organization and sign in again",
 		"devRequired": "The Infisical project for this workspace must include a dev environment.",
 		"noProjects": "No projects are available. Switch to automatic creation.",
-		"pendingDraft": "This workspace has unsaved configuration. Save or discard it before binding a project.",
 		"conflict": "Workspace configuration has changed. Refresh and review the binding target before retrying.",
 		"success": "Bound to project {{name}}",
 		"binding": "Binding…",

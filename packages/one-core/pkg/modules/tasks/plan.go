@@ -8,22 +8,19 @@ import (
 	"strings"
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/execution"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/miseconfig"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/fsutil"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/secrets"
 )
 
 type Options struct {
-	Name         string
-	Projects     []string
-	Arguments    []string
-	Environment  string
-	Cache        string
-	Force        bool
-	Jobs         int
-	JobsExplicit bool
-	UI           string
+	Name        string
+	Projects    []string
+	Arguments   []string
+	Environment string
+	Force       bool
+	UI          string
+	Structured  bool
 }
 type Task struct {
 	waitFor      []string
@@ -40,7 +37,6 @@ type Task struct {
 	Cached       bool     `json:"cache_enabled"`
 	Interactive  bool     `json:"interactive"`
 	Raw          bool     `json:"raw"`
-	Managed      bool     `json:"managed"`
 	Status       string   `json:"status"`
 	File         string   `json:"file,omitempty"`
 	nativeName   string
@@ -53,15 +49,13 @@ type Task struct {
 	unsupported  string
 }
 type Plan struct {
-	Schema        string              `json:"schema"`
-	Runtime       string              `json:"runtime"`
-	Environment   string              `json:"environment,omitempty"`
-	DryRun        bool                `json:"dry_run"`
-	Entries       []string            `json:"entries"`
-	Arguments     []string            `json:"arguments,omitempty"`
-	Tasks         []Task              `json:"tasks"`
-	ConfigChanges []miseconfig.Change `json:"config_changes,omitempty"`
-	configuration *miseconfig.Plan
+	Schema      string   `json:"schema"`
+	Runtime     string   `json:"runtime"`
+	Environment string   `json:"environment,omitempty"`
+	DryRun      bool     `json:"dry_run"`
+	Entries     []string `json:"entries"`
+	Arguments   []string `json:"arguments,omitempty"`
+	Tasks       []Task   `json:"tasks"`
 }
 
 func (p *Plan) RenderTTY(w io.Writer) {
@@ -73,7 +67,7 @@ func (p *Plan) RenderTTY(w io.Writer) {
 	}
 }
 
-// Project task names are namespaced in the single root configuration.
+// Project task names are namespaced in .config/mise/conf.d/one.toml and root mise.toml.
 func taskIdentity(w execution.Workspace, canonical string) (string, string) {
 	name := strings.TrimPrefix(canonical, "//:")
 	project, operation, found := strings.Cut(name, ":")
@@ -109,20 +103,20 @@ func stringList(value any) ([]string, error) {
 	return out, nil
 }
 func NewPlan(w execution.Workspace, opts Options) (*Plan, error) {
-	catalog, configuration, err := Catalog(w)
+	catalog, err := Catalog(w)
 	if err != nil {
 		return nil, err
 	}
-	return planCatalog(w, opts, catalog, configuration)
+	return planCatalog(w, opts, catalog)
 }
 
-func planCatalog(w execution.Workspace, opts Options, catalog []Task, configuration *miseconfig.Plan) (*Plan, error) {
+func planCatalog(w execution.Workspace, opts Options, catalog []Task) (*Plan, error) {
 	environment, _, err := secrets.ResolveEnvName(w.Root(), opts.Environment, false)
 	if err != nil {
 		return nil, err
 	}
 	opts.Environment = environment
-	p := &Plan{Schema: "one-cli/task-plan/v1", Runtime: "process-compose", Environment: opts.Environment, DryRun: true, Tasks: []Task{}, Arguments: opts.Arguments, configuration: configuration}
+	p := &Plan{Schema: "one-cli/task-plan/v1", Runtime: "process-compose", Environment: opts.Environment, DryRun: true, Tasks: []Task{}, Arguments: opts.Arguments}
 	byName := map[string]Task{}
 	for _, t := range catalog {
 		byName[t.Name] = t
@@ -134,7 +128,7 @@ func planCatalog(w execution.Workspace, opts Options, catalog []Task, configurat
 		}
 		p.Entries = []string{name}
 	} else {
-		names, err := w.SelectProjects(opts.Projects, "")
+		names, err := w.SelectProjects(opts.Projects)
 		if err != nil {
 			return nil, err
 		}

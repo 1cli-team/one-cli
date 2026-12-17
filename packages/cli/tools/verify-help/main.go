@@ -32,7 +32,9 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"github.com/torchstellar-team/one-cli/packages/cli/internal/bootstrap/cli"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/helpui"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/helpui"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 )
 
 func main() {
@@ -56,9 +58,22 @@ func main() {
 func run() []string {
 	root := cli.RootCmd()
 	var problems []string
-	problems = append(problems, checkRootHelp(root)...)
-	problems = append(problems, checkAllHelp(root)...)
-	problems = append(problems, checkExampleFlags(root)...)
+	for _, locale := range []string{"en-US", "zh-CN"} {
+		if err := i18n.Init(locale); err != nil {
+			problems = append(problems, fmt.Sprintf("[%s] init locale: %v", locale, err))
+			continue
+		}
+		i18ncobra.RefreshTree(root)
+		for _, p := range checkRootHelp(root) {
+			problems = append(problems, fmt.Sprintf("[%s] %s", locale, p))
+		}
+		for _, p := range checkAllHelp(root) {
+			problems = append(problems, fmt.Sprintf("[%s] %s", locale, p))
+		}
+		for _, p := range checkExampleFlags(root) {
+			problems = append(problems, fmt.Sprintf("[%s] %s", locale, p))
+		}
+	}
 	return problems
 }
 
@@ -243,8 +258,7 @@ func scanInvocations(root, owner *cobra.Command, field, text string) []string {
 		// strip and split into command-path tokens. invocationRE
 		// already limited the capture to [a-z0-9:/-] runs separated by
 		// whitespace, so URL fragments / placeholders / flags can't
-		// appear here. We DO keep slashes — configurecmd's leaf
-		// commands have names like "env/infisical".
+		// appear here. We keep slashes for subcommand paths that use them.
 		pathStr := strings.TrimSpace(m[2])
 		pathTokens := strings.Fields(pathStr)
 		resolved := resolveCommand(root, pathTokens)
@@ -285,10 +299,10 @@ func scanInvocations(root, owner *cobra.Command, field, text string) []string {
 // resolveCommand walks the cobra tree following pathTokens, stopping
 // at the deepest token that resolves to a real subcommand. The first
 // token may be the binary name itself (`one`) which we drop.
-// Trailing positional args (e.g. `one container build user-api`) are
-// not commands, so we stop and return the deepest valid prefix
-// (`one container build`) rather than returning nil. Flags on
-// `user-api` should be validated against `container build`.
+// Trailing positional args (e.g. `one env pull web`) are not
+// commands, so we stop and return the deepest valid prefix
+// (`one env pull`) rather than returning nil. Flags following
+// `web` should be validated against `env pull`.
 //
 // Unregistered task names use run flags, matching the CLI task shorthand.
 func resolveCommand(root *cobra.Command, pathTokens []string) *cobra.Command {

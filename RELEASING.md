@@ -20,6 +20,6 @@ Use `minor` or `major` for a larger increment. To build and publish in one invoc
 
 The archives are `one-cli_darwin_amd64.tar.gz`, `one-cli_darwin_arm64.tar.gz`, `one-cli_linux_amd64.tar.gz`, `one-cli_linux_arm64.tar.gz` and `one-cli_windows_amd64.zip`. Verify downloads with `sha256sum -c checksums.txt` or an equivalent SHA256 tool.
 
-遇到中断，优先使用原构建记录重试。已经公开的版本按其发布时的附件清单核对。历史 Desktop 版本的安装包随原 tag 保存，异常附件需人工处理。共享发布凭据可通过 `one exec --global` 注入发布进程。
+遇到中断，优先使用原构建记录重试。已经公开的版本按当前发布附件清单核对，异常附件需人工处理。共享发布凭据可通过 `one exec --global` 注入发布进程。
 
-After an interruption, resume with the original build record. Published releases are verified against the inventory for their source revision. Historical installers belong to their original tags. Investigate unexpected published assets before proceeding. Shared release credentials can be injected through `one exec --global`.
+After an interruption, resume with the original build record. Published releases are verified against the release asset inventory; investigate unexpected published assets before proceeding. Shared release credentials can be injected through `one exec --global`.

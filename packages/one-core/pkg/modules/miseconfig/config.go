@@ -1,4 +1,4 @@
-// Package miseconfig maintains the workspace-root mise.toml.
+// Package miseconfig maintains the One-managed mise configuration file.
 package miseconfig
 
 import (
@@ -8,8 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
-	"reflect"
 	"regexp"
 	"slices"
 	"sort"
@@ -17,16 +17,17 @@ import (
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
+	"github.com/torchstellar-team/one-cli/packages/one-core/internal/modules/gowork"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/gowork"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/configedit"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/fsutil"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	runtimeport "github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/runtime"
 )
 
-const Filename = workspace.MiseConfigFilename
+const Filename = workspace.ManagedMiseConfigFilename
+
+const managedHeader = "# Managed by One CLI. Run `one init mise` to refresh.\n# Customize tools or override tasks in root mise.toml.\n\n"
 
 type Options struct {
 	NodeVersion    string
@@ -76,7 +77,8 @@ type monorepo struct {
 	Lockfile    bool     `toml:"lockfile"`
 }
 
-// Task is the generated mise declaration. User overrides remain in mise.toml.
+// Task is the generated mise declaration written to .config/mise/conf.d/one.toml.
+// User overrides belong in the workspace-root mise.toml.
 type Task struct {
 	Directory   string   `toml:"dir,omitempty" json:"dir,omitempty"`
 	Description string   `toml:"description,omitempty" json:"description,omitempty"`
@@ -181,7 +183,7 @@ func BuildWithFiles(root string, opts Options, files map[string][]byte) (*Plan, 
 			return nil, i18n.Errorf("miseconfig.tool_version", tool.name)
 		}
 	}
-	rootConfig := config{MinVersion: runtimeport.MinimumMiseVersion, MonorepoRoot: true, Monorepo: &monorepo{ConfigRoots: []string{}}, Tools: map[string]string{}, Tasks: map[string]Task{}}
+	rootConfig := config{MinVersion: runtimeport.MinimumMiseVersion, MonorepoRoot: true, Monorepo: &monorepo{ConfigRoots: []string{"."}}, Tools: map[string]string{}, Tasks: map[string]Task{}}
 	hooks, err := p.readOptional(workspace.HooksConfigFilename)
 	if err != nil {
 		return nil, err
@@ -239,7 +241,7 @@ func BuildWithFiles(root string, opts Options, files map[string][]byte) (*Plan, 
 	if opts.GoVersion != "" && goWorkspace.Version != "" && compareVersions(opts.GoVersion, goWorkspace.Version) < 0 {
 		return nil, i18n.Errorf("miseconfig.go_work_version", opts.GoVersion, goWorkspace.Version)
 	}
-	configs := map[string]config{}
+	projectTasks := map[string]map[string]Task{}
 	projects := []workspace.Project{}
 	for _, mp := range m.Projects {
 		projects = append(projects, workspace.Project{Name: mp.Name, RelativeDir: mp.RelativeDir, TargetDir: filepath.Join(root, mp.RelativeDir), Toolchain: mp.Toolchain})
@@ -252,7 +254,7 @@ func BuildWithFiles(root string, opts Options, files map[string][]byte) (*Plan, 
 		if rel == "." || filepath.IsAbs(rel) || rel == ".." || strings.HasPrefix(rel, "../") {
 			return nil, conflict(rel, i18n.T("config.project_path"))
 		}
-		pc := config{MinVersion: runtimeport.MinimumMiseVersion, Tasks: map[string]Task{}, Tools: map[string]string{}}
+		tasks := map[string]Task{}
 		nativeProject := workspace.Project{Name: project.Name, RelativeDir: rel, TargetDir: filepath.Join(root, rel), Toolchain: project.Toolchain}
 		operations, err := workspace.DiscoverTasks(root, nativeProject, p.readOptional)
 		if err != nil {
@@ -307,14 +309,14 @@ func BuildWithFiles(root string, opts Options, files map[string][]byte) (*Plan, 
 			if windows := nativeCommand(argv, true); windows != task.Run {
 				task.RunWindows = windows
 			}
-			pc.Tasks[op.Name] = task
+			tasks[op.Name] = task
 			if op.Name == "build" || op.Name == "check" || op.Name == "test" || op.Name == "dev" {
 				aggregate := rootConfig.Tasks[op.Name]
 				aggregate.Depends = append(aggregate.Depends, "//:"+project.Name+":"+op.Name)
 				rootConfig.Tasks[op.Name] = aggregate
 			}
 		}
-		configs[project.Name] = pc
+		projectTasks[project.Name] = tasks
 
 	}
 	edges, err := workspace.BuildDependencies(root, projects, p.readOptional)
@@ -322,15 +324,15 @@ func BuildWithFiles(root string, opts Options, files map[string][]byte) (*Plan, 
 		return nil, err
 	}
 	for _, project := range projects {
-		pc := configs[project.Name]
+		tasks := projectTasks[project.Name]
 		upstreamNames, err := dependencyClosure(project.Name, edges)
 		if err != nil {
 			return nil, err
 		}
-		for name, task := range pc.Tasks {
+		for name, task := range tasks {
 			for _, dep := range upstreamNames {
 				if name == "build" || name == "dev" || name == "check" || name == "test" || name == "typecheck" {
-					if _, ok := configs[dep].Tasks["build"]; ok {
+					if _, ok := projectTasks[dep]["build"]; ok {
 						task.Depends = append(task.Depends, "//:"+dep+":build")
 					}
 				}
@@ -342,10 +344,10 @@ func BuildWithFiles(root string, opts Options, files map[string][]byte) (*Plan, 
 		operations := map[string][]string{}
 		var builds []string
 		for _, member := range group.Projects {
-			for name := range configs[member].Tasks {
+			for name := range projectTasks[member] {
 				operations[name] = append(operations[name], "//:"+member+":"+name)
 			}
-			if _, ok := configs[member].Tasks["build"]; ok {
+			if _, ok := projectTasks[member]["build"]; ok {
 				builds = append(builds, "//:"+member+":build")
 			}
 		}
@@ -365,6 +367,12 @@ func BuildWithFiles(root string, opts Options, files map[string][]byte) (*Plan, 
 					}
 				}
 			}
+		}
+	}
+	for name, task := range rootConfig.Tasks {
+		if len(task.Depends) > 1 {
+			sort.Strings(task.Depends)
+			rootConfig.Tasks[name] = task
 		}
 	}
 	if err := p.add(Filename, rootConfig); err != nil {
@@ -436,26 +444,71 @@ func (p *Plan) add(rel string, value config) error {
 	if err != nil {
 		return err
 	}
-	after, err := configedit.TOML(before, body)
-	if err != nil {
-		return conflict(rel, err.Error())
-	}
+	after := append([]byte(managedHeader), body...)
 	if !bytes.Equal(before, after) {
 		p.Changes = append(p.Changes, Change{Path: rel, Before: string(before), After: string(after)})
 	}
-	// Only complete configurations matching our generated values are eligible
-	// for automatic trust. User additions and overrides keep mise's own policy.
-	var actual, generated map[string]any
-	if err := toml.Unmarshal(after, &actual); err != nil {
+	// mise trust authorizes the workspace directory, so only auto-trust when
+	// no user-owned mise configuration exists alongside the managed file.
+	hasUser, err := p.hasUserMiseConfig(rel)
+	if err != nil {
 		return err
 	}
-	if err := toml.Unmarshal(body, &generated); err != nil {
-		return err
-	}
-	if reflect.DeepEqual(actual, generated) {
+	if !hasUser {
 		p.generated = append(p.generated, Change{Path: rel, After: string(after)})
 	}
 	return nil
+}
+
+func (p *Plan) hasUserMiseConfig(managedRel string) (bool, error) {
+	for rel, raw := range p.overlay {
+		if rel != managedRel && raw != nil && isMiseConfigPath(rel) {
+			return true, nil
+		}
+	}
+	for _, dir := range []string{"", ".config", ".config/mise", ".config/mise/conf.d", ".mise", ".mise/conf.d", "mise", "mise/conf.d"} {
+		entries, err := os.ReadDir(filepath.Join(p.Root, filepath.FromSlash(dir)))
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		for _, entry := range entries {
+			if entry.IsDir() {
+				continue
+			}
+			rel := entry.Name()
+			if dir != "" {
+				rel = path.Join(dir, rel)
+			}
+			if rel != managedRel && isMiseConfigPath(rel) {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
+func isMiseConfigPath(rel string) bool {
+	if !strings.HasSuffix(rel, ".toml") {
+		return false
+	}
+	dir, name := path.Split(rel)
+	switch strings.TrimSuffix(dir, "/") {
+	case "":
+		return name == "mise.toml" || name == ".mise.toml" || strings.HasPrefix(name, "mise.") || strings.HasPrefix(name, ".mise.")
+	case ".config":
+		return name == "mise.toml" || strings.HasPrefix(name, "mise.")
+	case ".config/mise":
+		return name == "config.toml" || name == "mise.toml" || strings.HasPrefix(name, "config.") || strings.HasPrefix(name, "mise.")
+	case ".mise", "mise":
+		return name == "config.toml" || strings.HasPrefix(name, "config.")
+	case ".config/mise/conf.d", ".mise/conf.d", "mise/conf.d":
+		return true
+	default:
+		return false
+	}
 }
 
 func (p *Plan) read(rel string) ([]byte, error) {
@@ -534,7 +587,7 @@ func (p *Plan) Apply(ctx context.Context) error {
 	}
 	applied := []Change{}
 	for _, change := range p.Changes {
-		if err := writeAtomic(filepath.Join(p.Root, change.Path), []byte(change.After)); err != nil {
+		if err := fsutil.WriteAtomic(filepath.Join(p.Root, change.Path), []byte(change.After), 0o644); err != nil {
 			failures := []error{err}
 			for i := len(applied) - 1; i >= 0; i-- {
 				c := applied[i]
@@ -548,7 +601,7 @@ func (p *Plan) Apply(ctx context.Context) error {
 				if c.Before == "" {
 					rollbackErr = os.Remove(path)
 				} else {
-					rollbackErr = writeAtomic(path, []byte(c.Before))
+					rollbackErr = fsutil.WriteAtomic(path, []byte(c.Before), 0o644)
 				}
 				if rollbackErr != nil {
 					failures = append(failures, i18n.Errorf("file.restore_failed", c.Path, rollbackErr))
@@ -560,33 +613,6 @@ func (p *Plan) Apply(ctx context.Context) error {
 	}
 	p.DryRun = false
 	return nil
-}
-
-func writeAtomic(path string, content []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	f, err := os.CreateTemp(filepath.Dir(path), ".one-mise-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	if err := f.Chmod(0o644); err != nil {
-		f.Close()
-		return err
-	}
-	_, err = f.Write(content)
-	if err == nil {
-		err = f.Sync()
-	}
-	closeErr := f.Close()
-	if err != nil {
-		return err
-	}
-	if closeErr != nil {
-		return closeErr
-	}
-	return fsutil.ReplaceFile(f.Name(), path)
 }
 
 func conflict(path, reason string) error {

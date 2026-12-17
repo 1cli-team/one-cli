@@ -153,11 +153,11 @@ func NormalizeSite(raw string) (string, error) {
 	}
 	u, e := url.Parse(strings.TrimRight(strings.TrimSpace(raw), "/"))
 	if e != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
-		return "", i18n.Errorf("auth.site_root_required")
+		return "", cliErrors.New(cliErrors.INVALID_INPUT, i18n.T("auth.site_root_required"))
 	}
 	local := u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost" || u.Hostname() == "::1"
 	if u.Scheme != "https" && !(u.Scheme == "http" && local) {
-		return "", i18n.Errorf("auth.https_required")
+		return "", cliErrors.New(cliErrors.INVALID_INPUT, i18n.T("auth.https_required"))
 	}
 	u.Path = ""
 	return u.String(), nil
@@ -243,11 +243,11 @@ func verifiedSession(ctx context.Context, site, token, email string) (*Session, 
 	}
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 {
-		return nil, i18n.Errorf("auth.token_format_invalid")
+		return nil, cliErrors.New(cliErrors.INFISICAL_AUTH_FAILED, i18n.T("auth.token_format_invalid"))
 	}
 	raw, e := base64.RawURLEncoding.DecodeString(parts[1])
 	if e != nil {
-		return nil, i18n.Errorf("auth.token_format_invalid")
+		return nil, cliErrors.New(cliErrors.INFISICAL_AUTH_FAILED, i18n.T("auth.token_format_invalid"))
 	}
 	var claims struct {
 		UserID            string `json:"userId"`
@@ -256,7 +256,7 @@ func verifiedSession(ctx context.Context, site, token, email string) (*Session, 
 		Exp               int64  `json:"exp"`
 	}
 	if json.Unmarshal(raw, &claims) != nil || claims.UserID == "" || claims.Exp <= time.Now().Unix() {
-		return nil, i18n.Errorf("auth.token_expired")
+		return nil, cliErrors.New(cliErrors.INFISICAL_AUTH_FAILED, i18n.T("auth.token_expired"))
 	}
 	s.UserID = claims.UserID
 	s.OrganizationID = claims.OrganizationID

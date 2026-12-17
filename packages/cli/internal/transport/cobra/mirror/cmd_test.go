@@ -9,10 +9,11 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/output"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/mirror"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/localdb"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 )
 
 func TestCommandLifecycleWithoutMiseOrWorkspace(t *testing.T) {
@@ -72,7 +73,7 @@ func TestMirrorHelpRefreshesBothLanguages(t *testing.T) {
 		if err := i18n.Init(test.locale); err != nil {
 			t.Fatal(err)
 		}
-		i18n.RefreshTree(root)
+		i18ncobra.RefreshTree(root)
 		use, _, _ := cmd.Find([]string{"use"})
 		check, _, _ := cmd.Find([]string{"test"})
 		toolUse, _, _ := cmd.Find([]string{"tools", "use"})

@@ -31,7 +31,7 @@ func TestRecommendFromRenderedTemplates(t *testing.T) {
 			if id == "bun-api" || id == "deno-api" {
 				writeWorkspaceFile(t, root, "pnpm-workspace.yaml", "packages: []\n")
 			}
-			vars := template.CommonVariables("demo", "pnpm")
+			vars := template.CommonVariables("demo")
 			projects, err := template.PrepareProjects(id, vars)
 			if err != nil {
 				t.Fatal(err)

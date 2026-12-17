@@ -5,18 +5,19 @@ import (
 	"errors"
 	"os"
 
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/helpui"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
 	"github.com/torchstellar-team/one-cli/packages/cli/internal/lifecycle"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/output"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/updatecheck"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/execution"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/bootstrap"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/tasks"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/helpui"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/preferences"
 	platformprocess "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/process"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/updatecheck"
 )
 
 // InitializeStorage preserves the CLI error envelope even before Cobra starts.
@@ -51,7 +52,7 @@ func (app *Application) Execute(ctx context.Context, version string, args []stri
 	rootCmd.SetArgs(args)
 
 	// Output mode detection runs before cobra so subcommands can already
-	// query output.IsJSON() during args validation.
+	// query output.IsStructured() during args validation.
 	detectOutputMode(args)
 
 	// Resolve the active locale (stored preference > env vars > default)
@@ -66,7 +67,7 @@ func (app *Application) Execute(ctx context.Context, version string, args []stri
 		stored = prefs.Locale
 	}
 	_ = i18n.Init(i18n.Resolve(stored))
-	i18n.RefreshTree(rootCmd)
+	i18ncobra.RefreshTree(rootCmd)
 
 	// Official releases may start an independent update worker. The command
 	// never waits for a download; cached completion/failure notices are printed
@@ -81,7 +82,7 @@ func (app *Application) Execute(ctx context.Context, version string, args []stri
 		return nil
 	}
 	if isBareInvocation(args) {
-		root, err := workspace.ResolveProjectRoot("")
+		root, err := workspace.ResolveProjectRoot()
 		if err != nil {
 			return emitError(err)
 		}
@@ -92,7 +93,7 @@ func (app *Application) Execute(ctx context.Context, version string, args []stri
 			}
 			available := map[string]bool{}
 			if w, e := execution.ResolveWorkspaceScope(execution.NewScope(ctx, root)); e == nil {
-				if catalog, _, e := tasks.Catalog(w); e == nil {
+				if catalog, e := tasks.Catalog(w); e == nil {
 					for _, task := range catalog {
 						if task.Operation == "dev" {
 							available[task.Project] = true
@@ -157,7 +158,7 @@ func emitError(err error) error {
 	if errors.As(err, &exit) {
 		return err
 	}
-	var cliErr *output.Error
+	var cliErr *cliErrors.Error
 	if errors.As(err, &cliErr) {
 		output.EmitError(cliErr)
 		return err

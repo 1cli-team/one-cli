@@ -9,8 +9,9 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/torchstellar-team/one-cli/packages/one-core/internal/modules/gowork"
+	"github.com/torchstellar-team/one-cli/packages/one-core/internal/platform/jsonedit"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/gowork"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/fsutil"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 )
@@ -103,7 +104,7 @@ func nodePackageManager(p *fsutil.FilePlan) (string, error) {
 
 // Bundled Node templates may carry their development package name and manager.
 // Set those for the newly generated project before it joins the workspace.
-func configureNodePackage(p *fsutil.FilePlan, dir, name, manager string) error {
+func configureNodePackage(p *fsutil.FilePlan, dir, name string) error {
 	raw, err := p.Read(filepath.Join(dir, "package.json"))
 	if err != nil {
 		return err
@@ -116,7 +117,7 @@ func configureNodePackage(p *fsutil.FilePlan, dir, name, manager string) error {
 		return i18n.Errorf("creation.project_package_object")
 	}
 	updates := make(map[string]json.RawMessage)
-	updates["name"], _ = marshalJSONValue(name)
+	updates["name"], _ = jsonedit.Marshal(name)
 	// The root packageManager is authoritative, including its pinned version.
 	root, err := p.Read("package.json")
 	if err != nil {
@@ -131,11 +132,11 @@ func configureNodePackage(p *fsutil.FilePlan, dir, name, manager string) error {
 		}
 	}
 	if rootPkg.PackageManager != "" {
-		updates["packageManager"], _ = marshalJSONValue(rootPkg.PackageManager)
+		updates["packageManager"], _ = jsonedit.Marshal(rootPkg.PackageManager)
 	} else {
 		updates["packageManager"] = nil
 	}
-	after, err := updateJSONFields(raw, updates)
+	after, err := jsonedit.UpdateFields(raw, updates)
 	if err != nil {
 		return err
 	}
@@ -157,7 +158,7 @@ func planNodeWorkspace(p *fsutil.FilePlan, m *workspace.Manifest, dirs []string)
 		if m.Workspace != nil {
 			name = m.Workspace.Name
 		}
-		raw, err = marshalJSONValue(buildPackageJSON(name))
+		raw, err = jsonedit.Marshal(buildPackageJSON(name))
 		if err != nil {
 			return err
 		}
@@ -179,13 +180,13 @@ func planNodeWorkspace(p *fsutil.FilePlan, m *workspace.Manifest, dirs []string)
 		updates["private"] = json.RawMessage("true")
 	}
 	if _, ok := pkg["packageManager"]; !ok {
-		updates["packageManager"], _ = marshalJSONValue(packageManagerSpec)
+		updates["packageManager"], _ = jsonedit.Marshal(packageManagerSpec)
 	}
 	if err := planPNPMWorkspace(p, dirs); err != nil {
 		return err
 	}
 	if len(updates) > 0 {
-		raw, err = updateJSONFields(raw, updates)
+		raw, err = jsonedit.UpdateFields(raw, updates)
 	}
 	if err != nil {
 		return err

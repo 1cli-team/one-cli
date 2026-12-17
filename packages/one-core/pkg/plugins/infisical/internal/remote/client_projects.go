@@ -37,7 +37,7 @@ func (c *Client) CreateProjectContext(ctx context.Context, projectName string) (
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("User-Agent", "one-cli/"+clientVersion)
+	req.Header.Set("User-Agent", userAgent)
 
 	httpClient := &http.Client{Transport: sharedHTTPTransport, Timeout: remoteRequestTimeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := httpClient.Do(req)
