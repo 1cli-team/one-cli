@@ -29,7 +29,7 @@ func (s Service) prepareEnvironment(ctx context.Context, w execution.Workspace, 
 			continue
 		}
 		project, _ := w.Project(task.Project)
-		if !workspace.EnvironmentEnabled(w.Manifest(), project.RelativeDir) {
+		if !workspace.EnvironmentEnabled(w.Manifest()) {
 			continue
 		}
 		projectDirs[task.Project] = project.RelativeDir

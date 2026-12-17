@@ -587,7 +587,7 @@ func (p *Plan) Apply(ctx context.Context) error {
 	}
 	applied := []Change{}
 	for _, change := range p.Changes {
-		if err := writeAtomic(filepath.Join(p.Root, change.Path), []byte(change.After)); err != nil {
+		if err := fsutil.WriteAtomic(filepath.Join(p.Root, change.Path), []byte(change.After), 0o644); err != nil {
 			failures := []error{err}
 			for i := len(applied) - 1; i >= 0; i-- {
 				c := applied[i]
@@ -601,7 +601,7 @@ func (p *Plan) Apply(ctx context.Context) error {
 				if c.Before == "" {
 					rollbackErr = os.Remove(path)
 				} else {
-					rollbackErr = writeAtomic(path, []byte(c.Before))
+					rollbackErr = fsutil.WriteAtomic(path, []byte(c.Before), 0o644)
 				}
 				if rollbackErr != nil {
 					failures = append(failures, i18n.Errorf("file.restore_failed", c.Path, rollbackErr))
@@ -613,33 +613,6 @@ func (p *Plan) Apply(ctx context.Context) error {
 	}
 	p.DryRun = false
 	return nil
-}
-
-func writeAtomic(path string, content []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	f, err := os.CreateTemp(filepath.Dir(path), ".one-mise-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	if err := f.Chmod(0o644); err != nil {
-		f.Close()
-		return err
-	}
-	_, err = f.Write(content)
-	if err == nil {
-		err = f.Sync()
-	}
-	closeErr := f.Close()
-	if err != nil {
-		return err
-	}
-	if closeErr != nil {
-		return closeErr
-	}
-	return fsutil.ReplaceFile(f.Name(), path)
 }
 
 func conflict(path, reason string) error {

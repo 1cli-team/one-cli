@@ -36,7 +36,7 @@ func ComposePlugins(installed ...plugins.Plugin) (Dependencies, error) {
 	}
 	environments := pluginRegistry.Environments
 	registry := mustWorkspaceRegistryService()
-	creation := mustCreationService(registry, environments.Backends())
+	creation := mustCreationService(registry)
 
 	return Dependencies{
 		Runtime:      miseruntime.Provider{},
@@ -63,15 +63,12 @@ func mustWorkspaceRegistryService() *workspaceapp.RegistryService {
 	return service
 }
 
-func mustCreationService(
-	registry *workspaceapp.RegistryService,
-	envBackends []string,
-) *creationmodule.Service {
+func mustCreationService(registry *workspaceapp.RegistryService) *creationmodule.Service {
 	observe := creationmodule.WorkspaceObserver(func(ctx context.Context, root, source string) error {
 		_, err := registry.Observe(ctx, root, source)
 		return err
 	})
-	service, err := creationmodule.NewService(observe, envBackends...)
+	service, err := creationmodule.NewService(observe)
 	if err != nil {
 		panic(err)
 	}

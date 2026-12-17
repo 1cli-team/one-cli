@@ -43,7 +43,6 @@ const (
 	MANIFEST_INVALID Code = "MANIFEST_INVALID"
 
 	// Environment backend & workspace selection.
-	BACKEND_ID_UNKNOWN       Code = "BACKEND_ID_UNKNOWN"
 	SUBPROJECT_NOT_FOUND     Code = "SUBPROJECT_NOT_FOUND"
 	PREFERENCES_FILE_INVALID Code = "PREFERENCES_FILE_INVALID"
 	PREFERENCES_INVALID      Code = "PREFERENCES_INVALID"
@@ -62,7 +61,6 @@ const (
 	INFISICAL_NOT_CONFIGURED           Code = "INFISICAL_NOT_CONFIGURED"
 	INFISICAL_AUTH_MISSING             Code = "INFISICAL_AUTH_MISSING"
 	INFISICAL_AUTH_FAILED              Code = "INFISICAL_AUTH_FAILED"
-	INFISICAL_PROJECT_NOT_FOUND        Code = "INFISICAL_PROJECT_NOT_FOUND"
 	INFISICAL_PROJECT_NAME_TAKEN       Code = "INFISICAL_PROJECT_NAME_TAKEN"
 	INFISICAL_PROJECT_CREATE_FORBIDDEN Code = "INFISICAL_PROJECT_CREATE_FORBIDDEN"
 	INFISICAL_NETWORK_ERROR            Code = "INFISICAL_NETWORK_ERROR"
@@ -114,7 +112,7 @@ var Codes = map[Code]Definition{
 	}},
 	RUN_USAGE_INVALID:       {Remediation: []output.Remediation{{Action: "use-run-separator", Hint: "用 -- 分隔 One CLI 参数和子进程命令", Command: "one exec [module] -- <cmd> [args...]"}}},
 	SERVE_BIND_FORBIDDEN:    {Remediation: []output.Remediation{{Action: "open-dashboard", Hint: "Open the launch link printed by one serve"}}},
-	SERVE_MANIFEST_CONFLICT: {Remediation: []output.Remediation{{Action: "reload-manifest", Hint: "重新加载 Workspace 配置，确认磁盘上的新修改后再应用草稿"}}},
+	SERVE_MANIFEST_CONFLICT: {Remediation: []output.Remediation{{Action: "reload-manifest", Hint: "重新加载 Workspace 配置，确认磁盘上的最新修改后再重试"}}},
 }
 
 // Definition returns the metadata for a code, or zero-value if unknown.

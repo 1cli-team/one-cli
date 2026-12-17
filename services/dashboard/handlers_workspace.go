@@ -23,10 +23,6 @@ func handleGetWorkspaceOverview(opts MuxOpts) http.HandlerFunc {
 
 func handleGetWorkspaceProject(opts MuxOpts) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if opts.WorkspaceRoot == "" {
-			writeNoWorkspace(w)
-			return
-		}
 		settings, err := opts.WorkspaceService.ProjectSettings(
 			r.Context(), opts.WorkspaceRoot, r.PathValue("name"), r.URL.Query().Get("env"),
 		)
@@ -40,10 +36,6 @@ func handleGetWorkspaceProject(opts MuxOpts) http.HandlerFunc {
 
 func handleGetWorkspaceEnvironment(opts MuxOpts) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if opts.WorkspaceRoot == "" {
-			writeNoWorkspace(w)
-			return
-		}
 		settings, err := opts.WorkspaceService.WorkspaceEnvironment(
 			r.Context(), opts.WorkspaceRoot, r.URL.Query().Get("env"),
 		)

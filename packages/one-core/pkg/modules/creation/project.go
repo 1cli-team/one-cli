@@ -90,7 +90,7 @@ func materializeProject(ctx context.Context, projectRoot string, in ProjectInput
 			return ProjectResult{}, err
 		}
 	}
-	vars := template.CommonVariables(in.Name, packageManager)
+	vars := template.CommonVariables(in.Name)
 	outputs, err := template.PrepareProjects(templateLocalID, vars)
 	if err != nil {
 		return ProjectResult{}, err
@@ -168,7 +168,7 @@ func materializeProject(ctx context.Context, projectRoot string, in ProjectInput
 		return ProjectResult{}, err
 	}
 	if workspace.UsesPNPM(string(entry.Toolchain)) {
-		if err := configureNodePackage(files, relDir, vars["projectNameKebabCase"], packageManager); err != nil {
+		if err := configureNodePackage(files, relDir, vars["projectNameKebabCase"]); err != nil {
 			return ProjectResult{}, err
 		}
 		if err := validateNodePackageNames(files, manifest); err != nil {

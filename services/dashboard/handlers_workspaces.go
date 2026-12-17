@@ -92,9 +92,6 @@ func registerWorkspacesRoutes(mux *http.ServeMux, opts MuxOpts) {
 func handleListWorkspaces(opts MuxOpts) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if opts.RegistryService == nil {
-			// Backward-compatible composition: older embedders do not have a
-			// registry. Keep the endpoint stable and explicit instead of
-			// constructing a repository with ambient machine state here.
 			writeJSON(w, http.StatusOK, map[string]any{
 				"schema":     workspaceapp.WorkspaceRegistrySchema,
 				"workspaces": []any{},

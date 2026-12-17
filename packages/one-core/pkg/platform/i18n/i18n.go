@@ -46,8 +46,8 @@ const (
 	// from unexpected missing translations at runtime.
 	FallbackLocale = "en-US"
 
-	// DefaultLocale is what the CLI starts up in if neither
-	// preferences.json nor the env vars name anything usable.
+	// DefaultLocale is what the CLI starts up in if neither saved
+	// preferences nor the env vars name anything usable.
 	// Currently same as FallbackLocale — kept as a separate constant
 	// so we can tune them independently later.
 	DefaultLocale = "en-US"
@@ -240,7 +240,7 @@ func RefreshTree(root *cobra.Command) {
 }
 
 // LocalizedValue translates known catalog metadata, preserving custom text.
-// Template IDs alone are insufficient because custom registries can reuse them.
+// Matching against the catalog values ensures customized labels are left intact.
 func LocalizedValue(key, value string) string {
 	ensureLoaded()
 	mu.RLock()

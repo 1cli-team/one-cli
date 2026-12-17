@@ -4,7 +4,6 @@ import (
 	"context"
 
 	remote "github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical/internal/remote"
-	session "github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical/session"
 )
 
 // Global variables are independent of workspace resolution. Both transports
@@ -28,10 +27,6 @@ func GlobalSecret(ctx context.Context, action, env, path, key, value string) (an
 func CreateGlobalFolder(ctx context.Context, env, path, name string) error {
 	return remote.CreateGlobalFolder(ctx, env, path, name)
 }
-func ValidateGlobalPath(path string) (string, error) { return remote.ValidateGlobalPath(path) }
-func GlobalValues(ctx context.Context, env, path string, keys []string) (map[string]string, error) {
-	return remote.GlobalValues(ctx, env, path, keys)
-}
 
 func GlobalSummary(ctx context.Context) (*GlobalLocation, []remote.RemoteEnvironment, error) {
 	return remote.GlobalSummary(ctx)
@@ -42,8 +37,4 @@ func CreateRemoteProject(ctx context.Context, name string) (*RemoteProject, erro
 }
 func BindDefaultGlobal(ctx context.Context, env string) (*GlobalLocation, error) {
 	return remote.BindDefaultGlobal(ctx, env)
-}
-
-func PrepareSharedCredentials(ctx context.Context, expected *session.Session) (*GlobalLocation, error) {
-	return remote.PrepareSharedCredentials(ctx, expected)
 }

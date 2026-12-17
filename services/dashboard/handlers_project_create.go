@@ -100,29 +100,29 @@ func handleCreateProject(opts MuxOpts) http.HandlerFunc {
 			writeServiceError(w, err)
 			return
 		}
-		result, err := opts.CreationService.AddProject(r.Context(), opts.WorkspaceRoot, creationmodule.ProjectInput{
+		project, err := opts.CreationService.AddProject(r.Context(), opts.WorkspaceRoot, creationmodule.ProjectInput{
 			Template: selected, Name: body.Name, SkipSkills: body.SkipSkills,
 		})
 		if err != nil {
 			writeServiceError(w, err)
 			return
 		}
-		relativeDir, err := filepath.Rel(opts.WorkspaceRoot, result.Project.TargetPath)
+		relativeDir, err := filepath.Rel(opts.WorkspaceRoot, project.TargetPath)
 		if err != nil {
 			writeServiceError(w, err)
 			return
 		}
 		response := createProjectResponse{
-			Name: result.Project.Name, RelativeDir: filepath.ToSlash(relativeDir),
-			TemplateID: result.Project.TemplateID, Warnings: result.Project.Warnings,
+			Name: project.Name, RelativeDir: filepath.ToSlash(relativeDir),
+			TemplateID: project.TemplateID, Warnings: project.Warnings,
 		}
-		for _, project := range result.Project.Projects {
-			rel, err := filepath.Rel(opts.WorkspaceRoot, project.TargetPath)
+		for _, child := range project.Projects {
+			rel, err := filepath.Rel(opts.WorkspaceRoot, child.TargetPath)
 			if err != nil {
 				writeServiceError(w, err)
 				return
 			}
-			response.Projects = append(response.Projects, createProjectResponse{Name: project.Name, RelativeDir: filepath.ToSlash(rel), TemplateID: project.TemplateID})
+			response.Projects = append(response.Projects, createProjectResponse{Name: child.Name, RelativeDir: filepath.ToSlash(rel), TemplateID: child.TemplateID})
 		}
 		writeJSON(w, http.StatusCreated, response)
 	}

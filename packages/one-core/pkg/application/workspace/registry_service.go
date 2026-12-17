@@ -29,15 +29,9 @@ const (
 )
 
 var (
-	ErrRegistryEntryNotFound         = errors.New("workspace registry: entry not found")
-	ErrRegistryEntryUnavailable      = errors.New("workspace registry: entry unavailable")
-	ErrRegistryEntryIdentityConflict = errors.New("workspace registry: identity conflict")
-
-	// Short aliases keep callers readable while preserving the explicit names
-	// above for code that wants to distinguish registry errors from other
-	// Workspace use-case errors.
-	ErrRegistryUnavailable      = ErrRegistryEntryUnavailable
-	ErrRegistryIdentityConflict = ErrRegistryEntryIdentityConflict
+	ErrRegistryEntryNotFound    = errors.New("workspace registry: entry not found")
+	ErrRegistryUnavailable      = errors.New("workspace registry: entry unavailable")
+	ErrRegistryIdentityConflict = errors.New("workspace registry: identity conflict")
 )
 
 // WorkspaceRegistryResponse is the safe Dashboard projection of the local
@@ -63,11 +57,10 @@ type RegisteredWorkspace struct {
 }
 
 // ResolvedWorkspace is the trusted server-side result of resolving an opaque
-// entry ID. HTTP callers use Root for existing Workspace use cases and may
-// reuse Manifest to avoid accepting or rediscovering a client-supplied path.
+// entry ID. HTTP callers use Root for Workspace use cases instead of accepting
+// a client-supplied filesystem path.
 type ResolvedWorkspace struct {
 	RegisteredWorkspace
-	Manifest *workspacecore.Manifest `json:"-"`
 }
 
 // RegistryService owns the machine-local Workspace observation, listing and
@@ -120,11 +113,11 @@ func (s *RegistryService) Relocate(ctx context.Context, entryID, root string) (R
 func (s *RegistryService) registerDirectory(ctx context.Context, root, source, relocateID string) (RegisteredWorkspace, error) {
 	canonicalRoot, err := canonicalRegistryRoot(root)
 	if err != nil {
-		return RegisteredWorkspace{}, fmt.Errorf("%w: %v", ErrRegistryEntryUnavailable, err)
+		return RegisteredWorkspace{}, fmt.Errorf("%w: %v", ErrRegistryUnavailable, err)
 	}
 	inspection := inspectWorkspaceRoot(canonicalRoot)
 	if !inspection.isDirectory {
-		return RegisteredWorkspace{}, i18n.Errorf("workspace.directory_unavailable", canonicalRoot, ErrRegistryEntryUnavailable)
+		return RegisteredWorkspace{}, i18n.Errorf("workspace.directory_unavailable", canonicalRoot, ErrRegistryUnavailable)
 	}
 	gitDir := ""
 	if s.git != nil {
@@ -155,7 +148,7 @@ func (s *RegistryService) registerDirectory(ctx context.Context, root, source, r
 			entry := &registry.Workspaces[index]
 			if rootsReferToSamePath(entry.Root, canonicalRoot) {
 				if target != nil && target != entry {
-					return i18n.Errorf("workspace.directory_already_registered", canonicalRoot, entry.Name, ErrRegistryEntryIdentityConflict)
+					return i18n.Errorf("workspace.directory_already_registered", canonicalRoot, entry.Name, ErrRegistryIdentityConflict)
 				}
 				target = entry
 				break
@@ -255,7 +248,7 @@ func registryHasDefinitelyMissingRoot(registry workspacecore.Registry) bool {
 	return false
 }
 
-func pruneDefinitelyMissingRoots(registry *workspacecore.Registry) bool {
+func pruneDefinitelyMissingRoots(registry *workspacecore.Registry) {
 	retained := make([]workspacecore.RegistryEntry, 0, len(registry.Workspaces))
 	for _, entry := range registry.Workspaces {
 		if entry.GitCommonDir == "" && registryRootDefinitelyMissing(entry.Root) {
@@ -264,10 +257,9 @@ func pruneDefinitelyMissingRoots(registry *workspacecore.Registry) bool {
 		retained = append(retained, entry)
 	}
 	if len(retained) == len(registry.Workspaces) {
-		return false
+		return
 	}
 	registry.Workspaces = retained
-	return true
 }
 
 func cloneWorkspaceRegistry(registry workspacecore.Registry) workspacecore.Registry {
@@ -375,16 +367,12 @@ func (s *RegistryService) resolve(
 		return ResolvedWorkspace{}, err
 	}
 	if location.Status == WorkspaceStatusIdentityConflict && !allowIdentityConflict {
-		return ResolvedWorkspace{}, fmt.Errorf("%w: workspace %q at %s", ErrRegistryEntryIdentityConflict, entryID, location.Root)
+		return ResolvedWorkspace{}, fmt.Errorf("%w: workspace %q at %s", ErrRegistryIdentityConflict, entryID, location.Root)
 	}
 	if location.Status != WorkspaceStatusReady && !(allowIdentityConflict && location.Status == WorkspaceStatusIdentityConflict) {
-		return ResolvedWorkspace{}, fmt.Errorf("%w: workspace %q at %s has status %s", ErrRegistryEntryUnavailable, entryID, location.Root, location.Status)
+		return ResolvedWorkspace{}, fmt.Errorf("%w: workspace %q at %s has status %s", ErrRegistryUnavailable, entryID, location.Root, location.Status)
 	}
-	manifest, err := workspacecore.ReadManifest(location.Root)
-	if err != nil {
-		return ResolvedWorkspace{}, err
-	}
-	return ResolvedWorkspace{RegisteredWorkspace: location, Manifest: manifest}, nil
+	return ResolvedWorkspace{RegisteredWorkspace: location}, nil
 }
 
 // Forget removes only the local registration. It never deletes or mutates the
@@ -684,7 +672,7 @@ func (s *RegistryService) Initialize(ctx context.Context, id, name string) (Regi
 	if s.git != nil {
 		info, err := s.git(ctx, location.Root)
 		if err == nil && info.Bare {
-			return RegisteredWorkspace{}, ErrRegistryEntryUnavailable
+			return RegisteredWorkspace{}, ErrRegistryUnavailable
 		}
 	}
 	workspaceID := location.ID

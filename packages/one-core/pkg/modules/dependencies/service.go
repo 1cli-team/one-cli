@@ -45,9 +45,6 @@ type Input struct {
 	Projects []string
 	Runtime  string
 	Log      io.Writer
-	// Development allows pnpm to synchronize the lockfile and reuse a manual
-	// install after pnpm has verified the workspace dependency state.
-	Development bool
 }
 
 func (s Service) Prepare(ctx context.Context, in Input) error {
@@ -278,7 +275,7 @@ func (s Service) prepareNode(ctx context.Context, in Input) error {
 	// workspace structure, manifest changes, lockfile, and installation settings.
 	// The error policy never installs; stale or unsupported state falls through
 	// to the ordinary install below. This also recognizes manual `pnpm install`.
-	nativeCheck := in.Development && supportsPNPMDependencyCheck(versions.String())
+	nativeCheck := supportsPNPMDependencyCheck(versions.String())
 	if nativeCheck {
 		if nodeInstalled(in) {
 			args := []string{"pnpm", "--config.verify-deps-before-run=error", "exec", "node", "--eval", ""}
@@ -305,10 +302,7 @@ func (s Service) prepareNode(ctx context.Context, in Input) error {
 			return nil
 		}
 	}
-	args := NodeInstallCommand(manager)
-	if in.Development {
-		args = []string{manager, "install", "--no-frozen-lockfile"}
-	}
+	args := []string{manager, "install", "--no-frozen-lockfile"}
 	fmt.Fprintf(in.Log, i18n.T("dependencies.node_preparing"), strings.Join(args, " "))
 	var detail bytes.Buffer
 	if err := s.run(ctx, in, in.Root, args, os.Environ(), in.Log, io.MultiWriter(in.Log, &detail)); err != nil {
@@ -362,7 +356,7 @@ func nodeInstalled(in Input) bool {
 
 func nodeFingerprint(in Input, versions string) (string, error) {
 	h := sha256.New()
-	fmt.Fprintln(h, "node-dependencies-v3", in.Development, in.Runtime, versions)
+	fmt.Fprintln(h, "node-dependencies-v3", in.Runtime, versions)
 	paths := []string{"package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml", ".npmrc"}
 	dirs, err := nodePackageDirs(in)
 	if err != nil {
@@ -380,13 +374,6 @@ func nodeFingerprint(in Input, versions string) (string, error) {
 		h.Write(b)
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
-}
-
-func NodeInstallCommand(manager string) []string {
-	if manager != "pnpm" {
-		return nil
-	}
-	return []string{"pnpm", "install", "--frozen-lockfile"}
 }
 
 func preparationError(project, dir, command string, err error, detail string) *output.Error {

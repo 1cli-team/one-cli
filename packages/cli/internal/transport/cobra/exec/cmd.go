@@ -37,7 +37,6 @@ type runFlags struct {
 	globalKeys   []string
 	project      string
 	envName      string
-	runtime      string
 	provider     runtimeport.Provider
 	dryRun       bool
 }
@@ -158,15 +157,12 @@ func runRun(ctx context.Context, loaders *secrets.Registry, flags *runFlags, arg
 		return err
 	}
 
-	flags.runtime, err = execution.RuntimeKind(projectRoot)
+	runtimeKind, err := execution.RuntimeKind(projectRoot)
 	if err != nil {
 		return err
 	}
-	if err := runtimeport.Validate(flags.runtime); err != nil {
-		return err
-	}
 	if flags.dryRun {
-		output.Emit(map[string]any{"schema": "one-cli/run-plan/v1", "runtime": flags.runtime, "directory": targetDir, "argv": args, "environment": flags.envName, "dry_run": true})
+		output.Emit(map[string]any{"schema": "one-cli/run-plan/v1", "runtime": runtimeKind, "directory": targetDir, "argv": args, "environment": flags.envName, "dry_run": true})
 		return nil
 	}
 	mirrors, err := mirror.Resolve(targetDir, os.Environ())
@@ -174,7 +170,7 @@ func runRun(ctx context.Context, loaders *secrets.Registry, flags *runFlags, arg
 		return err
 	}
 	childEnv := mirrors.Env
-	if flags.runtime == runtimeport.Mise {
+	if runtimeKind == runtimeport.Mise {
 		if flags.provider == nil {
 			return i18n.Errorf("exec.mise_missing")
 		}
@@ -252,7 +248,7 @@ func loadRunSecrets(
 	relativeDir string,
 ) (map[string]string, string, error) {
 	providerID := workspace.EnvBackend(manifest)
-	if !workspace.EnvironmentEnabled(manifest, relativeDir) {
+	if !workspace.EnvironmentEnabled(manifest) {
 		return map[string]string{}, "", nil
 	}
 

@@ -77,8 +77,6 @@ func runCreate(deps Dependencies, cmd *cobra.Command, rawDir string, flags *crea
 
 	displayPath := relativeOrAbs(cwd, targetDir, useCurrentDir)
 
-	secretsBackend := deps.Creation.EnvironmentBackend()
-
 	var result creationmodule.WorkspaceResult
 	if err := prompt.SpinContext(cmd.Context(), i18n.T("create.generating"), func(ctx context.Context) error {
 		var createErr error
@@ -86,7 +84,6 @@ func runCreate(deps Dependencies, cmd *cobra.Command, rawDir string, flags *crea
 			TargetDir:      targetDir,
 			DisplayPath:    displayPath,
 			Name:           projectName,
-			EnvBackend:     secretsBackend,
 			CreatedInPlace: useCurrentDir,
 			SkipSkills:     flags.skipSkills,
 		})
@@ -101,8 +98,6 @@ func runCreate(deps Dependencies, cmd *cobra.Command, rawDir string, flags *crea
 		CreatedPath:    result.TargetDir,
 		displayPath:    displayPath,
 		CreatedInPlace: result.CreatedInPlace,
-		PackageManager: result.PackageManager,
-		SecretsBackend: secretsBackend,
 		DevEnabled:     true,
 	}
 	if result.RegistryWarn != nil {

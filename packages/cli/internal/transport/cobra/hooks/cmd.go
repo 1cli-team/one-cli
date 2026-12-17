@@ -54,7 +54,7 @@ func Commands(provider runtimeport.Provider) []*cobra.Command {
 			if args[0] == "install" || args[0] == "init" || args[0] == "uninstall" {
 				return i18n.Errorf("hooks.launchers_managed")
 			}
-			dir, err := workspace.ResolveProjectRoot("")
+			dir, err := workspace.ResolveProjectRoot()
 			if err != nil {
 				return err
 			}

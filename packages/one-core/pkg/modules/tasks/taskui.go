@@ -1,7 +1,6 @@
 package tasks
 
 import (
-	"path/filepath"
 	"strings"
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/taskui"
@@ -41,12 +40,8 @@ func taskGraph(p *Plan) taskui.Graph {
 				pattern = scope + ":" + pattern
 			}
 			for _, candidate := range p.Tasks {
-				matches := candidate.Name == pattern
-				if strings.ContainsAny(pattern, "*?[") {
-					matches, _ = filepath.Match(pattern, candidate.Name)
-				}
 				dep := identities[candidate.Name]
-				if matches && !seen[dep] {
+				if candidate.Name == pattern && !seen[dep] {
 					node.Dependencies = append(node.Dependencies, dep)
 					seen[dep] = true
 				}

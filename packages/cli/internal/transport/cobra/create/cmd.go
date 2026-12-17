@@ -1,7 +1,6 @@
 // Package createcmd contributes `one create` to the explicit root command.
 // It scaffolds a new workspace (one.manifest.toml + folder skeleton),
-// scaffolds workspace tooling and development tasks without a remote binding.
-// Projects, CI, and deployment targets are intentionally deferred.
+// workspace tooling, and development tasks without a remote binding.
 package createcmd
 
 import (
@@ -15,9 +14,7 @@ type Dependencies struct {
 	Creation *creationmodule.Service
 }
 
-func Commands(deps Dependencies) []*cobra.Command { return buildContributions(deps) }
-
-func buildContributions(deps Dependencies) []*cobra.Command {
+func Commands(deps Dependencies) []*cobra.Command {
 	return []*cobra.Command{newCreateCmd(deps)}
 }
 

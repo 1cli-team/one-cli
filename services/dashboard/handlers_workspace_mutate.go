@@ -15,10 +15,6 @@ import (
 func handleBindWorkspaceEnvironment(opts MuxOpts) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		setNoStore(w)
-		if opts.WorkspaceRoot == "" {
-			writeNoWorkspace(w)
-			return
-		}
 		var input struct {
 			Revision  string `json:"revision"`
 			ProjectID string `json:"projectId"`
@@ -54,12 +50,6 @@ func writeWorkspaceMutationErr(w http.ResponseWriter, err error) {
 	default:
 		writeManifestErr(w, err)
 	}
-}
-
-func writeNoWorkspace(w http.ResponseWriter) {
-	writeError(w, http.StatusConflict, cliErrors.NOT_ONE_PROJECT,
-		i18n.T("serve.workspace_required"),
-		nil)
 }
 
 func writeBadPayload(w http.ResponseWriter, message string) {

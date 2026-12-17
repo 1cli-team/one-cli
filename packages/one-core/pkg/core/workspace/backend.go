@@ -13,6 +13,6 @@ func EnvBackend(m *Manifest) string {
 }
 
 // EnvironmentEnabled reports whether the workspace has an Infisical binding.
-func EnvironmentEnabled(m *Manifest, relativeDir string) bool {
+func EnvironmentEnabled(m *Manifest) bool {
 	return m != nil && m.Env != nil && m.Env.ProjectID != ""
 }

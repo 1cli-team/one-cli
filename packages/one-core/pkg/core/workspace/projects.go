@@ -2,11 +2,10 @@ package workspace
 
 // Project describes a manifest project and its resolved workspace path.
 type Project struct {
-	Name           string
-	TargetDir      string
-	RelativeDir    string
-	Toolchain      string
-	PackageManager string
+	Name        string
+	TargetDir   string
+	RelativeDir string
+	Toolchain   string
 }
 
 func mergeDeps(pkg *PackageJSON) map[string]string {

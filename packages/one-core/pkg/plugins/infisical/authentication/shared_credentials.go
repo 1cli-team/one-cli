@@ -1,5 +1,5 @@
 // Package authentication coordinates the saved login session and shared storage.
-// The platform session package remains independent of environment operations.
+// The Infisical session package remains independent of environment operations.
 package authentication
 
 import (

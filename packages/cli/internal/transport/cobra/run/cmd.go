@@ -11,7 +11,6 @@ import (
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/tasks"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/preferences"
 	process "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/process"
 	runtimeport "github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/runtime"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/secrets"
@@ -22,7 +21,7 @@ func Commands(loaders *secrets.Registry, provider runtimeport.Provider) []*cobra
 	return []*cobra.Command{command(service), processWorker()}
 }
 func command(service tasks.Service) *cobra.Command {
-	opts := tasks.Options{Jobs: 1, UI: "auto"}
+	opts := tasks.Options{UI: "auto"}
 	var list, dry, verbose bool
 	cmd := &cobra.Command{Use: "run [task]", Args: cobra.ArbitraryArgs, Example: "  one run\n  one run build -p web\n  one run test -p api\n  one run build --dry-run", RunE: func(cmd *cobra.Command, args []string) (resultErr error) {
 		dash := cmd.ArgsLenAtDash()
@@ -44,7 +43,7 @@ func command(service tasks.Service) *cobra.Command {
 			if len(opts.Arguments) > 0 {
 				return i18n.Errorf("tasks.one_name")
 			}
-			catalog, err := service.Catalog(cmd.Context(), w)
+			catalog, err := tasks.VisibleCatalog(w)
 			if err != nil {
 				return err
 			}
@@ -71,11 +70,6 @@ func command(service tasks.Service) *cobra.Command {
 			}
 			return nil
 		}
-		if !cmd.Flags().Changed("ui") {
-			if p, e := preferences.Load(); e == nil && p.TaskUI != "" {
-				opts.UI = p.TaskUI
-			}
-		}
 		if err := tasks.ValidateOptions(opts); err != nil {
 			return err
 		}
@@ -86,7 +80,6 @@ func command(service tasks.Service) *cobra.Command {
 				resultErr = &process.ExitStatus{Code: process.ExitCode(context.Cause(ctx))}
 			}
 		}()
-		opts.JobsExplicit = cmd.Flags().Changed("concurrency")
 		if !dry {
 			fmt.Fprintln(cmd.ErrOrStderr(), i18n.T("tasks.preparing"))
 		}
@@ -107,12 +100,11 @@ func command(service tasks.Service) *cobra.Command {
 	cmd.Flags().StringArrayVarP(&opts.Projects, "project", "p", nil, "")
 	cmd.Flags().StringVar(&opts.Environment, "env", "", "")
 	cmd.Flags().StringVar(&opts.UI, "ui", "auto", "")
-	cmd.Flags().IntVar(&opts.Jobs, "concurrency", 1, "")
 	cmd.Flags().BoolVar(&opts.Force, "force", false, "")
 	cmd.Flags().BoolVar(&dry, "dry-run", false, "")
 	cmd.Flags().BoolVar(&list, "list", false, "")
 	cmd.Flags().BoolVar(&verbose, "verbose", false, "")
-	for _, name := range []string{"project", "env", "ui", "concurrency", "force", "dry-run", "list", "verbose"} {
+	for _, name := range []string{"project", "env", "ui", "force", "dry-run", "list", "verbose"} {
 		i18n.MarkFlagUsage(cmd, name, "tasks.flag."+strings.ReplaceAll(name, "-", "_"))
 	}
 	i18n.MarkShort(cmd, "tasks.run.short")

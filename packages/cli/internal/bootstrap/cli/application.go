@@ -51,7 +51,7 @@ func (app *Application) Execute(ctx context.Context, version string, args []stri
 	rootCmd.SetArgs(args)
 
 	// Output mode detection runs before cobra so subcommands can already
-	// query output.IsJSON() during args validation.
+	// query output.IsStructured() during args validation.
 	detectOutputMode(args)
 
 	// Resolve the active locale (stored preference > env vars > default)
@@ -81,7 +81,7 @@ func (app *Application) Execute(ctx context.Context, version string, args []stri
 		return nil
 	}
 	if isBareInvocation(args) {
-		root, err := workspace.ResolveProjectRoot("")
+		root, err := workspace.ResolveProjectRoot()
 		if err != nil {
 			return emitError(err)
 		}

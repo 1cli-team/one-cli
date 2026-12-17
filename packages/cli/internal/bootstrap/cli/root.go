@@ -205,7 +205,7 @@ func knownSubcommand(root *cobra.Command, name string) bool {
 //  2. ModeAuto — TTY auto-detect at decision time (pipe → JSON, terminal → text)
 //
 // We scan os.Args manually because subcommand arg validation can call
-// output.IsJSON() before cobra has parsed the flag set.
+// output.IsStructured() before cobra has parsed the flag set.
 func detectOutputMode(args []string) {
 	mode := output.ModeAuto
 	if v := scanOutputValue(args); v != "" {
@@ -260,7 +260,6 @@ func scanOutputValue(args []string) string {
 	return ""
 }
 
-// (Previously: the rootHelp constant. The curated help text now lives
-// in internal/platform/i18n/locales/{en-US,zh-CN}.json under the "root.help"
-// key. Edit the JSON, not Go. The text is rendered via i18n.T at
-// runtime in Execute().)
+// Curated root help text lives in
+// packages/one-core/pkg/platform/i18n/locales/{en-US,zh-CN}.json under the
+// "root.help" key and is rendered via i18n.T at runtime.

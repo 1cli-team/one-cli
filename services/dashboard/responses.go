@@ -85,7 +85,7 @@ func statusForCode(code string) int {
 	switch code {
 	case string(cliErrors.ENV_KEY_NOT_FOUND):
 		return http.StatusNotFound
-	case string(cliErrors.INFISICAL_FOLDER_NOT_FOUND), string(cliErrors.INFISICAL_PROJECT_NOT_FOUND), string(cliErrors.SUBPROJECT_NOT_FOUND):
+	case string(cliErrors.INFISICAL_FOLDER_NOT_FOUND), string(cliErrors.SUBPROJECT_NOT_FOUND):
 		return http.StatusNotFound
 	case string(cliErrors.TEMPLATE_NOT_FOUND):
 		return http.StatusNotFound

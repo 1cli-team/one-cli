@@ -21,17 +21,11 @@ import (
 	session "github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical/session"
 )
 
-func isolateSession(t *testing.T) string {
+func isolateSession(t *testing.T) {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("ONE_HOME", filepath.Join(home, "one"))
-	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path="+filepath.Join(home, "no-keyring"))
-	path, err := session.ConfigPath("session.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return path
 }
 
 func TestLoadLocalSession(t *testing.T) {
@@ -112,7 +106,7 @@ func loginAttempt(t *testing.T, beforeSubmit func()) (*session.Attempt, string) 
 }
 
 func TestLocalSessionLifecycle(t *testing.T) {
-	path := isolateSession(t)
+	isolateSession(t)
 	attempt, token := loginAttempt(t, nil)
 	if _, err := attempt.Wait(); err != nil {
 		t.Fatal(err)
@@ -161,19 +155,12 @@ func TestLocalSessionLifecycle(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("session file after logout: %v", err)
-	}
 	info, err = session.Status()
 	if err != nil || info.LoggedIn {
 		t.Fatalf("status after logout: logged in = %v, error = %v", info.LoggedIn, err)
 	}
 	if err := session.WithUnchanged(loaded, func() error { t.Error("commit accepted a logged-out session"); return nil }); err == nil {
 		t.Error("expected stale session commit to fail")
-	}
-	files, err := filepath.Glob(filepath.Join(filepath.Dir(path), ".session-*"))
-	if err != nil || len(files) != 0 {
-		t.Fatalf("temporary credential files remain: %v (error: %v)", files, err)
 	}
 }
 
@@ -235,10 +222,6 @@ func TestLocalSessionStorageErrors(t *testing.T) {
 			if _, err := os.Stat(marker); err != nil {
 				t.Fatalf("failed save modified the existing target: %v", err)
 			}
-			files, err := filepath.Glob(filepath.Join(filepath.Dir(path), ".session-*"))
-			if err != nil || len(files) != 0 {
-				t.Fatalf("failed save left temporary credentials: %v (error: %v)", files, err)
-			}
 			_, err = session.Load()
 			var pathErr *os.PathError
 			if !errors.As(err, &pathErr) || pathErr.Path != path || !strings.HasPrefix(err.Error(), strings.TrimSuffix(i18n.T("auth.store_read_failed"), "%w")) {
@@ -262,8 +245,8 @@ func TestSessionConfigLocation(t *testing.T) {
 				root = filepath.Join(home, "custom")
 				t.Setenv("ONE_HOME", root)
 			}
-			path, err := session.ConfigPath("session.json")
-			if err != nil || path != filepath.Join(root, "config", "session.json") {
+			path, err := session.ConfigPath("session.lock")
+			if err != nil || path != filepath.Join(root, "config", "session.lock") {
 				t.Fatalf("ConfigPath = %q, error = %v", path, err)
 			}
 		})

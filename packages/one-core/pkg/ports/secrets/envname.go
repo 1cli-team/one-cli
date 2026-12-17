@@ -30,9 +30,6 @@ func ResolveEnvName(projectRoot, flag string, allowUnknown bool) (string, []stri
 			return chosen, declared, nil
 		}
 	}
-	if len(declared) == 0 {
-		return chosen, declared, nil
-	}
 	return "", declared, cliErrors.New(cliErrors.ENV_UNKNOWN_ENVIRONMENT,
 		i18n.Tf("env.environment_unknown",
 			chosen, strings.Join(declared, ", "))).

@@ -131,10 +131,3 @@ func renderSpinner(w io.Writer, status *spinnerStatus, stop <-chan struct{}, don
 		}
 	}
 }
-
-// Warning displays a non-fatal notice without marking it as a completed step.
-func Warning(message string) {
-	if output.IsTTY() {
-		terminalui.New(os.Stderr).Warning(message)
-	}
-}

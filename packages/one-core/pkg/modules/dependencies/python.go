@@ -25,9 +25,6 @@ func (s Service) preparePython(ctx context.Context, in Input) error {
 	// A shared uv environment must include every member. Syncing only the
 	// selected package could uninstall another running service's dependencies.
 	args := []string{"uv", "sync", "--all-packages", "--python", strings.TrimSpace(interpreter.String())}
-	if !in.Development {
-		args = append(args, "--locked")
-	}
 	fmt.Fprintf(in.Log, i18n.T("dependencies.python_preparing"), strings.Join(args, " "))
 	var detail bytes.Buffer
 	if err := s.run(ctx, in, in.Root, args, os.Environ(), in.Log, io.MultiWriter(in.Log, &detail)); err != nil {

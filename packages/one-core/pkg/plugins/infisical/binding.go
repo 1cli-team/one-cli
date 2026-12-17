@@ -61,7 +61,7 @@ func (p *Plugin) BindWorkspace(ctx context.Context, input environment.BindWorksp
 	projectID := strings.TrimSpace(input.ProjectID)
 	if projectID == "" && config != nil && strings.TrimSpace(config.ProjectID) != "" {
 		return &environment.WorkspaceBindingResult{
-			Schema: "one-cli/env-bind/v1", BindingResult: environment.BindingResult{ProjectID: config.ProjectID, ProjectName: config.ProjectName},
+			Schema: "one-cli/env-bind/v1", BindingResult: environment.BindingResult{ProjectID: config.ProjectID},
 			Environments: config.Environments, WrittenTo: workspace.ManifestPath(projectRoot),
 		}, nil
 	}
@@ -85,7 +85,6 @@ func (p *Plugin) BindWorkspace(ctx context.Context, input environment.BindWorksp
 		if !contains(initInput.Environments, "dev") {
 			return nil, i18n.Errorf("manifest.dev_required")
 		}
-		initInput.ProjectVerified = true
 	}
 	result, err := remote.Init(ctx, projectRoot, initInput)
 	if err != nil {

@@ -29,18 +29,6 @@ func (s *Service) BindWorkspace(ctx context.Context, input BindWorkspaceInput) (
 	return provider.BindWorkspace(ctx, input)
 }
 
-func (s *Service) RequireBackend(scope execution.Scope, environment string) error {
-	resolved, err := s.resolve(resolveInput{Scope: scope, Requested: environment, AllowUnknown: true})
-	if err != nil {
-		return err
-	}
-	provider, err := s.backend(resolved)
-	if err != nil {
-		return err
-	}
-	return provider.Require(resolved.Workspace.Root())
-}
-
 func resolveFolderPath(activeWorkspace execution.Workspace, selector string) (string, error) {
 	selector = strings.TrimSpace(selector)
 	if selector != "" {

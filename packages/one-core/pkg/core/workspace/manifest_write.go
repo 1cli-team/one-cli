@@ -2,13 +2,10 @@ package workspace
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 
@@ -22,7 +19,7 @@ import (
 // is on disk.
 func EnsureManifest(projectRoot string) (*Manifest, error) {
 	if !HasManifest(projectRoot) {
-		m := newEmptyManifestStub()
+		m := emptyManifest()
 		if err := WriteManifest(projectRoot, m); err != nil {
 			return nil, err
 		}
@@ -83,34 +80,15 @@ func MarshalManifest(m *Manifest) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// WriteManifest persists the TOML manifest. Publication is atomic: bytes are
-// written to a sibling temporary file, synced, closed, and then renamed over
-// the destination. Existing file permissions are preserved.
+// WriteManifest persists the TOML manifest atomically while preserving
+// existing file permissions.
 func WriteManifest(projectRoot string, m *Manifest) error {
 	b, err := MarshalManifest(m)
 	if err != nil {
 		return err
 	}
-	return atomicWriteManifest(ManifestPath(projectRoot), b, 0o644)
-}
-
-type renameManifestFile func(string, string) error
-
-func atomicWriteManifest(path string, data []byte, defaultMode fs.FileMode) error {
-	return atomicWriteManifestWithRename(path, data, defaultMode, fsutil.ReplaceFile)
-}
-
-// atomicWriteManifestWithRename keeps publication injectable for focused
-// failure-safety tests without process-global hooks. Production always passes
-// os.Rename through atomicWriteManifest.
-func atomicWriteManifestWithRename(
-	path string,
-	data []byte,
-	defaultMode fs.FileMode,
-	rename renameManifestFile,
-) error {
-	dir := filepath.Dir(path)
-	mode := defaultMode.Perm()
+	path := ManifestPath(projectRoot)
+	mode := fs.FileMode(0o644)
 	info, err := os.Stat(path)
 	switch {
 	case err == nil:
@@ -118,77 +96,26 @@ func atomicWriteManifestWithRename(
 	case !errors.Is(err, fs.ErrNotExist):
 		return fmt.Errorf("stat manifest before atomic write: %w", err)
 	}
-
-	tmp, err := os.CreateTemp(dir, "."+filepath.Base(path)+"-*.tmp")
-	if err != nil {
-		return fmt.Errorf("create manifest temp file: %w", err)
-	}
-	tmpPath := tmp.Name()
-	closed := false
-	defer func() {
-		if !closed {
-			_ = tmp.Close()
-		}
-		_ = os.Remove(tmpPath)
-	}()
-
-	if err := tmp.Chmod(mode); err != nil {
-		return fmt.Errorf("set manifest temp permissions: %w", err)
-	}
-	written, err := tmp.Write(data)
-	if err != nil {
-		return fmt.Errorf("write manifest temp file: %w", err)
-	}
-	if written != len(data) {
-		return fmt.Errorf("write manifest temp file: %w", io.ErrShortWrite)
-	}
-	if err := tmp.Sync(); err != nil {
-		return fmt.Errorf("sync manifest temp file: %w", err)
-	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("close manifest temp file: %w", err)
-	}
-	closed = true
-	if err := rename(tmpPath, path); err != nil {
-		return fmt.Errorf("publish manifest atomically: %w", err)
-	}
-	return nil
+	return fsutil.WriteAtomic(path, b, mode)
 }
 
-// EnvInit is the atomic input for InitWorkspaceEnv: an env backend kind +
-// opaque kind-specific config blob, plus optional workspace-level
-// environment list updates. Used by `env init` when configuring a fresh
-// secrets backend so the manifest's env block and environment list update
-// in one write.
-type EnvInit struct {
-	Kind             string
-	ConfigJSON       json.RawMessage
-	EnvironmentNames []string
-}
-
-func InitWorkspaceEnv(projectRoot string, init EnvInit) error {
+// InitWorkspaceEnv persists the workspace's [env.infisical] binding and
+// environment list in one atomic manifest write.
+func InitWorkspaceEnv(projectRoot string, env *EnvironmentConfig) error {
 	m, err := EnsureManifest(projectRoot)
 	if err != nil {
 		return err
 	}
-	if init.Kind == "" {
+	if env == nil {
 		m.Env = nil
 	} else {
-		if init.Kind != EnvBackendInfisical {
-			return i18n.Errorf("env.provider_invalid", init.Kind)
+		next := *env
+		if len(next.Environments) == 0 {
+			next.Environments = append([]string(nil), DefaultEnvironments...)
+		} else {
+			next.Environments = append([]string(nil), next.Environments...)
 		}
-		m.Env = &EnvironmentConfig{}
-		if len(init.ConfigJSON) > 0 {
-			if err := json.Unmarshal(init.ConfigJSON, m.Env); err != nil {
-				return err
-			}
-		}
-		if init.EnvironmentNames != nil {
-			m.Env.Environments = append([]string(nil), init.EnvironmentNames...)
-		}
-		if len(m.Env.Environments) == 0 {
-			m.Env.Environments = append([]string(nil), DefaultEnvironments...)
-		}
+		m.Env = &next
 	}
 	return WriteManifest(projectRoot, m)
 }
@@ -216,11 +143,4 @@ func sortByRelativeDir(in []ManifestProject) []ManifestProject {
 		return out[i].RelativeDir < out[j].RelativeDir
 	})
 	return out
-}
-
-func newEmptyManifestStub() *Manifest {
-	return &Manifest{
-		Version:  ManifestVersion,
-		Projects: []ManifestProject{},
-	}
 }

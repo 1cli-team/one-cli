@@ -1,6 +1,4 @@
-// Package templatescmd is the `one templates` command. Lives under
-// internal/transport/cobra/ alongside the other domain command packages; uses the
-// explicit root-command composition.
+// Package templatescmd contributes the `one templates` command to the root CLI.
 package templatescmd
 
 import (
@@ -11,9 +9,7 @@ import (
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 )
 
-func Commands() []*cobra.Command { return buildContributions() }
-
-func buildContributions() []*cobra.Command {
+func Commands() []*cobra.Command {
 	parent := &cobra.Command{
 		Use:  "templates",
 		RunE: runList,

@@ -9,6 +9,7 @@ import (
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/secrets"
 )
 
 // SetInput captures `env set` flags. Path is empty when the user wants
@@ -20,10 +21,8 @@ type SetInput struct {
 	Value     string
 	Overwrite bool // matches the legacy `--yes` semantics
 
-	// Cfg / Creds let callers (specifically the capability adapter in
-	// verbs.go) forward a pre-resolved profile through. When nil, the
-	// internal resolveCfgAndCreds resolves the default env profile
-	// itself — same auth source either way.
+	// Cfg / Creds let callers forward a pre-resolved binding and session. When
+	// nil, resolveCfgAndCreds reads the workspace binding and active session.
 	Cfg   *WorkspaceConfig
 	Creds *Credentials
 }
@@ -52,10 +51,10 @@ func Set(ctx context.Context, projectRoot string, in SetInput) (*SetResult, erro
 		return nil, cliErrors.New(cliErrors.ENV_SET_KEY_REQUIRED,
 			i18n.T("env.key_required"))
 	}
-	if err := AssertValidKey(in.Key); err != nil {
+	if err := secrets.AssertValidKey(in.Key); err != nil {
 		return nil, err
 	}
-	env, err := SanitizeEnvName(envOrDefault(in.Env, cfg.DefaultEnvOrFallback()))
+	env, err := secrets.ValidateEnvName(envOrDefault(in.Env, DefaultEnvironment))
 	if err != nil {
 		return nil, err
 	}
@@ -98,9 +97,9 @@ func Set(ctx context.Context, projectRoot string, in SetInput) (*SetResult, erro
 	}
 	if !in.Overwrite {
 		return nil, cliErrors.New(cliErrors.ENV_SET_OVERWRITE_REQUIRED,
-			i18n.Tf("env.key_overwrite_target", in.Key, cfg.ProjectName, cfg.ProjectID, env, path)).
+			i18n.Tf("env.key_overwrite_target", in.Key, cfg.ProjectID, env, path)).
 			WithContext(map[string]any{
-				"env": env, "path": path, "key": in.Key, "project_id": cfg.ProjectID, "project_name": cfg.ProjectName,
+				"env": env, "path": path, "key": in.Key, "project_id": cfg.ProjectID,
 			})
 	}
 	if _, err := client.UpdateSecret(env, path, in.Key, in.Value); err != nil {
@@ -141,7 +140,7 @@ func Get(ctx context.Context, projectRoot string, in GetInput) (*GetResult, erro
 		return nil, cliErrors.New(cliErrors.ENV_SET_KEY_REQUIRED,
 			i18n.T("env.key_required"))
 	}
-	env, err := SanitizeEnvName(envOrDefault(in.Env, cfg.DefaultEnvOrFallback()))
+	env, err := secrets.ValidateEnvName(envOrDefault(in.Env, DefaultEnvironment))
 	if err != nil {
 		return nil, err
 	}
@@ -207,10 +206,10 @@ func Delete(ctx context.Context, projectRoot string, in DeleteInput) (*DeleteRes
 	if strings.TrimSpace(in.Key) == "" {
 		return nil, cliErrors.New(cliErrors.ENV_SET_KEY_REQUIRED, i18n.T("env.name_required"))
 	}
-	if err := AssertValidKey(in.Key); err != nil {
+	if err := secrets.AssertValidKey(in.Key); err != nil {
 		return nil, err
 	}
-	env, err := SanitizeEnvName(envOrDefault(in.Env, cfg.DefaultEnvOrFallback()))
+	env, err := secrets.ValidateEnvName(envOrDefault(in.Env, DefaultEnvironment))
 	if err != nil {
 		return nil, err
 	}
@@ -233,7 +232,7 @@ func List(ctx context.Context, projectRoot string, in ListInput) (*ListResult, e
 	if err != nil {
 		return nil, err
 	}
-	env, err := SanitizeEnvName(envOrDefault(in.Env, cfg.DefaultEnvOrFallback()))
+	env, err := secrets.ValidateEnvName(envOrDefault(in.Env, DefaultEnvironment))
 	if err != nil {
 		return nil, err
 	}

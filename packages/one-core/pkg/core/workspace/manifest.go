@@ -182,31 +182,18 @@ func ManifestPath(projectRoot string) string {
 	return filepath.Join(projectRoot, ManifestFilename)
 }
 
-// ResolveProjectRoot turns a possibly-empty -d flag value into an
-// absolute workspace root. When dirFlag is empty the function walks up
-// from cwd looking for one.manifest.toml; falling back to cwd if no
-// workspace marker is found. Used by per-domain CLI commands so each
-// verb's RunE can resolve its working root the same way.
-func ResolveProjectRoot(dirFlag string) (string, error) {
-	if dirFlag == "" {
-		cwd, err := os.Getwd()
-		if err != nil {
-			return "", err
-		}
-		root, err := WalkUpToManifest(cwd)
-		if err == nil && root != "" {
-			return root, nil
-		}
-		return cwd, nil
-	}
-	if filepath.IsAbs(dirFlag) {
-		return dirFlag, nil
-	}
+// ResolveProjectRoot walks up from cwd looking for one.manifest.toml,
+// falling back to cwd if no workspace marker is found.
+func ResolveProjectRoot() (string, error) {
 	cwd, err := os.Getwd()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(cwd, dirFlag), nil
+	root, err := WalkUpToManifest(cwd)
+	if err == nil && root != "" {
+		return root, nil
+	}
+	return cwd, nil
 }
 
 // HasManifest reports whether the manifest file exists.
@@ -224,9 +211,8 @@ func ReadManifest(projectRoot string) (*Manifest, error) {
 }
 
 // ReadManifestSnapshot loads the manifest together with a revision derived
-// from its exact on-disk bytes. Dashboard edits send this revision back when
-// they publish a draft so a stale browser tab cannot overwrite changes made
-// by another CLI process or editor in the meantime.
+// from its exact on-disk bytes. Dashboard mutations send this revision back so
+// a stale browser tab cannot overwrite changes made by another process.
 //
 // A missing manifest keeps the historical ReadManifest behaviour: it returns
 // an empty v2 manifest and an empty revision.

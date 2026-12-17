@@ -26,7 +26,7 @@ var (
 )
 
 // CommonVariables keeps the existing project-name normalization.
-func CommonVariables(projectName, _ string) Variables {
+func CommonVariables(projectName string) Variables {
 	words := nonAlphaNumRE.Split(
 		camelToWordsRE.ReplaceAllString(strings.TrimSpace(projectName), "$1 $2"), -1)
 	var nonempty []string

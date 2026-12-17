@@ -243,8 +243,7 @@ func scanInvocations(root, owner *cobra.Command, field, text string) []string {
 		// strip and split into command-path tokens. invocationRE
 		// already limited the capture to [a-z0-9:/-] runs separated by
 		// whitespace, so URL fragments / placeholders / flags can't
-		// appear here. We DO keep slashes — configurecmd's leaf
-		// commands have names like "env/infisical".
+		// appear here. We keep slashes for subcommand paths that use them.
 		pathStr := strings.TrimSpace(m[2])
 		pathTokens := strings.Fields(pathStr)
 		resolved := resolveCommand(root, pathTokens)
@@ -285,10 +284,10 @@ func scanInvocations(root, owner *cobra.Command, field, text string) []string {
 // resolveCommand walks the cobra tree following pathTokens, stopping
 // at the deepest token that resolves to a real subcommand. The first
 // token may be the binary name itself (`one`) which we drop.
-// Trailing positional args (e.g. `one container build user-api`) are
-// not commands, so we stop and return the deepest valid prefix
-// (`one container build`) rather than returning nil. Flags on
-// `user-api` should be validated against `container build`.
+// Trailing positional args (e.g. `one env pull web`) are not
+// commands, so we stop and return the deepest valid prefix
+// (`one env pull`) rather than returning nil. Flags following
+// `web` should be validated against `env pull`.
 //
 // Unregistered task names use run flags, matching the CLI task shorthand.
 func resolveCommand(root *cobra.Command, pathTokens []string) *cobra.Command {

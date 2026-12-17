@@ -14,14 +14,12 @@ import (
 )
 
 type Options struct {
-	Name         string
-	Projects     []string
-	Arguments    []string
-	Environment  string
-	Force        bool
-	Jobs         int
-	JobsExplicit bool
-	UI           string
+	Name        string
+	Projects    []string
+	Arguments   []string
+	Environment string
+	Force       bool
+	UI          string
 }
 type Task struct {
 	waitFor      []string
@@ -68,7 +66,7 @@ func (p *Plan) RenderTTY(w io.Writer) {
 	}
 }
 
-// Project task names are namespaced in the single root configuration.
+// Project task names are namespaced in .config/mise/conf.d/one.toml and root mise.toml.
 func taskIdentity(w execution.Workspace, canonical string) (string, string) {
 	name := strings.TrimPrefix(canonical, "//:")
 	project, operation, found := strings.Cut(name, ":")

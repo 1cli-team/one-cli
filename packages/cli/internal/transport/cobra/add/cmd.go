@@ -1,7 +1,6 @@
 // Package addcmd contributes `one add` to the explicit root command.
-// Adds a new project to the current workspace by rendering a built-in
-// technology stack. Ordinary calls configure local development only; CI,
-// deployment, and image-registry choices are not added implicitly.
+// Adds a new module to the current workspace by rendering a built-in
+// technology stack and refreshing local workspace configuration.
 //
 // The workspace mutation lives in modules/creation. This file is a thin
 // shell: parse flags + positional, run the registry / prompts, then call
@@ -28,9 +27,7 @@ import (
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/terminalui"
 )
 
-func Commands(service *creationmodule.Service) []*cobra.Command { return buildContributions(service) }
-
-func buildContributions(service *creationmodule.Service) []*cobra.Command {
+func Commands(service *creationmodule.Service) []*cobra.Command {
 	return []*cobra.Command{newAddCmd(service)}
 }
 
@@ -126,26 +123,21 @@ func runAdd(cmd *cobra.Command, service *creationmodule.Service, positional stri
 			i18n.Tf("add.name_invalid", name))
 	}
 
-	// All workspace mutation now lives in creation.Service (the same
-	// engine).
-	// addcmd remains a thin shell: validate flags, prompt where the
-	// command-specific UX is, then hand off.
-	// Ordinary add deliberately leaves deployment unset. An explicit advanced
-	// flag retains the automation path that configures it immediately.
+	// All workspace mutation lives in creation.Service; addcmd remains a thin
+	// shell that validates flags, runs interactive prompts, and delegates.
 	projectInput := creationmodule.ProjectInput{
 		Template:   entry,
 		Name:       name,
 		SkipSkills: flags.skipSkills,
 	}
-	var result creationmodule.AddProjectResult
+	var project creationmodule.ProjectResult
 	if err := prompt.SpinContext(cmd.Context(), i18n.Tf("add.generating", entry.ID), func(ctx context.Context) error {
 		var createErr error
-		result, createErr = service.AddProject(ctx, projectRoot, projectInput)
+		project, createErr = service.AddProject(ctx, projectRoot, projectInput)
 		return createErr
 	}); err != nil {
 		return err
 	}
-	project := result.Project
 
 	output.Emit(&addResult{
 		Schema:         "one-cli/add/v1",
@@ -168,9 +160,7 @@ type addResult struct {
 	TemplateID     string `json:"template_id"`
 	Toolchain      string `json:"toolchain"`
 	PackageManager string `json:"package_manager,omitempty"`
-	// Warnings (v0.5+) carries one entry per template `compat` mismatch.
-	// Empty slice / nil is omitted from the JSON envelope so clean adds
-	// match the pre-v0.5 wire shape.
+	// Warnings carries non-fatal notes emitted during module scaffolding.
 	Warnings []string     `json:"warnings,omitempty"`
 	Projects []addProject `json:"projects,omitempty"`
 }

@@ -274,30 +274,6 @@ func (c *Client) DeleteSecret(env, secretPath, key string) (*models.Secret, erro
 	return &out, nil
 }
 
-// VerifyProjectExists is what `env init` calls after a successful
-// auth to confirm the projectId is reachable. We use a List on env=dev,
-// path="/" — which always exists if the project does — and translate
-// 404 into a typed error.
-func (c *Client) VerifyProjectExists(env string) error {
-	_, err := secretsapi.CallListSecretsV3(nil, c.http, secretsapi.ListSecretsV3RawRequest{
-		ProjectID:   c.cfg.ProjectID,
-		Environment: env,
-		SecretPath:  "/",
-	})
-	if err == nil {
-		return nil
-	}
-	if c.ctx.Err() != nil {
-		return c.ctx.Err()
-	}
-	if isNotFound(err) {
-		return cliErrors.New(cliErrors.INFISICAL_PROJECT_NOT_FOUND,
-			i18n.Tf("infisical.project_missing", c.cfg.ProjectID)).
-			WithContext(map[string]any{"project_id": c.cfg.ProjectID, "site_url": c.cfg.SiteURLOrDefault()})
-	}
-	return mapAPIError(err)
-}
-
 // ----- error helpers below -----
 
 func mapAPIError(err error) error {

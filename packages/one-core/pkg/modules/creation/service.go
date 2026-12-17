@@ -7,8 +7,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
-	"strings"
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/hooks"
@@ -21,10 +19,9 @@ import (
 )
 
 type Service struct {
-	envBackends []string
-	Runtime     runtimeport.Provider
-	Skills      SkillInstaller
-	observer    WorkspaceObserver
+	Runtime  runtimeport.Provider
+	Skills   SkillInstaller
+	observer WorkspaceObserver
 }
 
 type SkillInstaller interface {
@@ -35,29 +32,17 @@ type SkillInstaller interface {
 // registry. A registry failure must never roll back an otherwise valid workspace.
 type WorkspaceObserver func(context.Context, string, string) error
 
-func NewService(
-	observer WorkspaceObserver,
-	envBackends ...string,
-) (*Service, error) {
+func NewService(observer WorkspaceObserver) (*Service, error) {
 	if observer == nil {
 		return nil, errors.New(i18n.T("creation.workspace_observer_required"))
 	}
-	return &Service{envBackends: slices.Clone(envBackends), observer: observer}, nil
-}
-
-// EnvironmentBackend returns the default installed environment plugin ID, if any.
-func (s *Service) EnvironmentBackend() string {
-	if len(s.envBackends) == 0 {
-		return ""
-	}
-	return s.envBackends[0]
+	return &Service{observer: observer}, nil
 }
 
 type WorkspaceInput struct {
 	TargetDir      string
 	DisplayPath    string
 	Name           string
-	EnvBackend     string
 	CreatedInPlace bool
 	SkipSkills     bool
 }
@@ -66,8 +51,6 @@ type WorkspaceResult struct {
 	Name           string
 	TargetDir      string
 	CreatedInPlace bool
-	PackageManager string
-	EnvBackend     string
 	RegistryWarn   error
 	MiseTrustWarn  error
 	HooksWarn      error
@@ -108,21 +91,11 @@ func validateWorkspaceTarget(targetDir, displayPath string) error {
 func (s *Service) CreateWorkspace(ctx context.Context, input WorkspaceInput) (WorkspaceResult, error) {
 	result := WorkspaceResult{
 		Name: input.Name, TargetDir: input.TargetDir, CreatedInPlace: input.CreatedInPlace,
-		EnvBackend: strings.TrimSpace(input.EnvBackend),
 	}
 	if !workspace.IsValidProjectName(input.Name) {
 		return result, cliErrors.New(
 			cliErrors.INVALID_NAME,
 			i18n.Tf("creation.workspace_name_invalid", input.Name),
-		)
-	}
-	if result.EnvBackend == "" {
-		result.EnvBackend = s.EnvironmentBackend()
-	}
-	if result.EnvBackend != "" && !slices.Contains(s.envBackends, result.EnvBackend) {
-		return result, cliErrors.New(
-			cliErrors.BACKEND_ID_UNKNOWN,
-			i18n.Tf("env.provider_invalid", result.EnvBackend),
 		)
 	}
 	displayPath := input.DisplayPath
@@ -170,9 +143,6 @@ func (s *Service) CreateWorkspace(ctx context.Context, input WorkspaceInput) (Wo
 			WithContext(map[string]any{"workspace": input.TargetDir, "partial_state": "mise_configuration_incomplete"})
 	}
 	result.MiseTrustWarn = plan.TrustGenerated(ctx, s.Runtime)
-	if pkg, err := workspace.ReadPackageJSON(input.TargetDir); err == nil && pkg != nil {
-		result.PackageManager, _, _ = strings.Cut(pkg.PackageManager, "@")
-	}
 	if err := initGitRepo(input.TargetDir); err != nil {
 		result.HooksWarn = i18n.Errorf("creation.git_failed", err)
 	} else if shared, err := hasSharedGitDirectory(input.TargetDir); err != nil {
@@ -192,18 +162,14 @@ func (s *Service) CreateWorkspace(ctx context.Context, input WorkspaceInput) (Wo
 	return result, nil
 }
 
-type AddProjectResult struct {
-	Project ProjectResult
-}
-
 func (s *Service) AddProject(
 	ctx context.Context,
 	projectRoot string,
 	input ProjectInput,
-) (AddProjectResult, error) {
+) (ProjectResult, error) {
 	project, err := materializeProject(ctx, projectRoot, input)
 	if err != nil {
-		return AddProjectResult{}, err
+		return ProjectResult{}, err
 	}
 	if s.Runtime != nil && miseconfig.Enabled(projectRoot) {
 		plan, trustErr := miseconfig.Build(projectRoot, miseconfig.Options{})
@@ -218,9 +184,7 @@ func (s *Service) AddProject(
 		project.Warnings = append(project.Warnings, s.Skills.Install(ctx, projectRoot,
 			skillsmodule.Defaults(input.Template.ID, input.Template.Repo))...)
 	}
-	return AddProjectResult{
-		Project: project,
-	}, nil
+	return project, nil
 }
 
 func enclosingWorkspace(targetDir string) string {

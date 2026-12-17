@@ -19,9 +19,6 @@ func (s Service) prepareFlutter(ctx context.Context, in Input) error {
 	}
 	defer unlock()
 	args := []string{"flutter", "pub", "get"}
-	if !in.Development {
-		args = append(args, "--enforce-lockfile")
-	}
 	fmt.Fprintf(in.Log, i18n.T("dependencies.flutter_preparing"), strings.Join(args, " "))
 	var detail bytes.Buffer
 	if err := s.run(ctx, in, in.Root, args, os.Environ(), in.Log, io.MultiWriter(in.Log, &detail)); err != nil {

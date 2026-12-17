@@ -11,8 +11,8 @@ type Remediation struct {
 	Command string `json:"command,omitempty"`
 }
 
-// Error is the structured CLI error type. It mirrors OneCliError in TS:
-// the public envelope is `{ schema: "one-cli/error/v1", error: {...} }`.
+// Error is the structured CLI error type. The public envelope is
+// `{ schema: "one-cli/error/v1", error: {...} }`.
 type Error struct {
 	Cause       error          `json:"-"`
 	Code        string         `json:"-"`
@@ -26,7 +26,7 @@ type Error struct {
 }
 
 // NewError constructs an error with no remediation. Most callers should use
-// the helpers in internal/platform/errors which fill in default remediation from the
+// the helpers in pkg/platform/errors which fill in default remediation from the
 // central code registry.
 func NewError(code, message string) *Error {
 	return &Error{Code: code, Message: message}
@@ -63,7 +63,7 @@ func (e *Error) Error() string { return e.Message }
 // branch on it without depending on the *Error concrete type.
 func (e *Error) ErrorCode() string { return e.Code }
 
-// envelope produces the JSON-shape envelope, matching the TS contract:
+// envelope produces the JSON-shape envelope:
 // context defaults to {}, remediation defaults to []. Both fields are always
 // present (no omitempty) because agents pattern-match on shape stability.
 func (e *Error) envelope() errorEnvelope {

@@ -23,7 +23,6 @@ func New() (*Store, error) {
 func NewAt(path string) *Store {
 	return &Store{path: path}
 }
-func (s *Store) Path() string { return s.path }
 func (s *Store) Load(ctx context.Context) (workspace.Registry, error) {
 	var reg workspace.Registry
 	err := localdb.WithDBAt(ctx, s.path, func(db *sql.DB) error {

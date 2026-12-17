@@ -1,5 +1,5 @@
 // Package workspace owns workspace-level read and write operations
-// (manifest, infra detection, CI sync, project-name normalisation).
+// (manifest, project discovery, and project-name normalisation).
 package workspace
 
 import (

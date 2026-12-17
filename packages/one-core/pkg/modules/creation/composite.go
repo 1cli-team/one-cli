@@ -92,8 +92,8 @@ func materializeComposite(ctx context.Context, root string, in ProjectInput, fil
 			}
 		}
 		if workspace.UsesPNPM(string(in.Template.Toolchain)) {
-			packageName := template.CommonVariables(output.Name, manager)["projectNameKebabCase"]
-			if err = configureNodePackage(files, rel, packageName, manager); err != nil {
+			packageName := template.CommonVariables(output.Name)["projectNameKebabCase"]
+			if err = configureNodePackage(files, rel, packageName); err != nil {
 				return ProjectResult{}, err
 			}
 		}

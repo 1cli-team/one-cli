@@ -46,9 +46,6 @@ func ValidateOptions(opts Options) error {
 			return i18n.Errorf("tasks.reserved_argument")
 		}
 	}
-	if opts.Jobs < 1 {
-		return i18n.Errorf("build.concurrency_invalid")
-	}
 	switch opts.UI {
 	case "auto", "stream", "raw", "tui":
 	default:
@@ -76,7 +73,7 @@ func (s Service) Execute(ctx context.Context, w execution.Workspace, p *Plan, op
 		prepare = (dependencies.Service{Provider: s.Provider}).Prepare
 	}
 	fmt.Fprintln(errOut, i18n.T("tasks.preparing_dependencies"))
-	if err := prepare(ctx, dependencies.Input{Root: w.Root(), Manifest: w.Manifest(), Projects: projectNames(p), Runtime: runtimeport.Mise, Development: true, Log: errOut}); err != nil {
+	if err := prepare(ctx, dependencies.Input{Root: w.Root(), Manifest: w.Manifest(), Projects: projectNames(p), Runtime: runtimeport.Mise, Log: errOut}); err != nil {
 		return nil, err
 	}
 	base, err := s.Provider.PrepareCLI(ctx, runtimeport.Command{Directory: w.Root(), Env: os.Environ()})

@@ -31,12 +31,11 @@ type MuxOpts struct {
 	// EnvironmentService powers Infisical secret operations through the same
 	// workspace/session/path resolution used by the CLI.
 	EnvironmentService *environmentmodule.Service
-	// WorkspaceService owns read-only manifest projections. It has no repository-publication capability.
+	// WorkspaceService owns read-only manifest projections.
 	WorkspaceService *workspaceapp.Service
-	// RegistryService owns the persisted machine-local Workspace index. It is
-	// optional for compatibility with older embedders; when absent,
-	// GET /workspaces returns an empty compatibility response and scoped routes
-	// fail closed instead of accepting a client-supplied filesystem path.
+	// RegistryService owns the persisted machine-local Workspace index. When
+	// absent in minimal test harnesses, scoped routes fail closed instead of
+	// accepting a client-supplied filesystem path.
 	RegistryService *workspaceapp.RegistryService
 }
 
@@ -65,7 +64,7 @@ func buildMux(opts MuxOpts) http.Handler {
 			_, err := opts.RegistryService.Observe(ctx, root, source)
 			return err
 		}
-		service, err := creationmodule.NewService(observe, opts.EnvironmentService.Backends()...)
+		service, err := creationmodule.NewService(observe)
 		if err != nil {
 			panic(err)
 		}
@@ -106,10 +105,10 @@ func hostCheck(opts MuxOpts, next http.Handler) http.Handler {
 	})
 }
 
-// writeError renders an error envelope identical to internal/platform/output's
-// shape so the UI / curl users see the same `{ schema, error: { code, ... } }`
-// they'd see from any other one-cli command. We inline the marshal here
-// because output.EmitError targets stderr; this writes to an http.ResponseWriter.
+// writeError renders an error envelope matching pkg/platform/output's shape so
+// the UI and HTTP clients see the same `{ schema, error: { code, ... } }`
+// payload as CLI commands. We inline the marshal here because output.EmitError
+// targets stderr; this writes to an http.ResponseWriter.
 func writeError(w http.ResponseWriter, status int, code cliErrors.Code, msg string, ctx map[string]any) {
 	if ctx == nil {
 		ctx = map[string]any{}

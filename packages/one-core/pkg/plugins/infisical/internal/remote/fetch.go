@@ -2,7 +2,6 @@ package infisical
 
 import (
 	"context"
-	"path/filepath"
 	"strings"
 
 	api "github.com/infisical/go-sdk/packages/api/secrets"
@@ -11,6 +10,7 @@ import (
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/secrets"
 )
 
 // FetchSecretsForSubproject pulls every secret a subproject can see from
@@ -55,7 +55,7 @@ func fetchSecretsForProjects(ctx context.Context, projectRoot string, dirs []str
 	if err != nil {
 		return nil, err
 	}
-	env, err := SanitizeEnvName(envOrDefault(envName, cfg.DefaultEnvOrFallback()))
+	env, err := secrets.ValidateEnvName(envOrDefault(envName, DefaultEnvironment))
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +70,7 @@ func fetchSecretsForProjects(ctx context.Context, projectRoot string, dirs []str
 	chains := make(map[string][]string, len(dirs))
 	paths := map[string]bool{}
 	for _, dir := range dirs {
-		resolution := resolveRunPath(projectRoot, dir)
+		resolution := ResolveSubprojectPath(workspace.ToPosixPath(dir))
 		if len(resolution.Chain)-1 > maxSnapshotDepth {
 			return nil, cliErrors.New(cliErrors.INFISICAL_API_ERROR,
 				i18n.Tf("infisical.snapshot_depth_exceeded", dir, maxSnapshotDepth))
@@ -122,18 +122,4 @@ func fetchSnapshot(ctx context.Context, cfg *WorkspaceConfig, creds *Credentials
 		return nil, mapAPIError(err)
 	}
 	return response.Secrets, nil
-}
-
-// resolveRunPath derives the fixed folder inheritance chain for a task directory.
-func resolveRunPath(projectRoot, relativeDir string) PathResolution {
-	if relativeDir == "" {
-		return ResolveSubprojectPath(nil)
-	}
-	rel := workspace.ToPosixPath(relativeDir)
-	sub := &workspace.Project{
-		Name:        filepath.Base(rel),
-		RelativeDir: rel,
-		TargetDir:   filepath.Join(projectRoot, filepath.FromSlash(rel)),
-	}
-	return ResolveSubprojectPath(sub)
 }
