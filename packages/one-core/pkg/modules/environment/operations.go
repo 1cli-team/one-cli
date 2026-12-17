@@ -71,6 +71,30 @@ func (s *Service) List(ctx context.Context, input ListInput) (*ListResult, error
 	return provider.List(ctx, root, environment, path)
 }
 
+type ListTreeInput struct {
+	Scope       execution.Scope
+	Environment string
+}
+
+func (s *Service) ListTree(ctx context.Context, input ListTreeInput) (*TreeResult, error) {
+	resolution, err := s.resolve(resolveInput{
+		Scope: input.Scope, Requested: input.Environment,
+	})
+	if err != nil {
+		return nil, err
+	}
+	root := resolution.Workspace.Root()
+	environment := resolution.Scope.Environment()
+	provider, err := s.backend(resolution)
+	if err != nil {
+		return nil, err
+	}
+	if err := provider.Require(root); err != nil {
+		return nil, err
+	}
+	return provider.ListTree(ctx, root, environment)
+}
+
 type PlanSetInput struct {
 	Scope       execution.Scope
 	Environment string

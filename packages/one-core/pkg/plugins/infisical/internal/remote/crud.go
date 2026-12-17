@@ -255,6 +255,90 @@ func List(ctx context.Context, projectRoot string, in ListInput) (*ListResult, e
 	}, nil
 }
 
+// ListTreeInput captures a workspace-wide recursive secret key listing.
+type ListTreeInput struct {
+	Env string
+
+	Cfg   *WorkspaceConfig
+	Creds *Credentials
+}
+
+// TreeEntry is one variable key/description pair without its secret value.
+type TreeEntry struct {
+	Key         string `json:"key"`
+	Description string `json:"description,omitempty"`
+}
+
+// TreeScope groups variable keys stored at one Infisical folder path.
+type TreeScope struct {
+	Path      string      `json:"path"`
+	Variables []TreeEntry `json:"variables"`
+}
+
+// TreeResult carries all workspace scopes and key names in one recursive call
+// while keeping every secret value off the wire.
+type TreeResult struct {
+	Schema string      `json:"schema"`
+	Env    string      `json:"env"`
+	Scopes []TreeScope `json:"scopes"`
+	Total  int         `json:"total"`
+}
+
+// ListTree reads every key across the workspace in one recursive Infisical call.
+func ListTree(ctx context.Context, projectRoot string, in ListTreeInput) (*TreeResult, error) {
+	cfg, creds, err := resolveCfgAndCreds(projectRoot, in.Cfg, in.Creds)
+	if err != nil {
+		return nil, err
+	}
+	env, err := secrets.ValidateEnvName(envOrDefault(in.Env, DefaultEnvironment))
+	if err != nil {
+		return nil, err
+	}
+	client, err := NewClient(ctx, cfg, creds)
+	if err != nil {
+		return nil, err
+	}
+	items, err := client.listSecrets(env, "/", false, true)
+	if err != nil {
+		return nil, err
+	}
+	byPath := map[string][]TreeEntry{}
+	for _, item := range items {
+		folder := NormalizePath(item.SecretPath)
+		byPath[folder] = append(byPath[folder], TreeEntry{
+			Key:         item.SecretKey,
+			Description: item.SecretComment,
+		})
+	}
+	paths := make([]string, 0, len(byPath))
+	for folder := range byPath {
+		paths = append(paths, folder)
+	}
+	sort.Slice(paths, func(i, j int) bool {
+		if paths[i] == "/" {
+			return true
+		}
+		if paths[j] == "/" {
+			return false
+		}
+		return paths[i] < paths[j]
+	})
+	scopes := make([]TreeScope, 0, len(paths))
+	total := 0
+	for _, folder := range paths {
+		vars := byPath[folder]
+		sort.Slice(vars, func(i, j int) bool { return vars[i].Key < vars[j].Key })
+		total += len(vars)
+		scopes = append(scopes, TreeScope{Path: folder, Variables: vars})
+	}
+	return &TreeResult{
+		Schema: "one-cli/env-tree/v1",
+		Env:    env,
+		Scopes: scopes,
+		Total:  total,
+	}, nil
+}
+
 func envOrDefault(env, fallback string) string {
 	if strings.TrimSpace(env) == "" {
 		return fallback

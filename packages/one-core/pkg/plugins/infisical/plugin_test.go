@@ -101,6 +101,18 @@ func TestPluginRemoteOperationsAndInvocationSnapshot(t *testing.T) {
 	if strings.Contains(string(encoded), "private-value") {
 		t.Fatal("invalid listing")
 	}
+	tree, err := registry.Environments.ListTree(context.Background(), environment.ListTreeInput{Scope: scope})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tree.Total != 5 || len(tree.Scopes) != 4 || tree.Scopes[0].Path != "/" {
+		t.Fatalf("unexpected tree = %+v", tree)
+	}
+	treeEncoded, _ := json.Marshal(tree)
+	if strings.Contains(string(treeEncoded), `"root"`) || strings.Contains(string(treeEncoded), `"parent"`) {
+		t.Fatalf("tree leaked secret values: %s", treeEncoded)
+	}
+	snapshots.Store(0)
 	value, err := registry.Environments.Get(context.Background(), environment.GetInput{Scope: scope, Key: "EXAMPLE"})
 	if err != nil || value.Value != "private-value" {
 		t.Fatalf("get = %v, %v", value, err)

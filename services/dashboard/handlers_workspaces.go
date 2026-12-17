@@ -79,6 +79,8 @@ func registerWorkspacesRoutes(mux *http.ServeMux, opts MuxOpts) {
 
 	mux.HandleFunc("GET /workspaces/{entryId}/secrets",
 		handleResolvedWorkspaceRead(opts, handleListSecrets))
+	mux.HandleFunc("GET /workspaces/{entryId}/secret-tree",
+		handleResolvedWorkspaceRead(opts, handleListSecretsTree))
 	mux.HandleFunc("POST /workspaces/{entryId}/secrets",
 		handleResolvedWorkspace(opts, handleCreateSecret))
 	mux.HandleFunc("GET /workspaces/{entryId}/secrets/{key}",

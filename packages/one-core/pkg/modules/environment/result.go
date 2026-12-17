@@ -26,6 +26,23 @@ type ListResult struct {
 	Total       *int     `json:"total,omitempty"`
 }
 
+type SecretEntry struct {
+	Key         string `json:"key"`
+	Description string `json:"description,omitempty"`
+}
+
+type SecretScope struct {
+	Path      string        `json:"path"`
+	Variables []SecretEntry `json:"variables"`
+}
+
+type TreeResult struct {
+	Schema      string        `json:"schema"`
+	Environment string        `json:"env"`
+	Scopes      []SecretScope `json:"scopes"`
+	Total       int           `json:"total"`
+}
+
 type BindingResult struct {
 	ProjectID     string `json:"project_id"`
 	ProjectName   string `json:"project_name"`

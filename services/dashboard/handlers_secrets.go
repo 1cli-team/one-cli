@@ -33,6 +33,21 @@ func handleListSecrets(opts MuxOpts) http.HandlerFunc {
 	}
 }
 
+func handleListSecretsTree(opts MuxOpts) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		setNoStore(w)
+		result, err := opts.EnvironmentService.ListTree(r.Context(), environmentmodule.ListTreeInput{
+			Scope:       execution.NewScope(r.Context(), opts.WorkspaceRoot),
+			Environment: r.URL.Query().Get("env"),
+		})
+		if err != nil {
+			writeServiceError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, result)
+	}
+}
+
 func handleGetSecret(opts MuxOpts) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		setNoStore(w)

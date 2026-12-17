@@ -65,6 +65,31 @@ func (*Plugin) List(ctx context.Context, root, env, path string) (*environment.L
 	return &environment.ListResult{Schema: result.Schema, Environment: result.Env, Path: result.Path, Keys: result.Keys, Total: &total}, nil
 }
 
+func (*Plugin) ListTree(ctx context.Context, root, env string) (*environment.TreeResult, error) {
+	cfg, creds, err := credentials()
+	if err != nil {
+		return nil, err
+	}
+	result, err := remote.ListTree(ctx, root, remote.ListTreeInput{Env: env, Cfg: cfg, Creds: creds})
+	if result == nil || err != nil {
+		return nil, err
+	}
+	scopes := make([]environment.SecretScope, len(result.Scopes))
+	for i, scope := range result.Scopes {
+		vars := make([]environment.SecretEntry, len(scope.Variables))
+		for j, v := range scope.Variables {
+			vars[j] = environment.SecretEntry{Key: v.Key, Description: v.Description}
+		}
+		scopes[i] = environment.SecretScope{Path: scope.Path, Variables: vars}
+	}
+	return &environment.TreeResult{
+		Schema:      result.Schema,
+		Environment: result.Env,
+		Scopes:      scopes,
+		Total:       result.Total,
+	}, nil
+}
+
 func (*Plugin) Set(ctx context.Context, root, env, path, key, value string, overwrite bool) (*environment.SetResult, error) {
 	cfg, creds, err := credentials()
 	if err != nil {

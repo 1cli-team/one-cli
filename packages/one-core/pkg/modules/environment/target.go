@@ -2,6 +2,7 @@ package environment
 
 import (
 	"context"
+	"path"
 	"strings"
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/execution"
@@ -36,7 +37,15 @@ func resolveFolderPath(activeWorkspace execution.Workspace, selector string) (st
 			return "/" + project.RelativeDir, nil
 		}
 		if strings.HasPrefix(selector, "/") {
-			return selector, nil
+			if strings.ContainsAny(selector, "\\\x00\r\n") {
+				return "", cliErrors.New(cliErrors.INVALID_INPUT, i18n.T("global.path_absolute"))
+			}
+			for _, part := range strings.Split(selector, "/") {
+				if part == "." || part == ".." {
+					return "", cliErrors.New(cliErrors.INVALID_INPUT, i18n.T("global.path_segments"))
+				}
+			}
+			return path.Clean(selector), nil
 		}
 		return "", cliErrors.New(cliErrors.SUBPROJECT_NOT_FOUND,
 			i18n.Tf("workspace.project_selector_missing", selector, strings.Join(activeWorkspace.ProjectNames(), ", ")))
