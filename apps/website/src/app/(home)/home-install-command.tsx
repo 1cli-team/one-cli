@@ -4,6 +4,10 @@ import { useState } from "react";
 import { HomeCopyButton } from "@/components/copy-button";
 
 const installCommands = {
+	homebrew: {
+		prompt: "$",
+		value: "brew install 1cli-team/tap/one",
+	},
 	unix: {
 		prompt: "$",
 		value: "curl -fsSL https://1cli.dev/install.sh | bash",
@@ -18,18 +22,20 @@ type InstallPlatform = keyof typeof installCommands;
 
 export function HomeInstallCommand({
 	platformLabel,
+	homebrewLabel,
 	unixLabel,
 	windowsLabel,
 	copyLabel,
 	copiedLabel,
 }: {
 	platformLabel: string;
+	homebrewLabel: string;
 	unixLabel: string;
 	windowsLabel: string;
 	copyLabel: string;
 	copiedLabel: string;
 }) {
-	const [platform, setPlatform] = useState<InstallPlatform>("unix");
+	const [platform, setPlatform] = useState<InstallPlatform>("homebrew");
 	const command = installCommands[platform];
 
 	return (
@@ -39,9 +45,14 @@ export function HomeInstallCommand({
 		>
 			<div
 				aria-label={platformLabel}
-				className="grid grid-cols-2 gap-1 border-b border-[#292524] bg-black/15 p-1"
+				className="grid grid-cols-3 gap-1 border-b border-[#292524] bg-black/15 p-1"
 				role="group"
 			>
+				<PlatformButton
+					active={platform === "homebrew"}
+					label={homebrewLabel}
+					onClick={() => setPlatform("homebrew")}
+				/>
 				<PlatformButton
 					active={platform === "unix"}
 					label={unixLabel}
