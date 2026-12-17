@@ -58,9 +58,10 @@ const homeCopy = {
 			install: "开始使用",
 			copy: "复制",
 			copied: "已复制",
-			installPlatform: "选择安装平台",
+			installPlatform: "选择安装方式",
+			homebrewPlatform: "Homebrew",
 			unixPlatform: "macOS / Linux",
-			windowsPlatform: "Windows PowerShell",
+			windowsPlatform: "PowerShell",
 		},
 		workflow: {
 			eyebrow: "常用命令",
@@ -374,9 +375,10 @@ const homeCopy = {
 			install: "Start building",
 			copy: "copy",
 			copied: "copied",
-			installPlatform: "Choose an install platform",
+			installPlatform: "Choose an install method",
+			homebrewPlatform: "Homebrew",
 			unixPlatform: "macOS / Linux",
-			windowsPlatform: "Windows PowerShell",
+			windowsPlatform: "PowerShell",
 		},
 		workflow: {
 			eyebrow: "Common commands",
@@ -817,6 +819,7 @@ function Hero({ lang, text }: { lang: Locale; text: HomeText }) {
 					</div>
 					<HomeInstallCommand
 						platformLabel={text.hero.installPlatform}
+						homebrewLabel={text.hero.homebrewPlatform}
 						unixLabel={text.hero.unixPlatform}
 						windowsLabel={text.hero.windowsPlatform}
 						copyLabel={text.hero.copy}

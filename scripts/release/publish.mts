@@ -9,6 +9,7 @@ import { git, gitSucceeds } from "../lib/repository.mts";
 import { retry } from "../lib/retry.mts";
 import { shell } from "../lib/shell.mts";
 import { verifyArchives } from "./build.mts";
+import { syncHomebrewTap } from "./homebrew.mts";
 import { revalidate, state } from "./state.mts";
 import type { Build } from "./types.mts";
 
@@ -116,10 +117,16 @@ function verifyUploadedAssets(root: string, build: Build) {
 
 export function publish(root: string, build: Build) {
   verifyArchives(build);
-  if (alreadyPublished(revalidate(root, build.plan))) return;
+  if (alreadyPublished(revalidate(root, build.plan))) {
+    syncHomebrewTap(build);
+    return;
+  }
   ensureRemoteTag(root, build);
   const release = revalidate(root, build.plan);
-  if (alreadyPublished(release)) return;
+  if (alreadyPublished(release)) {
+    syncHomebrewTap(build);
+    return;
+  }
   prepareDraft(build, release);
   uploadCliAssets(root, build);
   const verified = verifyUploadedAssets(root, build);
@@ -164,5 +171,6 @@ export function publish(root: string, build: Build) {
   if (!published)
     fail("The verified release was not published as Latest.", "已校验的版本未成为 Latest。");
   assertUnchangedAssets(published.assets, verified.assets);
+  syncHomebrewTap(build);
   say(`Published ${published.html_url}`, `发布成功 ${published.html_url}`);
 }
