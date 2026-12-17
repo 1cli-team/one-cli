@@ -16,7 +16,7 @@ Use `minor` or `major` for a larger increment. To build and publish in one invoc
 
 1. `plan` selects the next stable version from remote tags or resumes an existing release at its original source SHA. 规划阶段根据远端稳定 tag 选择版本，续发使用原始源码 SHA。
 2. `build` checks a clean source copy under `.cache/releases`, builds the web assets, embeds them in the Go CLI, and verifies archives, binary build metadata, smoke checks and checksums. Keep the generated `release.json` and its original directory for retries. 构建阶段在干净副本中检查、构建前端并嵌入 CLI，核对归档、二进制构建信息、冒烟检查和校验和。保留原始目录和 `release.json` 以便续发。
-3. `publish` pushes the pinned tag, creates a draft, uploads five platform archives and `checksums.txt`, then downloads all six assets and compares SHA256. The publisher checks the draft identity and asset metadata again before publishing as Latest. 发布阶段推送固定 tag、创建草稿、上传并下载校验全部六个附件。再次核对草稿和附件身份后公开并设为 Latest。
+3. `publish` pushes the pinned tag, creates a draft, uploads five platform archives and `checksums.txt`, then downloads all six assets and compares SHA256. The publisher checks the draft identity and asset metadata again before publishing as Latest, then updates `Formula/one.rb` in `1cli-team/homebrew-tap` with the verified version and checksums. 发布阶段推送固定 tag、创建草稿、上传并下载校验全部六个附件。再次核对草稿和附件身份后公开并设为 Latest，随后使用已校验的版本号与校验和同步更新 `1cli-team/homebrew-tap` 中的 `Formula/one.rb`。
 
 The archives are `one-cli_darwin_amd64.tar.gz`, `one-cli_darwin_arm64.tar.gz`, `one-cli_linux_amd64.tar.gz`, `one-cli_linux_arm64.tar.gz` and `one-cli_windows_amd64.zip`. Verify downloads with `sha256sum -c checksums.txt` or an equivalent SHA256 tool.
 
