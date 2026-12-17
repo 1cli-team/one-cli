@@ -43,12 +43,6 @@ bin-go/
 .seo/blog-drafts/
 .seo/skills/
 .seo/patches/
-# Legacy mise build resources from older checkouts; no longer used or embedded.
-/packages/cli/internal/adapters/runtime/mise/assets/
-/packages/one-core/internal/adapters/runtime/mise/assets/
-
-# Legacy Dashboard output copied during the core directory migration.
-/packages/one-core/internal/resources/bundled/_web/
 
 # mise task artifacts
 .cache/mise-task-artifacts/
@@ -60,12 +54,6 @@ bin-go/
 /.one/
 /.cache
 
-# Local package-manager cache and previous desktop builds
+# Local package-manager cache and Dashboard bundle
 .pnpm-store/
-/desktop-dist/
-/services/desktop-main/dist/
-/packages/desktop-preload/dist/
-/services/desktop-main/build/
-/services/desktop-main/build-config.json
-/services/desktop-main/resources/
 /services/dashboard/dist/

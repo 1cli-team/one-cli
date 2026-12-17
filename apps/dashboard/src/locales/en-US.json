@@ -56,7 +56,7 @@
 		},
 		"conflict": {
 			"title": "Read-only: this Workspace ID is used by another path",
-			"description": "You can inspect its modules, but configuration is disabled to prevent Profile bindings from crossing between copied Workspaces."
+			"description": "You can inspect its modules, but configuration is disabled to prevent environment variable bindings from crossing between copied Workspaces."
 		},
 		"state": {
 			"missing": {
@@ -81,7 +81,7 @@
 		},
 		"registryError": {
 			"title": "Workspace registry unavailable",
-			"description": "One Serve could not read the machine-local Workspace registry. Module files and credential Profiles have not been changed."
+			"description": "One Dashboard could not read the machine-local Workspace registry. Module files and shared credentials have not been changed."
 		},
 		"overviewError": {
 			"title": "Could not open {{name}}",

@@ -56,7 +56,7 @@
 		},
 		"conflict": {
 			"title": "只读：另一个目录正在使用相同的 Workspace ID",
-			"description": "你仍可查看其中的 模块，但配置操作已禁用，避免复制出来的 Workspace 共享并串用 Profile 绑定。"
+			"description": "你仍可查看其中的模块，但配置操作已禁用，避免复制出来的 Workspace 串用环境变量绑定。"
 		},
 		"state": {
 			"missing": {
@@ -81,7 +81,7 @@
 		},
 		"registryError": {
 			"title": "Workspace 注册表不可用",
-			"description": "One Serve 无法读取本机 Workspace 注册表；模块 文件和凭据 Profile 均未被修改。"
+			"description": "One Dashboard 无法读取本机 Workspace 注册表；模块文件和共享凭据均未被修改。"
 		},
 		"overviewError": {
 			"title": "无法打开 {{name}}",

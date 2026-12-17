@@ -224,21 +224,3 @@ func newEmptyManifestStub() *Manifest {
 		Projects: []ManifestProject{},
 	}
 }
-
-// SetManifestWorkspaceIdentity writes (or overwrites) the workspace
-// identity (id / name). Used by `env init` to back-fill the field for
-// workspaces created before the identity field existed; a fresh
-// `one create` already sets it via the creation module. Both id and name are
-// required.
-func SetManifestWorkspaceIdentity(projectRoot, id, name string) error {
-	m, err := EnsureManifest(projectRoot)
-	if err != nil {
-		return err
-	}
-	if m.Workspace == nil {
-		m.Workspace = &ManifestWorkspace{}
-	}
-	m.Workspace.ID = id
-	m.Workspace.Name = name
-	return WriteManifest(projectRoot, m)
-}

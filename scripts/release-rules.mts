@@ -1,5 +1,4 @@
 import { fail } from "./lib/output.mts";
-export { fail } from "./lib/output.mts";
 
 export const repository = "1cli-team/one-cli";
 export const goreleaserVersion = "2.18.0";
@@ -32,35 +31,8 @@ export type Plan = {
   baseTagObject: string;
 };
 
-export function assertAssets(names: string[]) {
-  if (JSON.stringify([...names].sort()) !== JSON.stringify([...assets].sort())) {
-    fail(
-      `Unexpected release assets: ${names.join(", ")}. Expected: ${assets.join(", ")}.`,
-      `发布附件不完整或包含意外文件：${names.join("，")}。应包含：${assets.join("，")}。`,
-    );
-  }
-}
-
-// Only the verifier for already published, immutable tags needs the legacy installer names.
-export function assertReleaseAssets(tag: string, names: string[], legacyInstallers: boolean) {
-  const expected = [...assets];
-  if (legacyInstallers && compareTags(tag, "v0.1.22") >= 0) {
-    const prefix = "one-desktop_" + tag.slice(1) + "_";
-    expected.push(
-      "desktop-release.json",
-      "desktop-checksums.txt",
-      ...[
-        "darwin_amd64.dmg",
-        "darwin_arm64.dmg",
-        "windows_amd64.exe",
-        "linux_amd64.AppImage",
-        "linux_arm64.AppImage",
-      ].map((name) => prefix + name),
-    );
-    if (compareTags(tag, "v0.1.23") >= 0)
-      expected.push(prefix + "linux_amd64.deb", prefix + "linux_arm64.deb");
-  }
-  if (JSON.stringify([...names].sort()) !== JSON.stringify(expected.sort()))
+export function assertReleaseAssets(tag: string, names: string[]) {
+  if (JSON.stringify([...names].sort()) !== JSON.stringify([...assets].sort()))
     fail(`Unexpected release assets for ${tag}`, `${tag} 发布附件不完整或包含意外文件`);
 }
 export function assertDraftAssets(names: string[], complete = false) {
@@ -114,7 +86,6 @@ export function decidePlan(input: {
   releases: Release[];
   bump: Bump;
   highestOnMaster: boolean;
-  legacyInstallers: boolean;
 }): Plan {
   const { head, master, releases, highestOnMaster, bump } = input;
   if (head !== master)
@@ -152,7 +123,6 @@ export function decidePlan(input: {
       assertReleaseAssets(
         highest.name,
         latest.assets.map((a) => a.name),
-        input.legacyInstallers,
       );
       if (highestOnMaster && highest.sha === head) mode = "idempotent";
     }

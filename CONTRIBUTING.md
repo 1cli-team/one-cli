@@ -20,15 +20,15 @@ one mise run --jobs 1 --force check
 
 `mise run dev` builds the local CLI and opens its browser Dashboard with `one serve`. The website exports static files to `apps/website/out` and can be previewed with `one run preview -p website`. Node dependencies and the pnpm lockfile belong to the repository root.
 
-`one dev` 先执行 `install` 任务构建并安装本地 CLI，再启动桌面版。官网产物在 `apps/website/out`，通过 `one run preview -p website` 预览。Node 依赖与 pnpm 锁文件由仓库根统一管理。
+`mise run dev` 先构建本地 CLI，再通过 `one serve` 打开浏览器 Dashboard。官网产物在 `apps/website/out`，通过 `one run preview -p website` 预览。Node 依赖与 pnpm 锁文件由仓库根统一管理。
 
 After changing module task definitions, run `one init mise` and review the generated configuration. `one mise run sync-bundled` regenerates embedded templates and skills; edit their source under `packages/templates` and `packages/agent-skills`, not generated copies. Keep the Fumadocs template available even though the One website no longer uses it.
 
 模块任务变更后执行 `one init mise` 并审阅生成配置。内嵌模板和技能通过 `one mise run sync-bundled` 更新，应修改源目录而不是生成副本。One 官网不再使用 Fumadocs，但该模块模板仍保留。
 
-The root check covers Go, React, Electron, static website, CLI help, agent references and release rules. Also run the affected module build. Use temporary workspace/config directories for checks that write preferences or create modules. Never print real credentials.
+The root check covers Go, React, static website, CLI help, agent references and release rules. Also run the affected module build. Use temporary workspace/config directories for checks that write preferences or create modules. Never print real credentials.
 
-根检查覆盖 Go、React、Electron、静态官网、CLI 帮助、AI 指引与发布规则；同时运行受影响模块的构建。涉及偏好保存或模块创建的验证使用临时工作区和配置目录，不打印真实凭据。
+根检查覆盖 Go、React、静态官网、CLI 帮助、AI 指引与发布规则；同时运行受影响模块的构建。涉及偏好保存或模块创建的验证使用临时工作区和配置目录，不打印真实凭据。
 
 After synchronizing bundled resources, run the Swift template integration tests with:
 

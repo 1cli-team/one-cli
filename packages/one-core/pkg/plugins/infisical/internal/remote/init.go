@@ -138,13 +138,6 @@ func Init(ctx context.Context, projectRoot string, in InitInput) (*InitResult, e
 				return err
 			}
 		}
-		// Back-fill older workspace identities only after both the revision and
-		// session have been validated, under the same local commit guard.
-		if created {
-			if err := ensureManifestProject(projectRoot, cfg.ProjectName); err != nil {
-				return err
-			}
-		}
 		configJSON, err := EncodeManifestConfig(cfg)
 		if err != nil {
 			return err
@@ -210,33 +203,6 @@ func readPackageJSONName(projectRoot string) string {
 		return ""
 	}
 	return strings.TrimSpace(doc.Name)
-}
-
-// ensureManifestProject back-fills the workspace identity block when older
-// scaffolds left it empty. If the block already has both id and name, it
-// is left untouched.
-func ensureManifestProject(projectRoot, fallbackName string) error {
-	m, err := workspace.ReadManifest(projectRoot)
-	if err != nil {
-		// Don't escalate: a malformed manifest is a separate concern from
-		// env init. If we can't read it, skip back-fill.
-		return nil
-	}
-	if m != nil && m.Workspace != nil && strings.TrimSpace(m.Workspace.ID) != "" && strings.TrimSpace(m.Workspace.Name) != "" {
-		return nil
-	}
-	id := ""
-	name := strings.TrimSpace(fallbackName)
-	if m != nil && m.Workspace != nil {
-		id = strings.TrimSpace(m.Workspace.ID)
-		if existing := strings.TrimSpace(m.Workspace.Name); existing != "" {
-			name = existing
-		}
-	}
-	if id == "" {
-		id = workspace.GenerateProjectID(name)
-	}
-	return workspace.SetManifestWorkspaceIdentity(projectRoot, id, name)
 }
 
 func createWithRetryContext(ctx context.Context, client *Client, baseName string) (string, string, error) {

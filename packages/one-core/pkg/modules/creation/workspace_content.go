@@ -38,11 +38,6 @@ coverage
 .env.*
 !.env.example
 
-# secrets — private keys must NEVER be committed
-# (the .secrets/.gitignore inside the dir is the primary defense; this is
-# a belt-and-suspenders entry for the workspace root)
-.secrets/keys/
-
 # misc
 .DS_Store
 `

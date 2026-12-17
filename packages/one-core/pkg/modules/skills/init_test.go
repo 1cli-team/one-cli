@@ -147,12 +147,12 @@ func TestInitPreservesExistingLockFormat(t *testing.T) {
 	}
 }
 
-func TestInitMigratesSourceWithoutReplacingOldFiles(t *testing.T) {
+func TestInitRepairsMissingSkillPathWithoutReplacingOldFiles(t *testing.T) {
 	t.Setenv("ONE_HOME", t.TempDir())
 	root := t.TempDir()
 	old := Files{"SKILL.md": []byte("old instructions"), "obsolete.md": []byte("old reference")}
 	putFiles(t, root, "one-cli", old)
-	beforeLock := writeTestLock(t, root, "one-cli", old, "./.agents/skills", "local", "")
+	beforeLock := writeTestLock(t, root, "one-cli", old, oneSource, "github", "master")
 	initializer := Initializer{Hash: testHashes}
 	preview, err := initializer.Init(context.Background(), root, nil, true)
 	if err != nil || preview.Skills[0].Status != "would_register" || !slices.Equal(preview.Changes, []string{"skills-lock.json"}) {
@@ -176,8 +176,8 @@ func TestInitMigratesSourceWithoutReplacingOldFiles(t *testing.T) {
 		t.Fatal("unrelated lock entries changed")
 	}
 	entry := after["skills"].(map[string]any)["one-cli"].(map[string]any)
-	if entry["sourceType"] != "github" || entry["ref"] != "master" || entry["computedHash"] != before["skills"].(map[string]any)["one-cli"].(map[string]any)["computedHash"] {
-		t.Fatalf("invalid migration: %+v", entry)
+	if entry["sourceType"] != "github" || entry["ref"] != "master" || entry["skillPath"] != officialSkillPath("one-cli") || entry["computedHash"] != before["skills"].(map[string]any)["one-cli"].(map[string]any)["computedHash"] {
+		t.Fatalf("invalid registration: %+v", entry)
 	}
 }
 
@@ -188,11 +188,11 @@ func TestInitPreservesUserChangesAndSources(t *testing.T) {
 			root := t.TempDir()
 			old := Files{"SKILL.md": []byte("old"), "reference.md": []byte("reference")}
 			putFiles(t, root, "one-cli", old)
-			source := "./.agents/skills"
+			source, kind, ref := oneSource, "github", "master"
 			if change == "custom source" {
-				source = "./team-skills"
+				source, kind, ref = "./team-skills", "local", ""
 			}
-			lock := writeTestLock(t, root, "one-cli", old, source, "local", "")
+			lock := writeTestLock(t, root, "one-cli", old, source, kind, ref)
 			switch change {
 			case "modified":
 				putFiles(t, root, "one-cli", Files{"SKILL.md": []byte("team edits")})
@@ -279,7 +279,7 @@ func TestInitFailureAndConcurrentEditLeaveFilesUnchanged(t *testing.T) {
 			root := t.TempDir()
 			old := Files{"SKILL.md": []byte("old")}
 			putFiles(t, root, "one-cli", old)
-			lock := writeTestLock(t, root, "one-cli", old, "./.agents/skills", "local", "")
+			lock := writeTestLock(t, root, "one-cli", old, oneSource, "github", "master")
 			hash := func(ctx context.Context, dir string, files map[string]Files, version int) (map[string]string, error) {
 				if mode == "hash failure" {
 					return nil, errors.New("hash failure")

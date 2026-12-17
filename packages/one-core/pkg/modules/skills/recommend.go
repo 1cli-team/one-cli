@@ -223,9 +223,9 @@ func Recommend(ctx context.Context, root string) (*RecommendationResult, error) 
 			}
 		} else if locked && entry.SourceType == "github" {
 			skill.Source, err = restoreSource(name, entry)
-		} else if locked && !sameSource(entry, selection.Source) {
+		} else if locked {
 			err = i18n.Errorf("skills.recommend.source_unsupported", name, entry.Source)
-		} // Missing legacy local One copies can be installed from the official source.
+		}
 		if !exists {
 			if err == nil {
 				err = fsutil.SafeWritePath(root, filepath.Join(root, ".agents", "skills", name))

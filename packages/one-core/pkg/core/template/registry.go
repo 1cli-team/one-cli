@@ -75,11 +75,8 @@ func parseAndValidate(raw []byte) (*Registry, error) {
 		return nil, cliErrors.New(cliErrors.REGISTRY_INVALID, i18n.T("registry.version_missing"))
 	}
 	if version != RegistryVersion {
-		msg := i18n.Tf("registry.version_unsupported", version, RegistryVersion)
-		if version == 0 {
-			msg += i18n.T("registry.migrate")
-		}
-		return nil, cliErrors.New(cliErrors.REGISTRY_INVALID, msg)
+		return nil, cliErrors.New(cliErrors.REGISTRY_INVALID,
+			i18n.Tf("registry.version_unsupported", version, RegistryVersion))
 	}
 	templatesRaw, ok := doc["templates"]
 	if !ok {

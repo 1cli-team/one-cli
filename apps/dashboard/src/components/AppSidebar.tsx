@@ -69,7 +69,6 @@ function SidebarPanels({ entryId, homeTo }: Pick<SidebarProps, "entryId" | "home
 	const detailMode = section !== null;
 	return (
 		<div className="flex h-full flex-col overflow-hidden" data-sidebar-level={section ?? "global"}>
-			{/* Electron hit-tests the title bar separately from the sliding panels. */}
 			<SidebarTitlebar homeTo={detailMode ? homeTo : undefined} />
 			<div
 				className={cn(
