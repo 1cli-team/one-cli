@@ -8,8 +8,8 @@ import (
 	runtimeport "github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/runtime"
 )
 
-// RuntimeKind keeps normal command syntax unchanged. Legacy workspaces retain
-// their original execution path until they have explicitly generated mise config.
+// RuntimeKind selects mise when the workspace has a One-managed or root mise
+// configuration, otherwise falls back to the built-in runtime.
 // ONE_RUNTIME is an escape hatch for diagnostics and compatibility tests.
 func RuntimeKind(root string) (string, error) {
 	if override := os.Getenv("ONE_RUNTIME"); override != "" {
@@ -18,12 +18,14 @@ func RuntimeKind(root string) (string, error) {
 		}
 		return override, nil
 	}
-	_, err := os.Stat(filepath.Join(root, workspace.MiseConfigFilename))
-	if os.IsNotExist(err) {
-		return runtimeport.Builtin, nil
+	for _, rel := range []string{workspace.ManagedMiseConfigFilename, workspace.MiseConfigFilename} {
+		_, err := os.Stat(filepath.Join(root, rel))
+		if err == nil {
+			return runtimeport.Mise, nil
+		}
+		if !os.IsNotExist(err) {
+			return "", err
+		}
 	}
-	if err != nil {
-		return "", err
-	}
-	return runtimeport.Mise, nil
+	return runtimeport.Builtin, nil
 }

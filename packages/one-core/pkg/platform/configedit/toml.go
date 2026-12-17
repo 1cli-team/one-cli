@@ -1,4 +1,4 @@
-// Package configedit updates generated configuration entries while retaining user text.
+// Package configedit updates TOML configuration documents while retaining user comments and layout.
 package configedit
 
 import (
@@ -14,138 +14,6 @@ import (
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 )
 
-const metadataPrefix = "# one:managed-v1 "
-
-// TOML records the last generated value of each leaf as a hash in a comment.
-// Three-way comparisons distinguish user overrides from changes in defaults.
-// Only changed values are edited; unrelated keys, comments and layout survive.
-func TOML(before, desired []byte) ([]byte, error) {
-	var current, target map[string]any
-	if err := toml.Unmarshal(before, &current); err != nil {
-		return nil, err
-	}
-	if err := toml.Unmarshal(desired, &target); err != nil {
-		return nil, err
-	}
-	state := map[string]string{}
-	doc, err := parseTOML(before)
-	if err != nil {
-		return nil, err
-	}
-	raw := bytes.Clone(before)
-	if doc.metadata != nil {
-		if err = json.Unmarshal(bytes.TrimPrefix(before[doc.metadata.start:doc.metadata.end], []byte(metadataPrefix)), &state); err != nil || state == nil {
-			return nil, i18n.Errorf("config.metadata_invalid")
-		}
-		raw = splice(raw, doc.metadata.start, doc.metadata.end, nil)
-	}
-	originalState, _ := json.Marshal(state)
-	originalRaw := bytes.Clone(raw)
-	removed := map[string]bool{}
-	wanted := map[string]any{}
-	flatten(nil, target, wanted)
-	if len(before) == 0 {
-		for key, value := range wanted {
-			state[key] = fingerprint(value, true)
-		}
-		data, _ := json.Marshal(state)
-		body, err := toml.Marshal(target)
-		if err != nil {
-			return nil, err
-		}
-		return append(body, []byte("\n"+metadataPrefix+string(data)+"\n")...), nil
-	}
-	keys := map[string]bool{}
-	for key := range wanted {
-		keys[key] = true
-	}
-	for key := range state {
-		keys[key] = true
-	}
-	sorted := make([]string, 0, len(keys))
-	for key := range keys {
-		sorted = append(sorted, key)
-	}
-	sort.Strings(sorted)
-	for _, key := range sorted {
-		var path []string
-		if json.Unmarshal([]byte(key), &path) != nil || len(path) == 0 {
-			return nil, i18n.Errorf("config.metadata_invalid")
-		}
-		next, exists := wanted[key]
-		old, owned := state[key]
-		value, present := lookup(current, path)
-		nextHash := fingerprint(next, exists)
-		currentHash := fingerprint(value, present)
-		if owned {
-			if currentHash != old {
-				if nextHash != old && currentHash != nextHash {
-					return nil, i18n.Errorf("config.entry_conflict", strings.Join(path, "."))
-				}
-				// Keep the baseline when the user overrides or deletes a value.
-				if currentHash == nextHash {
-					if exists {
-						state[key] = nextHash
-					} else {
-						delete(state, key)
-					}
-				}
-				continue
-			}
-			if currentHash != nextHash {
-				raw, err = editTOML(raw, path, next, exists)
-				if err != nil {
-					return nil, err
-				}
-			}
-			if exists {
-				state[key] = nextHash
-			} else {
-				delete(state, key)
-				if len(path) >= 2 {
-					removed[pathKey(path[:2])] = true
-				}
-			}
-		} else if exists && !present {
-			// A custom command owns its complete task definition. Metadata-only
-			// definitions may still receive missing adapter fields.
-			if len(path) >= 3 && path[0] == "tasks" {
-				if task, ok := lookup(current, path[:2]); ok {
-					if fields, ok := task.(map[string]any); ok && (fields["run"] != nil || fields["run_windows"] != nil) && state[pathKey(append(append([]string{}, path[:2]...), "run"))] == "" && state[pathKey(append(append([]string{}, path[:2]...), "run_windows"))] == "" {
-						continue
-					}
-					if _, ok := task.(map[string]any); !ok {
-						continue
-					}
-				}
-			}
-			raw, err = editTOML(raw, path, next, true)
-			if err != nil {
-				return nil, err
-			}
-			state[key] = nextHash
-		}
-	}
-	// Do not leave empty task headers after removing a generated task.
-	raw, err = pruneTOML(raw, removed)
-	if err != nil {
-		return nil, err
-	}
-	var verify map[string]any
-	if err = toml.Unmarshal(raw, &verify); err != nil {
-		return nil, err
-	}
-	newState, _ := json.Marshal(state)
-	if bytes.Equal(originalRaw, raw) && bytes.Equal(originalState, newState) {
-		return before, nil
-	}
-	if len(state) > 0 {
-		data, _ := json.Marshal(state)
-		raw = bytes.TrimRight(raw, "\r\n")
-		raw = append(raw, []byte("\n\n"+metadataPrefix+string(data)+"\n")...)
-	}
-	return raw, nil
-}
 func fingerprint(v any, present bool) string {
 	if !present {
 		return "missing"
@@ -201,9 +69,8 @@ type tomlTable struct {
 	bodyEnd int
 }
 type tomlDocument struct {
-	entries  map[string]tomlEntry
-	tables   []tomlTable
-	metadata *span
+	entries map[string]tomlEntry
+	tables  []tomlTable
 }
 
 func nodeKey(node *unstable.Node) []string {
@@ -283,14 +150,6 @@ func parseTOML(raw []byte) (tomlDocument, error) {
 			}
 		case unstable.KeyValue:
 			walk(node, table, nil)
-		case unstable.Comment:
-			comment := parser.Raw(node.Raw)
-			if bytes.HasPrefix(comment, []byte(metadataPrefix)) {
-				if d.metadata != nil {
-					return d, i18n.Errorf("config.metadata_invalid")
-				}
-				d.metadata = &span{int(node.Raw.Offset), int(node.Raw.Offset + node.Raw.Length)}
-			}
 		}
 	}
 	return d, parser.Error()
@@ -431,31 +290,6 @@ func tomlComments(raw []byte) []byte {
 		visit(p.Expression())
 	}
 	return out
-}
-func pruneTOML(raw []byte, removed map[string]bool) ([]byte, error) {
-	d, err := parseTOML(raw)
-	if err != nil {
-		return nil, err
-	}
-	for i := len(d.tables) - 1; i > 0; i-- {
-		table := d.tables[i]
-		if len(table.path) < 2 || table.path[0] != "tasks" || !removed[pathKey(table.path[:2])] {
-			continue
-		}
-		hasValues := false
-		for key := range d.entries {
-			var path []string
-			_ = json.Unmarshal([]byte(key), &path)
-			if len(path) >= len(table.path) && pathKey(path[:len(table.path)]) == pathKey(table.path) {
-				hasValues = true
-				break
-			}
-		}
-		if !hasValues {
-			raw = splice(raw, table.start, table.end, nil)
-		}
-	}
-	return raw, nil
 }
 
 // UpdateTOML applies an explicit complete document update without ownership markers.

@@ -191,7 +191,7 @@ func materializeProject(ctx context.Context, projectRoot string, in ProjectInput
 }
 
 func finishProjectPlan(ctx context.Context, projectRoot string, files *fsutil.FilePlan, manifest *workspace.Manifest, miseEnabled bool) error {
-	if hk, err := files.Read(workspace.HooksConfigFilename); err != nil {
+	if hk, err := files.Read(workspace.ManagedHooksConfigFilename); err != nil {
 		return err
 	} else if hk != nil {
 		if err := hooks.PlanFiles(files, manifest); err != nil {

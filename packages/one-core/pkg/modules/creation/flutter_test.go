@@ -25,11 +25,15 @@ func TestFlutterTemplates(t *testing.T) {
 		t.Fatal(err)
 	}
 	for file, body := range map[string]string{
-		workspace.ManifestFilename:   "version = 2\n",
-		workspace.MiseConfigFilename: "min_version = \"2026.9.7\"\n",
-		"pubspec.yaml":               "# Keep my workspace comment\nname: custom_workspace\npublish_to: none\nenvironment:\n  sdk: ^3.13.0\n  flutter: '>=3.47.0'\nworkspace:\n  - packages/extra # Keep existing member\ndependency_overrides:\n  collection: ^1.19.0\n",
+		workspace.ManifestFilename:          "version = 2\n",
+		workspace.ManagedMiseConfigFilename: "min_version = \"2026.9.7\"\n",
+		"pubspec.yaml":                      "# Keep my workspace comment\nname: custom_workspace\npublish_to: none\nenvironment:\n  sdk: ^3.13.0\n  flutter: '>=3.47.0'\nworkspace:\n  - packages/extra # Keep existing member\ndependency_overrides:\n  collection: ^1.19.0\n",
 	} {
-		if err := os.WriteFile(filepath.Join(root, file), []byte(body), 0o644); err != nil {
+		path := filepath.Join(root, filepath.FromSlash(file))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -72,7 +76,7 @@ func TestFlutterTemplates(t *testing.T) {
 					Interactive bool
 				}
 			}
-			raw, err = os.ReadFile(filepath.Join(root, workspace.MiseConfigFilename))
+			raw, err = os.ReadFile(filepath.Join(root, filepath.FromSlash(workspace.ManagedMiseConfigFilename)))
 			if err != nil {
 				t.Fatal(err)
 			}

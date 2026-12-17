@@ -184,7 +184,7 @@ func (s *Service) CreateWorkspace(ctx context.Context, input WorkspaceInput) (Wo
 	} else if shared {
 		result.HooksWarn = errors.New(i18n.T("creation.shared_hooks_skipped"))
 	} else {
-		install, err := hooks.PlanInstall(ctx, input.TargetDir, "", false)
+		install, err := hooks.PlanInstall(ctx, input.TargetDir, "")
 		if err == nil {
 			err = install.Apply(ctx)
 		}

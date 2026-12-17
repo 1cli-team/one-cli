@@ -1,8 +1,8 @@
 # one-template-flutter-app
 
-Flutter app in a native pub workspace. The Flutter SDK is pinned in the root `mise.toml`; Dart comes with Flutter. One prepares the shared dependencies before running tasks. Commit the root `pubspec.lock` after dependency changes.
+Flutter app in a native pub workspace. The Flutter SDK is pinned in the workspace mise configuration (`.config/mise/conf.d/one.toml`; override in root `mise.toml`); Dart comes with Flutter. One prepares the shared dependencies before running tasks. Commit the root `pubspec.lock` after dependency changes.
 
-Flutter 应用，使用原生 pub workspace。Flutter SDK 版本固定在根目录 `mise.toml`，Dart 随 Flutter 提供。One 在执行任务前准备共享依赖，依赖变化后请提交根目录 `pubspec.lock`。
+Flutter 应用，使用原生 pub workspace。Flutter SDK 版本固定在工作区 mise 配置（`.config/mise/conf.d/one.toml`，可在根目录 `mise.toml` 中覆盖），Dart 随 Flutter 提供。One 在执行任务前准备共享依赖，依赖变化后请提交根目录 `pubspec.lock`。
 
 ```sh
 one dev -p one-template-flutter-app -- -d chrome

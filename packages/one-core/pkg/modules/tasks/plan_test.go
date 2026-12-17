@@ -103,6 +103,56 @@ run = "echo all"
 	}
 }
 
+func TestCatalogRootMiseOverridesManagedConfig(t *testing.T) {
+	root := t.TempDir()
+	manifest := "version = 2\n"
+	if err := os.WriteFile(filepath.Join(root, "one.manifest.toml"), []byte(manifest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	managedDir := filepath.Join(root, ".config", "mise", "conf.d")
+	if err := os.MkdirAll(managedDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	managedTOML := `monorepo_root = true
+
+[monorepo]
+config_roots = []
+
+[tasks.build]
+run = "echo managed-build"
+
+[tasks.only-managed]
+run = "echo managed-only"
+`
+	if err := os.WriteFile(filepath.Join(managedDir, "one.toml"), []byte(managedTOML), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	userTOML := `[tasks.build]
+run = "echo custom-build"
+`
+	if err := os.WriteFile(filepath.Join(root, "mise.toml"), []byte(userTOML), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ws, err := execution.ResolveWorkspaceScope(execution.NewScope(t.Context(), root))
+	if err != nil {
+		t.Fatalf("ResolveWorkspaceScope: %v", err)
+	}
+	catalog, _, err := Catalog(ws)
+	if err != nil {
+		t.Fatalf("Catalog failed: %v", err)
+	}
+	byName := map[string]Task{}
+	for _, task := range catalog {
+		byName[task.Name] = task
+	}
+	if byName["//:build"].Run != "echo custom-build" {
+		t.Fatalf("expected root mise.toml to override //:build, got: %+v", byName["//:build"])
+	}
+	if byName["//:only-managed"].Run != "echo managed-only" {
+		t.Fatalf("expected managed task //:only-managed to load, got: %+v", byName["//:only-managed"])
+	}
+}
+
 func strconvQuote(s string) string {
 	return `"` + strings.ReplaceAll(strings.ReplaceAll(s, `\`, `\\`), `"`, `\"`) + `"`
 }

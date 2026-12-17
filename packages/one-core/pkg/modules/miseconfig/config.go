@@ -1,4 +1,4 @@
-// Package miseconfig maintains the workspace-root mise.toml.
+// Package miseconfig maintains the One-managed mise configuration file.
 package miseconfig
 
 import (
@@ -8,8 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
-	"reflect"
 	"regexp"
 	"slices"
 	"sort"
@@ -19,14 +19,15 @@ import (
 	"github.com/pelletier/go-toml/v2"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/gowork"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/configedit"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/fsutil"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	runtimeport "github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/runtime"
 )
 
-const Filename = workspace.MiseConfigFilename
+const Filename = workspace.ManagedMiseConfigFilename
+
+const managedHeader = "# Managed by One CLI. Run `one init mise` to refresh.\n# Customize tools or override tasks in root mise.toml.\n\n"
 
 type Options struct {
 	NodeVersion    string
@@ -76,7 +77,8 @@ type monorepo struct {
 	Lockfile    bool     `toml:"lockfile"`
 }
 
-// Task is the generated mise declaration. User overrides remain in mise.toml.
+// Task is the generated mise declaration written to .config/mise/conf.d/one.toml.
+// User overrides belong in the workspace-root mise.toml.
 type Task struct {
 	Directory   string   `toml:"dir,omitempty" json:"dir,omitempty"`
 	Description string   `toml:"description,omitempty" json:"description,omitempty"`
@@ -367,6 +369,12 @@ func BuildWithFiles(root string, opts Options, files map[string][]byte) (*Plan, 
 			}
 		}
 	}
+	for name, task := range rootConfig.Tasks {
+		if len(task.Depends) > 1 {
+			sort.Strings(task.Depends)
+			rootConfig.Tasks[name] = task
+		}
+	}
 	if err := p.add(Filename, rootConfig); err != nil {
 		return nil, err
 	}
@@ -436,26 +444,71 @@ func (p *Plan) add(rel string, value config) error {
 	if err != nil {
 		return err
 	}
-	after, err := configedit.TOML(before, body)
-	if err != nil {
-		return conflict(rel, err.Error())
-	}
+	after := append([]byte(managedHeader), body...)
 	if !bytes.Equal(before, after) {
 		p.Changes = append(p.Changes, Change{Path: rel, Before: string(before), After: string(after)})
 	}
-	// Only complete configurations matching our generated values are eligible
-	// for automatic trust. User additions and overrides keep mise's own policy.
-	var actual, generated map[string]any
-	if err := toml.Unmarshal(after, &actual); err != nil {
+	// mise trust authorizes the workspace directory, so only auto-trust when
+	// no user-owned mise configuration exists alongside the managed file.
+	hasUser, err := p.hasUserMiseConfig(rel)
+	if err != nil {
 		return err
 	}
-	if err := toml.Unmarshal(body, &generated); err != nil {
-		return err
-	}
-	if reflect.DeepEqual(actual, generated) {
+	if !hasUser {
 		p.generated = append(p.generated, Change{Path: rel, After: string(after)})
 	}
 	return nil
+}
+
+func (p *Plan) hasUserMiseConfig(managedRel string) (bool, error) {
+	for rel, raw := range p.overlay {
+		if rel != managedRel && raw != nil && isMiseConfigPath(rel) {
+			return true, nil
+		}
+	}
+	for _, dir := range []string{"", ".config", ".config/mise", ".config/mise/conf.d", ".mise", ".mise/conf.d", "mise", "mise/conf.d"} {
+		entries, err := os.ReadDir(filepath.Join(p.Root, filepath.FromSlash(dir)))
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		for _, entry := range entries {
+			if entry.IsDir() {
+				continue
+			}
+			rel := entry.Name()
+			if dir != "" {
+				rel = path.Join(dir, rel)
+			}
+			if rel != managedRel && isMiseConfigPath(rel) {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
+func isMiseConfigPath(rel string) bool {
+	if !strings.HasSuffix(rel, ".toml") {
+		return false
+	}
+	dir, name := path.Split(rel)
+	switch strings.TrimSuffix(dir, "/") {
+	case "":
+		return name == "mise.toml" || name == ".mise.toml" || strings.HasPrefix(name, "mise.") || strings.HasPrefix(name, ".mise.")
+	case ".config":
+		return name == "mise.toml" || strings.HasPrefix(name, "mise.")
+	case ".config/mise":
+		return name == "config.toml" || name == "mise.toml" || strings.HasPrefix(name, "config.") || strings.HasPrefix(name, "mise.")
+	case ".mise", "mise":
+		return name == "config.toml" || strings.HasPrefix(name, "config.")
+	case ".config/mise/conf.d", ".mise/conf.d", "mise/conf.d":
+		return true
+	default:
+		return false
+	}
 }
 
 func (p *Plan) read(rel string) ([]byte, error) {

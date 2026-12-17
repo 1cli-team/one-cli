@@ -21,8 +21,12 @@ import (
 // project root.
 const ManifestFilename = "one.manifest.toml"
 
-// MiseConfigFilename is the workspace and project task configuration.
+// MiseConfigFilename is the user-owned workspace-root mise configuration.
 const MiseConfigFilename = "mise.toml"
+
+// ManagedMiseConfigFilename is the One-managed mise configuration file.
+// Root mise.toml has higher precedence in mise and overrides values declared here.
+const ManagedMiseConfigFilename = ".config/mise/conf.d/one.toml"
 
 // ManifestVersion is the current manifest schema generation.
 const ManifestVersion = 2

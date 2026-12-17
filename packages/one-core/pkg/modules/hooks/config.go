@@ -2,8 +2,6 @@
 package hooks
 
 import (
-	"bytes"
-	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
@@ -12,16 +10,17 @@ import (
 	"strings"
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/configedit"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/fsutil"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 )
 
+const userHooksStub = "// Customize workspace checks and hooks here.\n// One-managed defaults live in .config/hk.one.pkl.\namends \"./hk.one.pkl\"\n"
+
 // PlanFiles is static and participates in creation's workspace transaction.
-// User changes remain in the same .config/hk.pkl file.
+// Generated checks live in .config/hk.one.pkl; user customizations remain in .config/hk.pkl.
 func PlanFiles(p *fsutil.FilePlan, m *workspace.Manifest) error {
-	before, err := p.Read(workspace.HooksConfigFilename)
+	userConfig, err := p.Read(workspace.HooksConfigFilename)
 	if err != nil {
 		return err
 	}
@@ -34,14 +33,11 @@ func PlanFiles(p *fsutil.FilePlan, m *workspace.Manifest) error {
 		return conflict("hk.pkl", i18n.T("hooks.existing_configuration"))
 	}
 	var b strings.Builder
-	begin := func(id string) { fmt.Fprintf(&b, "// one:begin %s\n", id) }
-	end := func(id string) { fmt.Fprintf(&b, "// one:end %s\n", id) }
-	begin("config/schema")
+	b.WriteString("// Managed by One CLI. Run `one init hooks` to refresh.\n")
+	b.WriteString("// Customize checks and hooks in .config/hk.pkl.\n")
 	fmt.Fprintf(&b, "amends %s\nimport %s\n\n", pklQuote(schemaURL("Config.pkl")), pklQuote(schemaURL("Builtins.pkl")))
 	fmt.Fprintf(&b, "min_hk_version = %s\n\n", pklQuote(workspace.HKVersion))
 	b.WriteString("local one = read?(\"env:ONE_BINARY_PATH\") ?? \"one\"\n\n")
-	end("config/schema")
-	b.WriteString("// one:insert config\n\n")
 	b.WriteString("// Shared by local checks, explicit fixes, and the pre-commit hook.\nsteps {\n")
 	projects := append([]workspace.ManifestProject(nil), m.Projects...)
 	sort.Slice(projects, func(i, j int) bool { return projects[i].Name < projects[j].Name })
@@ -55,9 +51,7 @@ func PlanFiles(p *fsutil.FilePlan, m *workspace.Manifest) error {
 		}
 		switch project.Toolchain {
 		case "go":
-			begin("steps/" + project.Name + ":format")
 			fmt.Fprintf(&b, "  [%s] {\n    dir = %s\n    glob = \"**/*.go\"\n    exclude = List(\"**/vendor/**\")\n    check = new Command { argv = List(\"mise\", \"exec\", \"--\", one, \"__hook-gofmt\", \"--\", \"{{files}}\") }\n    fix = new Command { argv = List(\"mise\", \"exec\", \"--\", \"gofmt\", \"-w\", \"--\", \"{{files}}\") }\n  }\n", pklQuote(project.Name+":format"), pklQuote(dir))
-			end("steps/" + project.Name + ":format")
 		case "node", "bun", "deno":
 			raw, err := p.Read(dir + "/package.json")
 			if err != nil {
@@ -97,7 +91,6 @@ func PlanFiles(p *fsutil.FilePlan, m *workspace.Manifest) error {
 			}
 			for _, tool := range []struct{ name, builtin, operation string }{{"oxlint", "ox_lint", "lint"}, {"oxfmt", "oxfmt", "format"}} {
 				if pkg.Dependencies[tool.name] != "" || pkg.DevDependencies[tool.name] != "" {
-					begin("steps/" + project.Name + ":" + tool.operation)
 					fmt.Fprintf(&b, "  [%s] = (Builtins.%s) {\n    dir = %s\n    prefix = %s\n    exclude = List(\"**/.mise/**\", \"**/node_modules/**\", \"**/dist/**\", \"**/pnpm-lock.yaml\", \"**/package-lock.json\")\n", pklQuote(project.Name+":"+tool.operation), tool.builtin, pklQuote(dir), pklList(append([]string{"mise", "exec", "--"}, prefix...)))
 					if tool.name == "oxfmt" {
 						// hk 2.0 resolves --list-different output against the root,
@@ -106,7 +99,6 @@ func PlanFiles(p *fsutil.FilePlan, m *workspace.Manifest) error {
 						b.WriteString("    check_list_files = null\n")
 					}
 					b.WriteString("  }\n")
-					end("steps/" + project.Name + ":" + tool.operation)
 					continue
 				}
 				// Imported projects may use other tools. Retain their explicit
@@ -118,29 +110,27 @@ func PlanFiles(p *fsutil.FilePlan, m *workspace.Manifest) error {
 				if pkg.Scripts[script] == "" {
 					continue
 				}
-				begin("steps/" + project.Name + ":" + tool.operation)
 				fmt.Fprintf(&b, "  [%s] {\n    dir = %s\n    glob = \"**/*\"\n    exclusive = true\n    check = new Command { argv = %s }\n", pklQuote(project.Name+":"+tool.operation), pklQuote(dir), pklList([]string{"mise", "exec", "--", pm, "run", script}))
 				if pkg.Scripts[fix] != "" {
 					fmt.Fprintf(&b, "    fix = new Command { argv = %s }\n", pklList([]string{"mise", "exec", "--", pm, "run", fix}))
 				}
 				b.WriteString("  }\n")
-				end("steps/" + project.Name + ":" + tool.operation)
 			}
 		}
 	}
-	b.WriteString("// one:insert steps\n}\n\nhooks {\n")
-	begin("hooks/pre-commit")
+	b.WriteString("}\n\nhooks {\n")
 	b.WriteString("  [\"pre-commit\"] {\n    fix = false\n    stage = false\n    stash = \"git\"\n  }\n")
-	end("hooks/pre-commit")
-	begin("hooks/commit-msg")
 	b.WriteString("  [\"commit-msg\"] {\n    steps {\n      [\"conventional-commit\"] {\n        check = new Command { argv = List(\"hk\", \"util\", \"check-conventional-commit\", \"{{commit_msg_file}}\") }\n      }\n    }\n  }\n")
-	end("hooks/commit-msg")
-	b.WriteString("// one:insert hooks\n}\n")
-	after, err := configedit.Regions(before, []byte(b.String()))
-	if err != nil {
-		return conflict(workspace.HooksConfigFilename, err.Error())
+	b.WriteString("}\n")
+	if err := p.Set(workspace.ManagedHooksConfigFilename, []byte(b.String()), 0o644); err != nil {
+		return err
 	}
-	return p.Set(workspace.HooksConfigFilename, after, 0o644)
+	if userConfig == nil {
+		if err := p.Set(workspace.HooksConfigFilename, []byte(userHooksStub), 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func schemaURL(name string) string {
@@ -162,14 +152,6 @@ func packageExec(manager string) ([]string, error) {
 		return nil, i18n.Errorf("hooks.package_manager_unsupported", manager)
 	}
 	return []string{"pnpm", "exec"}, nil
-}
-
-func validateManaged(path string, raw []byte, header string) error {
-	lines := bytes.SplitN(raw, []byte("\n"), 3)
-	if len(lines) != 3 || string(lines[0]) != fmt.Sprintf("%s%x", header, sha256.Sum256(lines[2])) {
-		return conflict(path, i18n.T("config.user_modified"))
-	}
-	return nil
 }
 
 func conflict(path, reason string) error {
