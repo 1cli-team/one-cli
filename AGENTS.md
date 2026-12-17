@@ -19,7 +19,7 @@
 - 将长流程拆成有明确名称的阶段函数，不用布尔开关混合不同命令策略。不维护独立的脚本测试代码，保留发布流程自身的产物校验。
 - 命令执行器使用 Bash；Windows 本地开发需安装 Git Bash，并确保 `bash` 在 PATH 中。脚本本身没有 npm 依赖；前端所需的锁定依赖由 mise 任务安装。
 - 命令参数通过模板插值传入，数组直接插值，不拼接完整命令字符串。保留原始 stdout/stderr 和退出状态；凭据相关命令必须隐藏参数及输出，错误信息也不得泄露凭据。
-- 使用根 `mise.toml` 固定的 Node 直接运行 `.mts`，无需编译或独立 `tsconfig`。修改后按仓库流程运行 `mise run check`。目录约定见 [scripts/README.md](scripts/README.md)。
+- 使用仓库 mise 配置（`.config/mise/conf.d/one.toml` 与根 `mise.toml`）固定的 Node 直接运行 `.mts`，无需编译或独立 `tsconfig`。修改后按仓库流程运行 `mise run check`。目录约定见 [scripts/README.md](scripts/README.md)。
 
 ## 默认考虑多语言
 

@@ -1,10 +1,7 @@
-min_version = "2026.9.7"
-monorepo_root = true
+# Repository-specific tools, orchestration tasks, and module task overrides.
+# One-managed runtimes and discovered module tasks live in .config/mise/conf.d/one.toml.
 
 [tools]
-go = "1.27.1"
-node = "24.21.0"
-pnpm = "12.3.4"
 task = "3.53.1"
 process-compose = "1.122.0"
 
@@ -64,18 +61,14 @@ run = "task verify-node-workspace"
 depends = ["cli:check", "one-core:check", "dashboard-api:check"]
 
 [tasks."check:dashboard-ui"]
-depends = ["install-deps"]
-dir = "apps/dashboard"
-run = "pnpm run check"
+depends = ["dashboard:check"]
 
 [tasks."check:website"]
-depends = ["install-deps"]
-dir = "apps/website"
-run = "pnpm run check"
+depends = ["website:check"]
 
 [tasks."check:static"]
 description = "Check agent guidance, website, Go and React"
-depends = ["verify-node-workspace", "verify-guidance", "check:go", "check:dashboard-ui", "check:website"]
+depends = ["verify-node-workspace", "verify-guidance", "check:go", "dashboard:check", "website:check"]
 
 [tasks.check]
 description = "Check One on the current platform"
@@ -99,301 +92,70 @@ description = "Build and install a local One launcher"
 depends = ["build-local"]
 run = "task -d packages/cli install-launcher"
 
-# Compatibility task names use the same project entries.
-# 兼容旧入口，统一复用项目任务。
-
 [tasks.dev]
 description = "Build One and open the local Dashboard / 构建 One 并打开本机 Dashboard"
 depends = ["build-local"]
 raw = true
 run = "packages/cli/bin/one serve"
 
-[monorepo]
-config_roots = ["."]
-lockfile = false
+[tasks.test]
+depends = ["//:one-core:test", "//:cli:check", "//:dashboard-api:check"]
 
-# Project task prerequisites and overrides.
-# 子项目任务的前置步骤和覆盖统一放在根目录。
+# Module task prerequisites and overrides.
+# 子模块任务的前置步骤和覆盖统一放在根目录。
 
 [tasks."cli:build"]
 depends = ["//:build-web", "//:sync-bundled"]
 
-description = 'Build One after mise has prepared embedded resources'
-dir = 'packages/cli'
-raw_args = true
-run = 'task build --'
-
 [tasks."cli:build-local"]
 depends = ["//:build-web", "//:sync-bundled"]
-
-dir = 'packages/cli'
-raw_args = true
-run = 'task build-local --'
 
 [tasks."cli:build-all"]
 depends = ["//:build-web", "//:sync-bundled"]
 
-description = 'Cross compile the supported release targets'
-dir = 'packages/cli'
-raw_args = true
-run = 'task build-all --'
-
 [tasks."cli:check"]
 depends = ["//:build-web", "//:sync-bundled"]
-
-dir = 'packages/cli'
-raw_args = true
-run = 'task check --'
 
 [tasks."cli:verify-guidance"]
 depends = ["//:build-web", "//:sync-bundled"]
 
-dir = 'packages/cli'
-raw_args = true
-run = 'task verify-guidance --'
-
 [tasks."cli:install-launcher"]
 depends = ["//:build-local"]
 
-dir = 'packages/cli'
-raw_args = true
-run = 'task install-launcher --'
-
-[tasks.'cli:fmt']
-dir = 'packages/cli'
-raw_args = true
-run = 'task fmt --'
-
-[tasks.'cli:sync-bundled']
-dir = 'packages/cli'
-raw_args = true
-run = 'task sync-bundled --'
-
-[tasks.'cli:tidy']
-dir = 'packages/cli'
-raw_args = true
-run = 'task tidy --'
-
-[tasks.'cli:verify-node-workspace']
-dir = 'packages/cli'
-raw_args = true
-run = 'task verify-node-workspace --'
+[tasks."one-core:build"]
+depends = ["//:sync-bundled"]
 
 [tasks."one-core:check"]
 depends = ["//:sync-bundled"]
-dir = "packages/one-core"
-run = "task check"
 
 [tasks."one-core:test"]
 depends = ["//:sync-bundled"]
-dir = "packages/one-core"
-run = "task test"
+
+[tasks."dashboard-api:build"]
+depends = ["//:build-web", "//:sync-bundled"]
 
 [tasks."dashboard-api:check"]
 depends = ["//:build-web", "//:sync-bundled"]
-dir = "services/dashboard"
-run = "task check"
 
-[tasks.'dashboard-api:build']
-depends = ["//:build-web", "//:sync-bundled"]
-dir = 'services/dashboard'
+[tasks."dashboard:build"]
+depends = ["//:install-deps"]
 
-raw_args = true
+[tasks."dashboard:check"]
+depends = ["//:install-deps"]
 
-run = 'task build --'
+[tasks."dashboard:typecheck"]
+depends = ["//:install-deps"]
 
-[tasks.'dashboard-api:fmt']
-dir = 'services/dashboard'
+[tasks."dashboard:dev"]
+dir = "apps/dashboard"
+raw = true
+run = "mise run //:dev"
 
-raw_args = true
+[tasks."website:build"]
+depends = ["//:install-deps"]
 
-run = 'task fmt --'
+[tasks."website:check"]
+depends = ["//:install-deps"]
 
-[tasks.'dashboard-api:tidy']
-dir = 'services/dashboard'
-
-raw_args = true
-
-run = 'task tidy --'
-
-[tasks.'one-core:build']
-depends = ["//:sync-bundled"]
-dir = 'packages/one-core'
-
-raw_args = true
-
-run = 'task build --'
-
-[tasks.'one-core:fmt']
-dir = 'packages/one-core'
-
-raw_args = true
-
-run = 'task fmt --'
-
-[tasks.'one-core:tidy']
-dir = 'packages/one-core'
-
-raw_args = true
-
-run = 'task tidy --'
-
-
-[tasks.'website:build']
-depends = ['//:install-deps']
-
-dir = 'apps/website'
-
-raw_args = true
-
-run = 'pnpm run build'
-
-[tasks.'website:check']
-depends = ['//:install-deps']
-
-dir = 'apps/website'
-
-raw_args = true
-
-run = 'pnpm run check'
-
-[tasks.'website:check:fix']
-dir = 'apps/website'
-
-raw_args = true
-
-run = 'pnpm run check:fix'
-
-[tasks.'website:dev']
-dir = 'apps/website'
-
-raw_args = true
-
-run = 'pnpm run dev'
-
-[tasks.'website:format']
-dir = 'apps/website'
-
-raw_args = true
-
-run = 'pnpm run format'
-
-[tasks.'website:format:fix']
-dir = 'apps/website'
-
-raw_args = true
-
-run = 'pnpm run format:fix'
-
-[tasks.'website:lint']
-dir = 'apps/website'
-
-raw_args = true
-
-run = 'pnpm run lint'
-
-[tasks.'website:lint:fix']
-dir = 'apps/website'
-
-raw_args = true
-
-run = 'pnpm run lint:fix'
-
-[tasks.'website:preview']
-dir = 'apps/website'
-
-raw_args = true
-
-run = 'pnpm run preview'
-
-[tasks.'website:start']
-dir = 'apps/website'
-
-raw_args = true
-
-run = 'pnpm run start'
-
-[tasks.'website:typecheck']
-depends = ['//:install-deps']
-
-dir = 'apps/website'
-
-raw_args = true
-
-run = 'pnpm run typecheck'
-
-
-[tasks.'dashboard:build']
-depends = ['//:install-deps']
-
-dir = 'apps/dashboard'
-
-raw_args = true
-
-run = 'pnpm run build'
-
-[tasks.'dashboard:build:web']
-dir = 'apps/dashboard'
-
-raw_args = true
-
-run = 'pnpm run build:web'
-
-[tasks.'dashboard:check']
-depends = ['//:install-deps']
-
-dir = 'apps/dashboard'
-
-raw_args = true
-
-run = 'pnpm run check'
-
-[tasks.'dashboard:check:fix']
-dir = 'apps/dashboard'
-
-raw_args = true
-
-run = 'pnpm run check:fix'
-
-[tasks.'dashboard:dev']
-depends = ['//:dev']
-
-[tasks.'dashboard:format']
-dir = 'apps/dashboard'
-
-raw_args = true
-
-run = 'pnpm run format'
-
-[tasks.'dashboard:format:fix']
-dir = 'apps/dashboard'
-
-raw_args = true
-
-run = 'pnpm run format:fix'
-
-[tasks.'dashboard:lint']
-dir = 'apps/dashboard'
-
-raw_args = true
-
-run = 'pnpm run lint'
-
-[tasks.'dashboard:lint:fix']
-dir = 'apps/dashboard'
-
-raw_args = true
-
-run = 'pnpm run lint:fix'
-
-[tasks.'dashboard:typecheck']
-depends = ['//:install-deps']
-
-dir = 'apps/dashboard'
-
-raw_args = true
-
-run = 'pnpm run typecheck'
-
-[tasks.test]
-depends = ['//:one-core:test', '//:cli:check', '//:dashboard-api:check']
+[tasks."website:typecheck"]
+depends = ["//:install-deps"]
