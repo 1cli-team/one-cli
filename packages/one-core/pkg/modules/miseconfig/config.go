@@ -183,7 +183,7 @@ func BuildWithFiles(root string, opts Options, files map[string][]byte) (*Plan, 
 			return nil, i18n.Errorf("miseconfig.tool_version", tool.name)
 		}
 	}
-	rootConfig := config{MinVersion: runtimeport.MinimumMiseVersion, MonorepoRoot: true, Monorepo: &monorepo{ConfigRoots: []string{}}, Tools: map[string]string{}, Tasks: map[string]Task{}}
+	rootConfig := config{MinVersion: runtimeport.MinimumMiseVersion, MonorepoRoot: true, Monorepo: &monorepo{ConfigRoots: []string{"."}}, Tools: map[string]string{}, Tasks: map[string]Task{}}
 	hooks, err := p.readOptional(workspace.HooksConfigFilename)
 	if err != nil {
 		return nil, err
