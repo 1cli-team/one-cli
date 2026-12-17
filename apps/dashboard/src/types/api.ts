@@ -87,37 +87,22 @@ export interface WorkspacesResponse {
 	workspaces: WorkspaceRegistryEntry[];
 }
 
-// ─────────────────────────── project configuration ─────────────────────
-
-export interface ProjectEnvironmentSettings {
-	backend?: string;
-	path?: string;
-}
-
-export interface ProjectSettings {
-	name: string;
-	relativeDir: string;
-	kind: OverviewProjectKind;
-	defaultEnvironment?: string;
-	availableEnvironments?: string[];
-	environment: ProjectEnvironmentSettings;
-}
-
-export interface ProjectSettingsResponse {
-	schema: "one-cli/workspace-project/v1";
-	root: string;
-	environment?: string;
-	revision: string;
-	project: ProjectSettings;
-}
-
 // ─────────────────────────── Infisical secrets ─────────────────────────
 
-export interface SecretListResponse {
-	schema: "one-cli/env-list/v1";
-	env: string;
+export interface SecretTreeEntry {
+	key: string;
+	description?: string;
+}
+
+export interface SecretTreeScope {
 	path: string;
-	keys: string[];
+	variables: SecretTreeEntry[];
+}
+
+export interface SecretTreeResponse {
+	schema: "one-cli/env-tree/v1";
+	env: string;
+	scopes: SecretTreeScope[];
 	total: number;
 }
 

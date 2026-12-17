@@ -1,11 +1,6 @@
 import { workspaceBasePath } from "@/api/workspaces";
 import http from "@/lib/http";
-import type {
-	HttpError,
-	SecretListResponse,
-	SecretMutationResponse,
-	SecretValueResponse,
-} from "@/types/api";
+import type { SecretMutationResponse, SecretTreeResponse, SecretValueResponse } from "@/types/api";
 
 function secretSearch(environment: string, project?: string): string {
 	const search = new URLSearchParams({ env: environment });
@@ -13,24 +8,16 @@ function secretSearch(environment: string, project?: string): string {
 	return search.toString();
 }
 
-export function secretsKey(entryId: string, environment: string, project?: string) {
+function secretsUrl(entryId: string, environment: string, project?: string) {
 	return `${workspaceBasePath(entryId)}/secrets?${secretSearch(environment, project)}`;
 }
 
-export async function listSecrets(entryId: string, environment: string, project?: string) {
-	try {
-		return await http.get<SecretListResponse>(secretsKey(entryId, environment, project));
-	} catch (error) {
-		const failure = error as HttpError;
-		if (failure.code !== "INFISICAL_FOLDER_NOT_FOUND") throw error;
-		return {
-			schema: "one-cli/env-list/v1",
-			env: environment,
-			path: typeof failure.context.folder === "string" ? failure.context.folder : "",
-			keys: [],
-			total: 0,
-		} satisfies SecretListResponse;
-	}
+export function secretTreeKey(entryId: string, environment: string) {
+	return `${workspaceBasePath(entryId)}/secret-tree?${new URLSearchParams({ env: environment })}`;
+}
+
+export async function getSecretTree(entryId: string, environment: string) {
+	return http.get<SecretTreeResponse>(secretTreeKey(entryId, environment));
 }
 
 function secretPath(
@@ -58,7 +45,7 @@ export async function createSecret(
 	key: string,
 	value: string,
 ) {
-	return http.post<SecretMutationResponse>(secretsKey(entryId, environment, project), {
+	return http.post<SecretMutationResponse>(secretsUrl(entryId, environment, project), {
 		key,
 		value,
 	});

@@ -99,16 +99,17 @@ const WorkspaceRoute: React.FC<{ view?: "overview" | "variables" | "credentials"
 		);
 
 	const projects = overview.data.projects ?? [];
-	const project = projectName ? projects.find((item) => item.name === projectName) : projects[0];
+	const project = projectName ? projects.find((item) => item.name === projectName) : undefined;
 	if (projectName && !project)
 		return <Navigate replace to={{ pathname: workspaceVariablesPath(contextEntryId), search }} />;
 
 	return (
 		<Overview
 			key={contextEntryId}
-			project={project}
 			projects={projects}
+			environments={overview.data.workspace?.environments}
 			workspaceEntryId={contextEntryId}
+			initialFocusPath={project ? `/${project.relativeDir.replace(/^\/+|\/+$/g, "")}` : undefined}
 			readOnly={workspace.status === "identity-conflict"}
 		/>
 	);

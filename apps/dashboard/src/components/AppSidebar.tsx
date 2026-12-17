@@ -262,16 +262,10 @@ function WorkspaceSidebar({ entryId, active }: { entryId: string; active: boolea
 	}
 	return (
 		<>
-			<div className="flex shrink-0 flex-col gap-1 px-5 py-4">
+			<div className="shrink-0 px-5 py-4">
 				<h2 className="truncate text-base font-semibold" title={workspace?.name}>
 					{workspace?.name ?? t("workspaces.workspaceLabel")}
 				</h2>
-				<p
-					className="truncate font-mono text-xs leading-5 text-muted-foreground"
-					title={workspace?.root}
-				>
-					{workspace?.root}
-				</p>
 			</div>
 			<ScrollArea className="flex-1">
 				<nav className="flex flex-col gap-1 px-3 pb-3" aria-label={t("navigation.workspace")}>

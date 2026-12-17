@@ -21,8 +21,10 @@ import {
  */
 export function EnvironmentSelector({
 	environments = DASHBOARD_ENVIRONMENTS,
+	disabled,
 }: {
 	environments?: readonly string[];
+	disabled?: boolean;
 }) {
 	const { t } = useTranslation();
 	const [searchParams, setSearchParams] = useSearchParams();
@@ -32,12 +34,13 @@ export function EnvironmentSelector({
 		? baseEnvironments
 		: [selected, ...baseEnvironments];
 	const label = t("environmentSwitcher.label", { defaultValue: "Environment" });
-	const selectedLabel = t(`environmentSwitcher.${selected}`, { defaultValue: selected });
+	const formatEnvironment = (environment: string) => {
+		const display = t(`environmentSwitcher.${environment}`, { defaultValue: environment });
+		return display === environment ? environment : `${display} (${environment})`;
+	};
+	const selectedLabel = formatEnvironment(selected);
 	const items = Object.fromEntries(
-		visibleEnvironments.map((environment) => [
-			environment,
-			t(`environmentSwitcher.${environment}`, { defaultValue: environment }),
-		]),
+		visibleEnvironments.map((environment) => [environment, formatEnvironment(environment)]),
 	);
 
 	function selectEnvironment(environment: DashboardEnvironment) {
@@ -50,13 +53,13 @@ export function EnvironmentSelector({
 		<Select
 			items={items}
 			value={selected}
+			disabled={disabled}
 			onValueChange={(value) => {
 				if (value) selectEnvironment(value as DashboardEnvironment);
 			}}
 		>
 			<SelectTrigger
-				size="sm"
-				className="w-20 shrink-0 px-2 text-xs font-medium ud-sm:w-28 [&>span:first-child]:truncate"
+				className="w-40 shrink-0 ud-sm:w-48 [&>span:first-child]:truncate"
 				aria-label={`${label}: ${selectedLabel}`}
 			>
 				<SelectValue />
@@ -64,7 +67,7 @@ export function EnvironmentSelector({
 			<SelectContent>
 				<SelectGroup>
 					{visibleEnvironments.map((environment) => (
-						<SelectItem key={environment} value={environment} className="font-mono text-xs">
+						<SelectItem key={environment} value={environment}>
 							{items[environment]}
 						</SelectItem>
 					))}

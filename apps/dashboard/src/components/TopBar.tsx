@@ -12,7 +12,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { EnvironmentLink } from "@/features/environment-context/EnvironmentLink";
-import { EnvironmentSelector } from "@/features/environment-context/EnvironmentSelector";
 import { useWorkspace } from "@/features/workspace-navigation/useWorkspace";
 import { useThemeStore } from "@/lib/stores/theme";
 import { workspacePath } from "@/router/paths";
@@ -35,7 +34,7 @@ export function TopBar({
 	const credentialsTitle = credentialsMode ? t("global.title") : undefined;
 	const workspacePageTitle =
 		credentialsTitle ?? (variablesMatch ? t("navigation.environmentVariables") : undefined);
-	const { workspace, overview, available } = useWorkspace(match?.params.entryId);
+	const { workspace } = useWorkspace(match?.params.entryId);
 	const themeLabel = t(mode === "light" ? "sidebar.themeToDark" : "sidebar.themeToLight");
 	const titles: Record<string, string> = {
 		"/": t("workspaces.home.title"),
@@ -112,22 +111,17 @@ export function TopBar({
 					</BreadcrumbList>
 				</Breadcrumb>
 			</div>
-			<div className="flex shrink-0 items-center gap-1.5">
-				{match && available && !credentialsMode && (
-					<EnvironmentSelector environments={overview.data?.workspace?.environments} />
-				)}
-				<div className="flex items-center gap-1">
-					<LanguageSwitcher />
-					<Button
-						variant="ghost"
-						size="icon"
-						onClick={toggle}
-						title={themeLabel}
-						aria-label={themeLabel}
-					>
-						{mode === "light" ? <MoonStar /> : <SunMedium />}
-					</Button>
-				</div>
+			<div className="flex shrink-0 items-center gap-1">
+				<LanguageSwitcher />
+				<Button
+					variant="ghost"
+					size="icon"
+					onClick={toggle}
+					title={themeLabel}
+					aria-label={themeLabel}
+				>
+					{mode === "light" ? <MoonStar /> : <SunMedium />}
+				</Button>
 			</div>
 		</header>
 	);

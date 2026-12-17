@@ -3,7 +3,7 @@
 
 import { workspaceBasePath } from "@/api/workspaces";
 import http from "@/lib/http";
-import type { Overview, ProjectSettingsResponse, WorkspaceEnvironmentSettings } from "@/types/api";
+import type { Overview, WorkspaceEnvironmentSettings } from "@/types/api";
 
 function withEnvironment(path: string, environment?: string): string {
 	const selected = environment?.trim();
@@ -46,20 +46,4 @@ export function bindWorkspaceEnvironment(
 	return http.post<WorkspaceBinding>(`${workspaceBasePath(entryId)}/environment/bind`, input, {
 		timeout: 120000,
 	});
-}
-
-function projectBasePath(project: string, entryId: string): string {
-	return `${workspaceBasePath(entryId)}/projects/${encodeURIComponent(project)}`;
-}
-
-export function projectSettingsKey(project: string, entryId: string, environment?: string): string {
-	return withEnvironment(projectBasePath(project, entryId), environment);
-}
-
-export async function getProjectSettings(
-	project: string,
-	entryId: string,
-	environment?: string,
-): Promise<ProjectSettingsResponse> {
-	return http.get<ProjectSettingsResponse>(projectSettingsKey(project, entryId, environment));
 }

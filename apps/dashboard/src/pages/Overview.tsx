@@ -1,47 +1,33 @@
-import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
-import {
-	AppWindow,
-	ChevronDown,
-	FolderOpen,
-	Layers3,
-	LockKeyhole,
-	Package,
-	Server,
-} from "lucide-react";
+import { KeyRound, Layers3, LockKeyhole, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
+import useSWR from "swr";
+import { message } from "@/api/session";
+import { getWorkspaceEnvironment, workspaceEnvironmentKey } from "@/api/workspace";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Combobox, ComboboxContent, ComboboxItem, ComboboxList } from "@/components/ui/combobox";
 import { DiscardDialog } from "@/components/ui/discard-dialog";
-import { PageContent, PageHeader, StatePanel, SearchInput } from "@/components/ui/page-layout";
-import {
-	environmentFromSearch,
-	preserveEnvironment,
-} from "@/features/environment-context/environment";
+import { ErrorNotice, PageContent, PageHeader, StatePanel } from "@/components/ui/page-layout";
+import { Skeleton } from "@/components/ui/skeleton";
+import { environmentFromSearch } from "@/features/environment-context/environment";
 import { useEnvironmentDirtyStore } from "@/features/environment-context/environment-dirty-store";
 import { InfisicalBindingDialog } from "@/features/infisical-binding/InfisicalBindingDialog";
-import { ProjectInspector } from "@/features/project-settings/ProjectInspector";
-import { workspaceVariablesPath } from "@/router/paths";
+import { WorkspaceSecrets } from "@/features/secrets/WorkspaceSecrets";
 import type { OverviewProject } from "@/types/api";
 
-const PROJECT_GROUPS = [
-	{ kind: "app", directory: "apps", icon: AppWindow },
-	{ kind: "package", directory: "packages", icon: Package },
-	{ kind: "service", directory: "services", icon: Server },
-] as const;
-
 export function Overview({
-	project,
 	projects,
+	environments,
 	workspaceEntryId,
+	initialFocusPath,
 	readOnly,
 }: {
-	project?: OverviewProject;
 	projects: OverviewProject[];
+	environments?: readonly string[];
 	workspaceEntryId: string;
+	initialFocusPath?: string;
 	readOnly?: boolean;
 }) {
 	const { t } = useTranslation();
@@ -50,166 +36,111 @@ export function Overview({
 	const [bindingOpen, setBindingOpen] = useState(false);
 	const [discardOpen, setDiscardOpen] = useState(false);
 	const [bindingVersion, setBindingVersion] = useState(0);
-	const storageAction = (
-		<Button
-			variant="outline"
-			disabled={readOnly}
-			onClick={() => {
-				if (useEnvironmentDirtyStore.getState().dirty) setDiscardOpen(true);
-				else setBindingOpen(true);
-			}}
-		>
-			{t("binding.storageProject")}
-		</Button>
+
+	const settings = useSWR(
+		workspaceEnvironmentKey(workspaceEntryId, environment),
+		() => getWorkspaceEnvironment(workspaceEntryId, environment),
+		{ keepPreviousData: true },
 	);
+
+	function openBinding() {
+		if (useEnvironmentDirtyStore.getState().dirty) setDiscardOpen(true);
+		else setBindingOpen(true);
+	}
+
+	const availableEnvironments = settings.data?.environments.length
+		? settings.data.environments
+		: (environments ?? []);
+
 	return (
-		<PageContent scroll>
-			<PageHeader
-				title={t("navigation.environmentVariables")}
-				actions={
-					<>
-						{readOnly ? (
-							<Badge variant="muted">
-								<LockKeyhole />
-								{t("projectInspector.manifestReadOnly")}
-							</Badge>
-						) : null}
-						{storageAction}
-					</>
-				}
-			/>
-			{readOnly && (
-				<Alert>
-					<Layers3 />
-					<AlertTitle>{t("workspaces.conflict.title")}</AlertTitle>
-					<AlertDescription>{t("workspaces.conflict.description")}</AlertDescription>
-				</Alert>
-			)}
-			{project ? (
-				<ProjectInspector
-					key={`${workspaceEntryId}/${project.name}/${environment}`}
-					project={project}
-					environment={environment}
-					workspaceEntryId={workspaceEntryId}
-					readOnly={readOnly}
-					bindingVersion={bindingVersion}
-					modulePicker={
-						<WorkspaceModulePicker
-							projects={projects}
-							selectedProject={project}
-							workspaceEntryId={workspaceEntryId}
-						/>
+		<div className="h-full overflow-y-auto p-4 ud-md:p-6">
+			<PageContent className="h-full min-h-0">
+				<PageHeader
+					title={t("navigation.environmentVariables")}
+					actions={
+						<>
+							{readOnly ? (
+								<Badge variant="muted">
+									<LockKeyhole />
+									{t("projectInspector.manifestReadOnly")}
+								</Badge>
+							) : null}
+							<Button variant="outline" disabled={readOnly} onClick={openBinding}>
+								{t("binding.storageProject")}
+							</Button>
+						</>
 					}
 				/>
-			) : (
-				<StatePanel
-					icon={FolderOpen}
-					title={t("projectInspector.empty")}
-					description={t("navigation.emptyWorkspace")}
-					framed
-				/>
-			)}
-			{bindingOpen && !readOnly && (
-				<InfisicalBindingDialog
-					open={bindingOpen}
-					onOpenChange={setBindingOpen}
-					workspaceEntryId={workspaceEntryId}
-					environment={environment}
-					onBound={() => setBindingVersion((version) => version + 1)}
-				/>
-			)}
-			<DiscardDialog
-				open={discardOpen && !readOnly}
-				onOpenChange={setDiscardOpen}
-				onDiscard={() => {
-					useEnvironmentDirtyStore.getState().discardAll();
-					setDiscardOpen(false);
-					setBindingOpen(true);
-				}}
-			/>
-		</PageContent>
-	);
-}
-
-type ModuleGroup = {
-	directory: string;
-	icon: typeof AppWindow;
-	items: OverviewProject[];
-};
-
-function WorkspaceModulePicker({
-	projects,
-	selectedProject,
-	workspaceEntryId,
-}: {
-	projects: OverviewProject[];
-	selectedProject: OverviewProject;
-	workspaceEntryId: string;
-}) {
-	const { t } = useTranslation();
-	const navigate = useNavigate();
-	const { search } = useLocation();
-	const groups = PROJECT_GROUPS.map(({ kind, directory, icon }) => ({
-		directory,
-		icon,
-		items: projects.filter((project) => project.kind === kind),
-	})).filter((group) => group.items.length > 0);
-	const path = selectedProject.relativeDir || selectedProject.name;
-	return (
-		<Combobox<OverviewProject>
-			items={groups}
-			value={selectedProject}
-			itemToStringLabel={(project) => `${project.name} ${project.relativeDir}`}
-			isItemEqualToValue={(project, selected) => project.name === selected.name}
-			onValueChange={(project) => {
-				if (!project || project.name === selectedProject.name) return;
-				void navigate(
-					preserveEnvironment(workspaceVariablesPath(workspaceEntryId, project.name), search),
-				);
-			}}
-		>
-			<ComboboxPrimitive.Trigger
-				render={<Button variant="outline" className="h-9 max-w-full min-w-0 justify-between" />}
-				aria-label={t("projectInspector.selectModule", { module: path })}
-				title={path}
-			>
-				<span className="max-w-[min(50vw,16rem)] truncate text-left font-mono text-xs">{path}</span>
-				<ChevronDown aria-hidden="true" className="text-muted-foreground" />
-			</ComboboxPrimitive.Trigger>
-			<ComboboxContent className="w-80">
-				<div className="border-b border-border p-2">
-					<ComboboxPrimitive.Input
-						render={<SearchInput />}
-						aria-label={t("projectInspector.searchModules")}
-						placeholder={t("projectInspector.searchModules")}
+				{readOnly && (
+					<Alert className="shrink-0">
+						<Layers3 />
+						<AlertTitle>{t("workspaces.conflict.title")}</AlertTitle>
+						<AlertDescription>{t("workspaces.conflict.description")}</AlertDescription>
+					</Alert>
+				)}
+				{settings.error ? (
+					<ErrorNotice
+						action={
+							<Button variant="outline" size="sm" onClick={() => void settings.mutate()}>
+								<RefreshCw />
+								{t("secrets.retry")}
+							</Button>
+						}
+					>
+						{message(settings.error)}
+					</ErrorNotice>
+				) : settings.isLoading && !settings.data ? (
+					<div
+						role="status"
+						aria-label={t("workspaces.loading")}
+						className="flex min-h-0 flex-1 flex-col gap-4"
+					>
+						<Skeleton className="h-20" />
+						<Skeleton className="min-h-0 flex-1" />
+					</div>
+				) : settings.data?.backend === "infisical" ? (
+					<WorkspaceSecrets
+						key={`${workspaceEntryId}:${bindingVersion}`}
+						workspaceEntryId={workspaceEntryId}
+						environment={environment}
+						environments={availableEnvironments}
+						projectId={settings.data.projectId}
+						projects={projects}
+						initialFocusPath={initialFocusPath}
+						readOnly={readOnly}
 					/>
-				</div>
-				<ComboboxPrimitive.Empty className="p-3 text-sm text-muted-foreground empty:hidden">
-					{t("projectInspector.noMatchingModules")}
-				</ComboboxPrimitive.Empty>
-				<ComboboxList viewportClassName="max-h-[min(19rem,calc(var(--available-height)-3.25rem))]">
-					{({ directory, icon: Icon, items }: ModuleGroup) => (
-						<ComboboxPrimitive.Group key={directory} items={items} className="px-1 pb-1">
-							<ComboboxPrimitive.GroupLabel className="px-2 py-1 font-mono text-xs text-muted-foreground">
-								{directory}
-							</ComboboxPrimitive.GroupLabel>
-							<ComboboxPrimitive.Collection>
-								{(project: OverviewProject) => (
-									<ComboboxItem key={project.name} value={project}>
-										<Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-										<span className="min-w-0">
-											<span className="block truncate">{project.name}</span>
-											<span className="block truncate font-mono text-xs text-muted-foreground">
-												{project.relativeDir}
-											</span>
-										</span>
-									</ComboboxItem>
-								)}
-							</ComboboxPrimitive.Collection>
-						</ComboboxPrimitive.Group>
-					)}
-				</ComboboxList>
-			</ComboboxContent>
-		</Combobox>
+				) : (
+					<StatePanel
+						framed
+						icon={KeyRound}
+						title={t("secrets.unavailableTitle")}
+						description={t("secrets.unavailableDescription")}
+					>
+						{!readOnly && <Button onClick={openBinding}>{t("binding.storageProject")}</Button>}
+					</StatePanel>
+				)}
+				{bindingOpen && !readOnly && (
+					<InfisicalBindingDialog
+						open={bindingOpen}
+						onOpenChange={setBindingOpen}
+						workspaceEntryId={workspaceEntryId}
+						environment={environment}
+						onBound={() => {
+							setBindingVersion((version) => version + 1);
+							void settings.mutate();
+						}}
+					/>
+				)}
+				<DiscardDialog
+					open={discardOpen && !readOnly}
+					onOpenChange={setDiscardOpen}
+					onDiscard={() => {
+						useEnvironmentDirtyStore.getState().discardAll();
+						setDiscardOpen(false);
+						setBindingOpen(true);
+					}}
+				/>
+			</PageContent>
+		</div>
 	);
 }
