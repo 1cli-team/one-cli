@@ -6,7 +6,7 @@ import (
 	"context"
 	"slices"
 
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/backend"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/environment"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins"
 	remote "github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical/internal/remote"
@@ -17,15 +17,10 @@ import (
 type Plugin struct{}
 
 func New() *Plugin         { return &Plugin{} }
-func (*Plugin) ID() string { return backend.EnvInfisical }
+func (*Plugin) ID() string { return workspace.EnvBackendInfisical }
 
 func (p *Plugin) Contributions() plugins.Contributions {
 	return plugins.Contributions{
-		Backends: []backend.BackendSpec{{
-			ID: backend.BackendID{Domain: backend.DomainEnv, Name: p.ID()},
-			Capabilities: []backend.Capability{backend.CapabilityEnvGet, backend.CapabilityEnvSet,
-				backend.CapabilityEnvDelete, backend.CapabilityEnvList, backend.CapabilityEnvInject, backend.CapabilityScaffold},
-		}},
 		Environments: []environment.Backend{p},
 		Loaders:      []secrets.Loader{remote.Loader()},
 		Global:       p,

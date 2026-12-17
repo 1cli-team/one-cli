@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/execution"
-	catalog "github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/backend"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
@@ -22,7 +21,6 @@ type GetInput struct {
 func (s *Service) Get(ctx context.Context, input GetInput) (*GetResult, error) {
 	resolution, err := s.resolve(resolveInput{
 		Scope: input.Scope, Requested: input.Environment,
-		Capability: catalog.CapabilityEnvGet, Verb: "get",
 	})
 	if err != nil {
 		return nil, err
@@ -52,7 +50,6 @@ type ListInput struct {
 func (s *Service) List(ctx context.Context, input ListInput) (*ListResult, error) {
 	resolution, err := s.resolve(resolveInput{
 		Scope: input.Scope, Requested: input.Environment,
-		Capability: catalog.CapabilityEnvList, Verb: "list",
 	})
 	if err != nil {
 		return nil, err
@@ -93,7 +90,6 @@ type SetPlan struct {
 func (s *Service) PlanSet(input PlanSetInput) (SetPlan, error) {
 	resolved, err := s.resolve(resolveInput{
 		Scope: input.Scope, Requested: input.Environment, AllowUnknown: true,
-		Capability: catalog.CapabilityEnvSet, Verb: "set",
 	})
 	if err != nil {
 		return SetPlan{}, err
@@ -199,7 +195,6 @@ type DeleteInput struct {
 func (s *Service) Delete(ctx context.Context, input DeleteInput) (*DeleteResult, error) {
 	resolution, err := s.resolve(resolveInput{
 		Scope: input.Scope, Requested: input.Environment,
-		Capability: catalog.CapabilityEnvDelete, Verb: "delete",
 	})
 	if err != nil {
 		return nil, err

@@ -1,15 +1,11 @@
 package execution
 
-import (
-	"context"
-
-	catalog "github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/backend"
-)
+import "context"
 
 type ScopePatch struct {
 	WorkspaceRoot string
 	Environment   string
-	Backend       catalog.BackendID
+	Backend       string
 }
 
 // Scope is immutable command state. Derive copies its fields while retaining
@@ -19,7 +15,7 @@ type Scope struct {
 	workingDirectory string
 	workspaceRoot    string
 	environment      string
-	backend          catalog.BackendID
+	backend          string
 }
 
 func NewScope(ctx context.Context, workingDirectory string) Scope {
@@ -37,7 +33,7 @@ func (s Scope) Derive(patch ScopePatch) Scope {
 	if patch.Environment != "" {
 		child.environment = patch.Environment
 	}
-	if patch.Backend.String() != "" {
+	if patch.Backend != "" {
 		child.backend = patch.Backend
 	}
 	return child
@@ -49,10 +45,10 @@ func (s Scope) Context() context.Context {
 	}
 	return s.ctx
 }
-func (s Scope) WorkingDirectory() string   { return s.workingDirectory }
-func (s Scope) WorkspaceRoot() string      { return s.workspaceRoot }
-func (s Scope) Environment() string        { return s.environment }
-func (s Scope) Backend() catalog.BackendID { return s.backend }
+func (s Scope) WorkingDirectory() string { return s.workingDirectory }
+func (s Scope) WorkspaceRoot() string    { return s.workspaceRoot }
+func (s Scope) Environment() string      { return s.environment }
+func (s Scope) Backend() string          { return s.backend }
 
 type executionScopeContextKey struct{}
 

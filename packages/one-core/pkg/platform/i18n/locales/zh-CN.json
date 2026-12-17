@@ -332,8 +332,6 @@
   "env.set_plan_required": "需要环境变量写入计划",
   "env.dashboard_environment_required": "这个环境尚未配置。请先选择工作区已有的环境。",
   "env.backend_unknown": "无法使用环境变量来源 %q。当前支持 Infisical。",
-  "env.catalog_required": "需要环境变量服务目录",
-  "env.operation_unsupported": "%s 后端不支持 `one env %s`。",
   "gowork.module_missing": "工作区成员 %s 缺少 go.mod（模块可能已移动或删除）",
   "gowork.directive_missing": "%s/go.mod 缺少 module 声明",
   "gowork.member_duplicate": "go.work 成员 %s 重复",

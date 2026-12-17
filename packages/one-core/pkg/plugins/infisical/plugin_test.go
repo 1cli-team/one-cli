@@ -147,7 +147,7 @@ func TestRegistryWithoutInfisical(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(registry.Catalog.All()) != 0 || registry.Loaders.Find("infisical") != nil || registry.Global != nil {
+	if len(registry.Environments.Backends()) != 0 || registry.Loaders.Find("infisical") != nil || registry.Global != nil {
 		t.Fatal("plugin leaked into empty registry")
 	}
 	if _, err := plugins.New(infisical.New(), infisical.New()); err == nil {

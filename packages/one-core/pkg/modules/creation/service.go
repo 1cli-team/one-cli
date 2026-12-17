@@ -7,9 +7,9 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
-	catalog "github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/backend"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/hooks"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/miseconfig"
@@ -21,10 +21,10 @@ import (
 )
 
 type Service struct {
-	catalog  *catalog.Catalog
-	Runtime  runtimeport.Provider
-	Skills   SkillInstaller
-	observer WorkspaceObserver
+	envBackends []string
+	Runtime     runtimeport.Provider
+	Skills      SkillInstaller
+	observer    WorkspaceObserver
 }
 
 type SkillInstaller interface {
@@ -36,23 +36,21 @@ type SkillInstaller interface {
 type WorkspaceObserver func(context.Context, string, string) error
 
 func NewService(
-	backendCatalog *catalog.Catalog,
 	observer WorkspaceObserver,
+	envBackends ...string,
 ) (*Service, error) {
 	if observer == nil {
 		return nil, errors.New(i18n.T("creation.workspace_observer_required"))
 	}
-	return &Service{catalog: backendCatalog, observer: observer}, nil
+	return &Service{envBackends: slices.Clone(envBackends), observer: observer}, nil
 }
 
-// EnvironmentBackend returns the first installed backend that supports workspace scaffolding.
+// EnvironmentBackend returns the default installed environment plugin ID, if any.
 func (s *Service) EnvironmentBackend() string {
-	for _, backend := range s.catalog.All() {
-		if backend.ID.Domain == catalog.DomainEnv && backend.Has(catalog.CapabilityScaffold) {
-			return backend.ID.Name
-		}
+	if len(s.envBackends) == 0 {
+		return ""
 	}
-	return ""
+	return s.envBackends[0]
 }
 
 type WorkspaceInput struct {
@@ -121,7 +119,7 @@ func (s *Service) CreateWorkspace(ctx context.Context, input WorkspaceInput) (Wo
 	if result.EnvBackend == "" {
 		result.EnvBackend = s.EnvironmentBackend()
 	}
-	if _, ok := s.catalog.Lookup(catalog.DomainEnv, result.EnvBackend); result.EnvBackend != "" && !ok {
+	if result.EnvBackend != "" && !slices.Contains(s.envBackends, result.EnvBackend) {
 		return result, cliErrors.New(
 			cliErrors.BACKEND_ID_UNKNOWN,
 			i18n.Tf("env.provider_invalid", result.EnvBackend),

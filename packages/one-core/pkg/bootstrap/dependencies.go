@@ -6,7 +6,6 @@ import (
 	miseruntime "github.com/torchstellar-team/one-cli/packages/one-core/internal/adapters/runtime/mise"
 	workspaceregistrylocal "github.com/torchstellar-team/one-cli/packages/one-core/internal/adapters/workspaceregistry/local"
 	workspaceapp "github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/workspace"
-	catalog "github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/backend"
 	creationmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/creation"
 	environmentmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/environment"
 	skillsmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/skills"
@@ -16,12 +15,11 @@ import (
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/secrets"
 )
 
-// dependencies is the process composition graph. Transports receive
+// Dependencies is the process composition graph. Transports receive
 // application services, cohesive feature modules, or narrow real ports;
 // vertical modules may compose their built-in adapters internally.
 type Dependencies struct {
 	Runtime      runtimeport.Provider
-	Catalog      *catalog.Catalog
 	Creation     *creationmodule.Service
 	Environments *environmentmodule.Service
 	Loaders      *secrets.Registry
@@ -36,14 +34,12 @@ func ComposePlugins(installed ...plugins.Plugin) (Dependencies, error) {
 	if err != nil {
 		return Dependencies{}, err
 	}
-	backendCatalog, environments := pluginRegistry.Catalog, pluginRegistry.Environments
+	environments := pluginRegistry.Environments
 	registry := mustWorkspaceRegistryService()
-	creation := mustCreationService(backendCatalog, registry)
+	creation := mustCreationService(registry, environments.Backends())
 
 	return Dependencies{
-		Runtime: miseruntime.Provider{},
-		Catalog: backendCatalog,
-
+		Runtime:      miseruntime.Provider{},
 		Creation:     creation,
 		Environments: environments,
 		Loaders:      pluginRegistry.Loaders,
@@ -68,14 +64,14 @@ func mustWorkspaceRegistryService() *workspaceapp.RegistryService {
 }
 
 func mustCreationService(
-	backendCatalog *catalog.Catalog,
 	registry *workspaceapp.RegistryService,
+	envBackends []string,
 ) *creationmodule.Service {
 	observe := creationmodule.WorkspaceObserver(func(ctx context.Context, root, source string) error {
 		_, err := registry.Observe(ctx, root, source)
 		return err
 	})
-	service, err := creationmodule.NewService(backendCatalog, observe)
+	service, err := creationmodule.NewService(observe, envBackends...)
 	if err != nil {
 		panic(err)
 	}

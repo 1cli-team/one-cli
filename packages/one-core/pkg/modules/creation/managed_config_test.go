@@ -7,17 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	catalog "github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/backend"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/template"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
 )
 
 func TestCreateWorkspaceAndAddProjectPreserveUserConfigs(t *testing.T) {
-	backendCatalog, err := catalog.New()
-	if err != nil {
-		t.Fatal(err)
-	}
-	svc, err := NewService(backendCatalog, func(context.Context, string, string) error { return nil })
+	svc, err := NewService(func(context.Context, string, string) error { return nil })
 	if err != nil {
 		t.Fatal(err)
 	}

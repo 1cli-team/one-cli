@@ -332,8 +332,6 @@
   "env.set_plan_required": "environment set plan is required",
   "env.dashboard_environment_required": "This environment has not been configured. Select an existing workspace environment first.",
   "env.backend_unknown": "Cannot use environment variable source %q. Infisical is currently supported.",
-  "env.catalog_required": "modules: environment catalog is required",
-  "env.operation_unsupported": "The %s source does not support one env %s.",
   "gowork.module_missing": "missing go.mod in workspace member %s (module moved or removed)",
   "gowork.directive_missing": "%s/go.mod has no module directive",
   "gowork.member_duplicate": "duplicate go.work member %s",

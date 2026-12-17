@@ -8,13 +8,11 @@ import (
 	"net/http"
 
 	workspaceapp "github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/workspace"
-	catalog "github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/backend"
 	creationmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/creation"
 	environmentmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/environment"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical"
 	authentication "github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical/authentication"
 )
@@ -28,16 +26,12 @@ type MuxOpts struct {
 	// WorkspaceRoot identifies the launch workspace in registry listings.
 	// Scoped handlers receive the root resolved from each request's entry ID.
 	WorkspaceRoot string
-	// Catalog is the backend descriptor source for this application. Nil uses
-	// the immutable built-in catalog for compatibility with existing callers.
-	Catalog *catalog.Catalog
 	// CreationService reuses the CLI template-to-project workflow.
 	CreationService *creationmodule.Service
 	// EnvironmentService powers Infisical secret operations through the same
 	// workspace/session/path resolution used by the CLI.
 	EnvironmentService *environmentmodule.Service
-	// WorkspaceService owns read-only manifest projections. It has no repository-publication capability. Nil is
-	// filled from Catalog for compatibility with direct BuildMux tests.
+	// WorkspaceService owns read-only manifest projections. It has no repository-publication capability.
 	WorkspaceService *workspaceapp.Service
 	// RegistryService owns the persisted machine-local Workspace index. It is
 	// optional for compatibility with older embedders; when absent,
@@ -53,18 +47,11 @@ func buildMux(opts MuxOpts) http.Handler {
 	if opts.SharedCredentials == nil {
 		opts.SharedCredentials = authentication.NewSharedCredentialsService()
 	}
-	if opts.Catalog == nil {
-		registry, err := plugins.New(infisical.New())
-		if err != nil {
-			panic(err)
-		}
-		opts.Catalog = registry.Catalog
-	}
 	if opts.WorkspaceService == nil {
 		opts.WorkspaceService = workspaceapp.NewService()
 	}
 	if opts.EnvironmentService == nil {
-		service, err := environmentmodule.NewService(opts.Catalog, infisical.New())
+		service, err := environmentmodule.NewService(infisical.New())
 		if err != nil {
 			panic(err)
 		}
@@ -78,7 +65,7 @@ func buildMux(opts MuxOpts) http.Handler {
 			_, err := opts.RegistryService.Observe(ctx, root, source)
 			return err
 		}
-		service, err := creationmodule.NewService(opts.Catalog, observe)
+		service, err := creationmodule.NewService(observe, opts.EnvironmentService.Backends()...)
 		if err != nil {
 			panic(err)
 		}

@@ -1,12 +1,7 @@
 package workspace
 
-import (
-	catalog "github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/backend"
-)
-
-// Compatibility aliases for existing workspace callers.
 const (
-	EnvBackendInfisical = catalog.EnvInfisical
+	EnvBackendInfisical = "infisical"
 )
 
 // EnvBackend returns infisical when the workspace has an env binding, otherwise empty.
