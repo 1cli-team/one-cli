@@ -13,8 +13,8 @@ export function readJson<T>(path: string): T {
   return JSON.parse(readFileSync(path, "utf8")) as T;
 }
 
-export function writeJson(path: string, value: unknown, options: { mode?: number } = {}) {
-  writeFileSync(path, JSON.stringify(value, null, 2) + "\n", options);
+export function writeJson(path: string, value: unknown) {
+  writeFileSync(path, JSON.stringify(value, null, 2) + "\n");
 }
 
 // Only for synchronous, disposable work. Release recovery directories are

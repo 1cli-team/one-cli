@@ -17,11 +17,9 @@ type PageMetadataInput = {
 	path: string;
 	locale?: Locale;
 	alternates?: Record<string, string>;
-	type?: "website" | "article";
-	images?: string[];
 };
 
-export function absoluteUrl(path = "/") {
+function absoluteUrl(path = "/") {
 	return new URL(path, siteUrl).toString();
 }
 
@@ -31,8 +29,6 @@ export function createPageMetadata({
 	path,
 	locale,
 	alternates,
-	type = "website",
-	images,
 }: PageMetadataInput): Metadata {
 	return {
 		title,
@@ -42,20 +38,18 @@ export function createPageMetadata({
 			languages: alternates,
 		},
 		openGraph: {
-			type,
+			type: "website",
 			title,
 			description,
 			url: absoluteUrl(path),
 			siteName,
 			locale: locale ? openGraphLocale(locale) : undefined,
 			alternateLocale: locale ? openGraphAlternateLocales(locale) : undefined,
-			images,
 		},
 		twitter: {
-			card: images && images.length > 0 ? "summary_large_image" : "summary",
+			card: "summary",
 			title,
 			description,
-			images,
 		},
 		other: locale
 			? {

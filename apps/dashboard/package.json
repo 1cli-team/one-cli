@@ -13,7 +13,6 @@
     "format:fix": "oxfmt --write .",
     "check": "pnpm run typecheck && pnpm run lint && pnpm run format && node --test scripts/template-locales.test.mjs",
     "check:fix": "pnpm run lint:fix && pnpm run format:fix",
-    "build:web": "tsc -b && vite build",
     "typecheck": "tsc -b --pretty false"
   },
   "dependencies": {

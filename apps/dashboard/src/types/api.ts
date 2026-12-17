@@ -32,21 +32,8 @@ export interface HttpError {
 
 // ──────────────────────────── workspace overview ────────────────────────
 //
-// Mirrors workspace.Overview in internal/core/workspace/overview.go.
+// Mirrors workspace.Overview in packages/one-core/pkg/core/workspace/overview.go.
 // Returned by registry-scoped Workspace overview routes.
-
-export type OverviewIssueDomain = "env";
-export type OverviewIssueSeverity = "missing";
-export type OverviewIssueReason = "backend" | "profile";
-
-export interface OverviewIssue {
-	domain: OverviewIssueDomain;
-	severity: OverviewIssueSeverity;
-	message: string;
-	reason?: OverviewIssueReason;
-	backend?: string;
-	profile?: string;
-}
 
 export type OverviewProjectKind = "app" | "service" | "package";
 
@@ -55,8 +42,6 @@ export interface OverviewProject {
 	relativeDir: string;
 	kind: OverviewProjectKind;
 	toolchain?: string;
-	domains?: Partial<Record<OverviewIssueDomain, string>>;
-	issues?: OverviewIssue[];
 }
 
 export interface OverviewWorkspaceSummary {
@@ -65,7 +50,6 @@ export interface OverviewWorkspaceSummary {
 	manifestVersion: number;
 	defaultEnvironment?: string;
 	environments?: string[];
-	domains?: Partial<Record<OverviewIssueDomain, string>>;
 }
 
 export interface Overview {
@@ -75,7 +59,6 @@ export interface Overview {
 	environment?: string;
 	workspace?: OverviewWorkspaceSummary;
 	projects?: OverviewProject[];
-	issues?: OverviewIssue[];
 }
 
 // ───────────────────────── workspace registry ──────────────────────────
@@ -109,7 +92,6 @@ export interface WorkspacesResponse {
 export interface ProjectEnvironmentSettings {
 	backend?: string;
 	path?: string;
-	inherits: boolean;
 }
 
 export interface ProjectSettings {

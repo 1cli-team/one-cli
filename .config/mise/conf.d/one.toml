@@ -98,11 +98,6 @@ dir = 'apps/dashboard'
 run = 'pnpm run build'
 raw_args = true
 
-[tasks.'dashboard:build:web']
-dir = 'apps/dashboard'
-run = 'pnpm run build:web'
-raw_args = true
-
 [tasks.'dashboard:check']
 dir = 'apps/dashboard'
 run = 'pnpm run check'

@@ -189,7 +189,7 @@ const homeCopy = {
 					href: "#installation",
 					cta: "安装 One CLI",
 					sample: "one serve",
-					output: ["打开 本机浏览器 Dashboard", "管理工作区、模块与共享凭据", "按环境管理模块变量"],
+					output: ["打开本机浏览器 Dashboard", "管理工作区、模块与共享凭据", "按环境管理模块变量"],
 				},
 				{
 					command: "one help",
@@ -402,7 +402,7 @@ const homeCopy = {
 					],
 					href: agentSkillUrl,
 					cta: "View the AI skill",
-					secondaryCta: "Read the template guide",
+					secondaryCta: "Browse template source",
 					secondaryHref: "templates",
 					sample: "one create",
 					output: [
@@ -776,7 +776,7 @@ function HomeNav({ lang, text }: { lang: Locale; text: HomeText }) {
 					<BrandMark />
 				</Link>
 				<div className="flex items-center justify-end gap-2">
-					<LanguageSwitcher lang={lang} variant="dark" />
+					<LanguageSwitcher lang={lang} />
 					<a
 						href="https://github.com/1cli-team/one-cli"
 						target="_blank"
@@ -913,7 +913,7 @@ function WorkflowSection({ text }: { text: HomeText }) {
 												href={item.href}
 												target="_blank"
 												rel="noreferrer"
-												className="no-style inline-flex h-10 w-fit min-w-[136px] items-center justify-center gap-2 whitespace-nowrap rounded-md bg-[#ea580c] px-4 text-sm font-semibold text-white transition hover:bg-[#c2410c]"
+												className="inline-flex h-10 w-fit min-w-[136px] items-center justify-center gap-2 whitespace-nowrap rounded-md bg-[#ea580c] px-4 text-sm font-semibold text-white transition hover:bg-[#c2410c]"
 											>
 												<span className="relative z-10">{item.cta}</span>
 												<ArrowRight className="relative z-10 size-4" />
@@ -921,7 +921,7 @@ function WorkflowSection({ text }: { text: HomeText }) {
 										) : (
 											<Link
 												href={item.href}
-												className="no-style inline-flex h-10 w-fit min-w-[136px] items-center justify-center gap-2 whitespace-nowrap rounded-md bg-[#ea580c] px-4 text-sm font-semibold text-white transition hover:bg-[#c2410c]"
+												className="inline-flex h-10 w-fit min-w-[136px] items-center justify-center gap-2 whitespace-nowrap rounded-md bg-[#ea580c] px-4 text-sm font-semibold text-white transition hover:bg-[#c2410c]"
 											>
 												<span className="relative z-10">{item.cta}</span>
 												<ArrowRight className="relative z-10 size-4" />
@@ -932,7 +932,7 @@ function WorkflowSection({ text }: { text: HomeText }) {
 												href={templatesUrl}
 												target="_blank"
 												rel="noreferrer"
-												className="no-style inline-flex h-10 w-fit items-center justify-center gap-2 whitespace-nowrap rounded-md border border-white/10 px-4 text-sm font-semibold text-stone-100 transition hover:border-orange-500/60 hover:bg-white/5"
+												className="inline-flex h-10 w-fit items-center justify-center gap-2 whitespace-nowrap rounded-md border border-white/10 px-4 text-sm font-semibold text-stone-100 transition hover:border-orange-500/60 hover:bg-white/5"
 											>
 												<span>{item.secondaryCta}</span>
 												<ArrowRight className="size-4" />
@@ -1382,7 +1382,7 @@ function CodePanel({
 	);
 }
 
-export function localizedHomePath(lang: Locale) {
+function localizedHomePath(lang: Locale) {
 	return `/${lang}/`;
 }
 

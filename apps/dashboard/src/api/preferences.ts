@@ -6,7 +6,7 @@ import { http } from "@/lib/http";
 
 export type StoredLocale = "auto" | "zh-CN" | "en-US";
 
-export interface PreferencesPayload {
+interface PreferencesPayload {
 	schema: string;
 	stored_locale: StoredLocale;
 	resolved: "zh-CN" | "en-US";

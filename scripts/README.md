@@ -15,9 +15,9 @@ scripts/
 └── release-rules.mts               # Pure release validation / 纯发布规则
 ```
 
-Keep entrypoint paths and exported compatibility APIs stable. Importing an entrypoint does not run it. Follow the named stages in `release/build.mts` and `release/publish.mts` when changing a workflow; add helpers where their behavior belongs, rather than collecting business logic in a generic utility module.
+Keep entrypoint paths stable. Importing an entrypoint does not run it. Follow the named stages in `release/build.mts` and `release/publish.mts` when changing a workflow; add helpers where their behavior belongs, rather than collecting business logic in a generic utility module.
 
-保留原有入口路径和兼容导出，导入入口模块不会执行流程。修改流程时，从 `release/build.mts` 和 `release/publish.mts` 中有明确名称的阶段入手，按职责放置辅助函数，避免把业务逻辑集中堆进通用工具模块。
+保留原有入口路径，导入入口模块不会执行流程。修改流程时，从 `release/build.mts` 和 `release/publish.mts` 中有明确名称的阶段入手，按职责放置辅助函数，避免把业务逻辑集中堆进通用工具模块。
 
 ## Run / 运行
 

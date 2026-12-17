@@ -11,15 +11,11 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 tmp
-.astro/
 
 # Go
 bin/
 go-dist/
 *.out
-
-# seo-cli local state
-.seo/
 
 # Templates and skills embedded by Go; generated with mise run sync-bundled.
 # The Dashboard bundle is built into services/dashboard/dist.
@@ -30,22 +26,11 @@ packages/one-core/internal/resources/bundled/_skills/
 # go-task
 .task/
 
-# npm postinstall download landing zone
-bin-go/
-
 # Claude Code local worktrees / per-session state
 .claude/
 
-# SEO agent local state and generated artifacts
+# Local secrets
 .secrets/
-.seo/config.json
-.seo/cache/
-.seo/blog-drafts/
-.seo/skills/
-.seo/patches/
-
-# mise task artifacts
-.cache/mise-task-artifacts/
 
 # Local template development; generated projects resolve their own workspace lock.
 /packages/templates/**/pnpm-lock.yaml

@@ -1,6 +1,5 @@
-// api/workspace.ts exposes Manifest projections, env Backend workflows, and
-// single-account environment configuration. Reviewed Manifest publication lives
-// in api/manifest.ts; remote secret operations live in api/secrets.ts.
+// api/workspace.ts exposes Manifest projections, environment binding, and
+// workspace-scoped settings. Remote secret operations live in api/secrets.ts.
 
 import { workspaceBasePath } from "@/api/workspaces";
 import http from "@/lib/http";
@@ -32,7 +31,7 @@ export async function getWorkspaceEnvironment(
 	return http.get<WorkspaceEnvironmentSettings>(workspaceEnvironmentKey(entryId, environment));
 }
 
-export interface WorkspaceBinding {
+interface WorkspaceBinding {
 	project_id: string;
 	project_name?: string;
 	created: boolean;

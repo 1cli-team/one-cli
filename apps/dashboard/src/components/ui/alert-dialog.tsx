@@ -29,30 +29,20 @@ function AlertDialogOverlay({ className, ...props }: AlertDialogPrimitive.Backdr
 	);
 }
 
-function AlertDialogContent({
-	className,
-	contentClassName,
-	children,
-	size = "default",
-	...props
-}: AlertDialogPrimitive.Popup.Props & {
-	size?: "default" | "sm" | "wide";
-	contentClassName?: string;
-}) {
+function AlertDialogContent({ className, children, ...props }: AlertDialogPrimitive.Popup.Props) {
 	return (
 		<AlertDialogPortal>
 			<AlertDialogOverlay />
 			<AlertDialogPrimitive.Popup
 				data-slot="alert-dialog-content"
-				data-size={size}
 				className={cn(
-					"group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-lg border border-border bg-card shadow-lg duration-200 outline-none data-[size=sm]:max-w-xs data-[closed]:animate-out data-[closed]:fade-out-0 data-[closed]:zoom-out-95 data-[open]:animate-in data-[open]:fade-in-0 data-[open]:zoom-in-95 data-[size=default]:ud-sm:max-w-[26.25rem] data-[size=wide]:ud-sm:max-w-[min(calc(100vw-4rem),67.5rem)]",
+					"group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-lg border border-border bg-card shadow-lg duration-200 outline-none data-[closed]:animate-out data-[closed]:fade-out-0 data-[closed]:zoom-out-95 data-[open]:animate-in data-[open]:fade-in-0 data-[open]:zoom-in-95 ud-sm:max-w-[26.25rem]",
 					className,
 				)}
 				{...props}
 			>
 				<ScrollArea className="max-h-[var(--dialog-content-height,calc(100dvh-4rem))]">
-					<div className={cn("grid min-w-0 gap-5 p-6", contentClassName)}>{children}</div>
+					<div className="grid min-w-0 gap-5 p-6">{children}</div>
 				</ScrollArea>
 			</AlertDialogPrimitive.Popup>
 		</AlertDialogPortal>
@@ -64,7 +54,7 @@ function AlertDialogHeader({ className, ...props }: React.ComponentProps<"div">)
 		<div
 			data-slot="alert-dialog-header"
 			className={cn(
-				"grid grid-rows-[auto_1fr] place-items-center gap-1.5 text-center has-data-[slot=alert-dialog-media]:grid-rows-[auto_auto_1fr] has-data-[slot=alert-dialog-media]:gap-x-6 sm:group-data-[size=default]/alert-dialog-content:place-items-start sm:group-data-[size=default]/alert-dialog-content:text-left sm:group-data-[size=default]/alert-dialog-content:has-data-[slot=alert-dialog-media]:grid-rows-[auto_1fr] sm:group-data-[size=wide]/alert-dialog-content:place-items-start sm:group-data-[size=wide]/alert-dialog-content:text-left sm:group-data-[size=wide]/alert-dialog-content:has-data-[slot=alert-dialog-media]:grid-rows-[auto_1fr]",
+				"grid grid-rows-[auto_1fr] place-items-center gap-1.5 text-center has-data-[slot=alert-dialog-media]:grid-rows-[auto_auto_1fr] has-data-[slot=alert-dialog-media]:gap-x-6 sm:place-items-start sm:text-left sm:has-data-[slot=alert-dialog-media]:grid-rows-[auto_1fr]",
 				className,
 			)}
 			{...props}
@@ -76,10 +66,7 @@ function AlertDialogFooter({ className, ...props }: React.ComponentProps<"div">)
 	return (
 		<div
 			data-slot="alert-dialog-footer"
-			className={cn(
-				"flex flex-col-reverse gap-2 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end",
-				className,
-			)}
+			className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)}
 			{...props}
 		/>
 	);
@@ -110,7 +97,7 @@ function AlertDialogMedia({ className, ...props }: React.ComponentProps<"div">) 
 		<div
 			data-slot="alert-dialog-media"
 			className={cn(
-				"mb-2 inline-flex size-16 items-center justify-center rounded-md bg-muted sm:group-data-[size=default]/alert-dialog-content:row-span-2 *:[svg:not([class*='size-'])]:size-8",
+				"mb-2 inline-flex size-16 items-center justify-center rounded-md bg-muted sm:row-span-2 *:[svg:not([class*='size-'])]:size-8",
 				className,
 			)}
 			{...props}

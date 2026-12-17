@@ -18,7 +18,7 @@ run = "pnpm install --frozen-lockfile"
 description = "Build the browser Dashboard"
 depends = ["install-deps"]
 dir = "apps/dashboard"
-run = "pnpm run build:web"
+run = "pnpm run build"
 sources = ["src/**/*", "index.html", "package.json", "vite.config.ts", "tsconfig*.json", "../../package.json", "../../pnpm-lock.yaml", "../../pnpm-workspace.yaml"]
 outputs = ["../../services/dashboard/dist/index.html", "../../services/dashboard/dist/assets"]
 
@@ -59,12 +59,6 @@ run = "task verify-node-workspace"
 
 [tasks."check:go"]
 depends = ["cli:check", "one-core:check", "dashboard-api:check"]
-
-[tasks."check:dashboard-ui"]
-depends = ["dashboard:check"]
-
-[tasks."check:website"]
-depends = ["website:check"]
 
 [tasks."check:static"]
 description = "Check agent guidance, website, Go and React"

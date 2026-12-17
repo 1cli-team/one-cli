@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 
-export type ShellArgument = string | number | readonly (string | number)[];
+type ShellArgument = string | number | readonly (string | number)[];
 type ShellOptions = {
   cwd?: string;
   env?: NodeJS.ProcessEnv;
@@ -15,7 +15,7 @@ type CommandResult = {
   ok: boolean;
 };
 
-export class CommandError extends Error {
+class CommandError extends Error {
   readonly result: CommandResult;
 
   constructor(result: CommandResult) {

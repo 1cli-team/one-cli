@@ -139,7 +139,7 @@ const WorkspaceRegistryError: React.FC<{ onRetry(): void }> = ({ onRetry }) => {
 				{t("workspaces.retry")}
 			</Button>
 			<Button render={<EnvironmentLink to="/settings" />} nativeButton={false}>
-				{t("workspaces.openProfiles")}
+				{t("workspaces.openSettings")}
 			</Button>
 		</StatePanel>
 	);

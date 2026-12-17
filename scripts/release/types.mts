@@ -1,6 +1,4 @@
-import type { Plan, Release, RemoteAsset, Tag } from "../release-rules.mts";
-
-export type GitHubRelease = Omit<Release, "assets"> & { id: number; assets: RemoteAsset[] };
+import type { Plan, Release, Tag } from "../release-rules.mts";
 
 export type State = { master: string; tags: Tag[]; releases: Release[] };
 export type Build = {

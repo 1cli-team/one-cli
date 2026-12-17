@@ -14,8 +14,6 @@ interface ErrorBoundaryState {
 
 interface ErrorBoundaryProps {
 	children: React.ReactNode;
-	fallback?: React.ComponentType<{ error?: Error; resetError: () => void }>;
-	onError?: (error: Error, errorInfo: React.ErrorInfo) => void;
 }
 
 class ErrorBoundaryClass extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
@@ -35,10 +33,6 @@ class ErrorBoundaryClass extends React.Component<ErrorBoundaryProps, ErrorBounda
 	}
 
 	componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-		// 调用自定义错误处理
-		this.props.onError?.(error, errorInfo);
-
-		// 开发环境下打印详细错误信息
 		console.group("🚨 ErrorBoundary caught an error");
 		console.error("Error:", error);
 		console.error("Component Stack:", errorInfo.componentStack);
@@ -51,13 +45,6 @@ class ErrorBoundaryClass extends React.Component<ErrorBoundaryProps, ErrorBounda
 
 	render() {
 		if (this.state.hasError) {
-			// 如果提供了自定义 fallback 组件
-			if (this.props.fallback) {
-				const FallbackComponent = this.props.fallback;
-				return <FallbackComponent error={this.state.error} resetError={this.handleReset} />;
-			}
-
-			// 默认错误 UI
 			return (
 				<DefaultErrorFallback
 					error={this.state.error}
@@ -137,6 +124,6 @@ const DefaultErrorFallback: React.FC<{
 	);
 };
 
-export const ErrorBoundary: React.FC<ErrorBoundaryProps> = ({ children, ...props }) => {
-	return <ErrorBoundaryClass {...props}>{children}</ErrorBoundaryClass>;
+export const ErrorBoundary: React.FC<ErrorBoundaryProps> = ({ children }) => {
+	return <ErrorBoundaryClass>{children}</ErrorBoundaryClass>;
 };

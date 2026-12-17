@@ -81,7 +81,7 @@ function uploadCliAssets(root: string, build: Build) {
         `草稿附件 ${name} 未上传完成，请检查后重试。`,
       );
     const directory = mkdtempSync(join(dirname(build.source), "existing-"));
-    downloadReleaseAssets(p.tag, [name], directory, { live: true });
+    downloadReleaseAssets(p.tag, [name], directory);
     if (sha256File(join(directory, name)) !== build.hashes[name])
       fail(
         `Draft asset changed: ${name}; use the original build record.`,
@@ -103,7 +103,7 @@ function verifyUploadedAssets(root: string, build: Build) {
     true,
   );
   const directory = mkdtempSync(join(dirname(build.source), "download-"));
-  downloadReleaseAssets(p.tag, assets, directory, { live: true });
+  downloadReleaseAssets(p.tag, assets, directory);
   for (const name of assets) {
     if (sha256File(join(directory, name)) !== build.hashes[name])
       fail(

@@ -4,16 +4,11 @@ import { fail } from "./output.mts";
 import { repositoryRoot } from "./repository.mts";
 import { $, shell } from "./shell.mts";
 
-type ApiOptions = { fields?: string[]; optional?: boolean };
-
-export function githubApi<T>(path: string, options: ApiOptions & { optional: true }): T | undefined;
-export function githubApi<T>(path: string, options?: ApiOptions & { optional?: false }): T;
-export function githubApi<T>(path: string, { fields = [], optional = false }: ApiOptions = {}) {
+export function githubApi<T>(path: string): T {
   const result = shell({
     cwd: repositoryRoot,
     nothrow: true,
-  })`gh api ${`repos/${repository}/${path}`} ${fields}`;
-  if (optional && !result.ok && /\(HTTP 404\)/.test(result.stderr)) return undefined;
+  })`gh api ${`repos/${repository}/${path}`}`;
   if (!result.ok) fail(result.stderr || "GitHub API failed", "GitHub API 请求失败");
   return JSON.parse(result.stdout) as T;
 }
@@ -25,16 +20,11 @@ export function listGitHubReleases<T>(): T[] {
   return lines ? lines.split("\n").map((line) => JSON.parse(line) as T) : [];
 }
 
-export function downloadReleaseAssets(
-  tag: string,
-  names: string[],
-  directory: string,
-  { live = false } = {},
-) {
+export function downloadReleaseAssets(tag: string, names: string[], directory: string) {
   mkdirSync(directory, { recursive: true });
   const patterns = names.flatMap((name) => ["--pattern", name]);
   shell({
     cwd: repositoryRoot,
-    stdio: live ? "inherit" : "pipe",
+    stdio: "inherit",
   })`gh release download ${tag} --repo ${repository} --dir ${directory} ${patterns}`;
 }
