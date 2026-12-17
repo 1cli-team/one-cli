@@ -40,7 +40,6 @@ type runFlags struct {
 	runtime      string
 	provider     runtimeport.Provider
 	dryRun       bool
-	outputFormat string
 }
 
 func newRunCmd(loaders *secrets.Registry, provider runtimeport.Provider, global secrets.GlobalLoader) *cobra.Command {
@@ -52,7 +51,6 @@ func newRunCmd(loaders *secrets.Registry, provider runtimeport.Provider, global 
 		Args:                  cobra.ArbitraryArgs,
 		DisableFlagParsing:    false,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			flags.outputFormat, _ = cmd.Flags().GetString("output")
 			commandArgs, err := parseRunArgs(cmd, flags, args)
 			if err != nil {
 				return err

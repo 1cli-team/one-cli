@@ -7,10 +7,7 @@ package workspace
 // the first read for "does this workspace have the four key configs filled
 // in".
 
-import (
-	"sort"
-	"strings"
-)
+import "strings"
 
 // OverviewSchema is the JSON envelope version stamp.
 const OverviewSchema = "one-cli/workspace-overview/v1"
@@ -136,14 +133,8 @@ func buildWorkspaceSummary(m *Manifest) *OverviewWorkspace {
 	}
 	s.DefaultEnvironment = "dev"
 	s.Environments = EnvironmentNames(m)
-	if m.Env != nil {
-		domains := map[string]string{}
-		if m.Env != nil {
-			domains[IssueDomainEnv] = EnvBackend(m)
-		}
-		if len(domains) > 0 {
-			s.Domains = domains
-		}
+	if env := EnvBackend(m); env != "" {
+		s.Domains = map[string]string{IssueDomainEnv: env}
 	}
 	return s
 }
@@ -155,31 +146,11 @@ func buildProject(m *Manifest, p *ManifestProject) OverviewProject {
 		RelativeDir: p.RelativeDir,
 		Kind:        kind,
 		Toolchain:   p.Toolchain,
-		Domains:     projectResolvedDomains(m, p),
 	}
-
-	return out
-}
-
-func projectResolvedDomains(m *Manifest, p *ManifestProject) map[string]string {
-	out := map[string]string{}
 	if env := EnvBackend(m); env != "" {
-		out[IssueDomainEnv] = env
+		out.Domains = map[string]string{IssueDomainEnv: env}
 	}
-	if len(out) == 0 {
-		return nil
-	}
-	// Stable order for snapshot-friendly callers; map iteration is random.
-	keys := make([]string, 0, len(out))
-	for k := range out {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	ordered := make(map[string]string, len(out))
-	for _, k := range keys {
-		ordered[k] = out[k]
-	}
-	return ordered
+	return out
 }
 
 // projectKindFromDir maps the manifest's RelativeDir to a coarse "app /

@@ -15,8 +15,7 @@ export const EnvironmentForm: React.FC<
 				<SecretsManager
 					workspaceEntryId={workspaceEntryId}
 					environment={environment}
-					fixedProject={project.name}
-					variant="embedded"
+					project={project.name}
 					readOnly={readOnly}
 					toolbarStart={toolbarStart}
 				/>

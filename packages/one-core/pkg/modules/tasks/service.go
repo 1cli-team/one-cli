@@ -49,11 +49,6 @@ func ValidateOptions(opts Options) error {
 	if opts.Jobs < 1 {
 		return i18n.Errorf("build.concurrency_invalid")
 	}
-	switch opts.Cache {
-	case "local-only", "read-write", "read-only", "write-only", "off":
-	default:
-		return i18n.Errorf("tasks.cache_invalid", opts.Cache)
-	}
 	switch opts.UI {
 	case "auto", "stream", "raw", "tui":
 	default:
@@ -89,7 +84,7 @@ func (s Service) Execute(ctx context.Context, w execution.Workspace, p *Plan, op
 		return nil, err
 	}
 	fmt.Fprintln(errOut, i18n.Tf("tasks.preparing_environment", p.Environment))
-	session, err := s.prepareEnvironment(ctx, w, p, base.Env)
+	session, err := s.prepareEnvironment(ctx, w, p)
 	if err != nil {
 		return nil, err
 	}

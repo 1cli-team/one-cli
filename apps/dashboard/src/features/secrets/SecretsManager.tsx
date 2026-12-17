@@ -54,13 +54,6 @@ import {
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -72,7 +65,7 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { useToast } from "@/hooks/useToast";
-import type { HttpError, OverviewProject } from "@/types/api";
+import type { HttpError } from "@/types/api";
 
 interface SecretEditorState {
 	mode: "create" | "edit";
@@ -81,29 +74,15 @@ interface SecretEditorState {
 	originalValue?: string;
 }
 
-const WORKSPACE_SECRET_SCOPE = "__workspace_secret_scope__";
-
 export const SecretsManager: React.FC<{
 	workspaceEntryId: string;
 	environment: string;
-	projects?: OverviewProject[];
-	fixedProject?: string;
-	variant?: "standalone" | "embedded";
+	project: string;
 	readOnly?: boolean;
 	toolbarStart?: React.ReactNode;
-}> = ({
-	workspaceEntryId,
-	environment,
-	projects = [],
-	fixedProject,
-	variant = "standalone",
-	readOnly,
-	toolbarStart,
-}) => {
+}> = ({ workspaceEntryId, environment, project, readOnly, toolbarStart }) => {
 	const { t } = useTranslation();
 	const toast = useToast();
-	const [selectedProject, setSelectedProject] = useState("");
-	const project = fixedProject ?? selectedProject;
 	const session = useSWR(sessionKey, getSession, {
 		refreshInterval: (data) =>
 			data?.login?.status === "waiting" || data?.sharedCredentials?.status === "preparing"
@@ -325,26 +304,14 @@ export const SecretsManager: React.FC<{
 	}, []);
 
 	const titleId = useId();
-	const searchLabel = t(variant === "embedded" ? "global.search" : "secrets.search");
+	const searchLabel = t("global.search");
 	return (
 		<section aria-labelledby={titleId} className="flex min-h-0 flex-col gap-4">
-			<header
-				className={
-					variant === "embedded" ? "sr-only" : "flex shrink-0 items-start justify-between gap-4"
-				}
-			>
+			<header className="sr-only">
 				<div className="flex min-w-0 flex-col gap-1">
 					<h2 id={titleId} className="text-lg font-medium">
 						{t("secrets.title")}
 					</h2>
-					{result.data && variant === "standalone" && (
-						<p className="text-xs text-muted-foreground" aria-live="polite">
-							{t("global.count", { count: visibleKeys.length })}
-						</p>
-					)}
-					{variant === "standalone" && (
-						<p className="text-sm text-muted-foreground">{t("secrets.scopeHint")}</p>
-					)}
 				</div>
 			</header>
 			<PageToolbar>
@@ -359,32 +326,10 @@ export const SecretsManager: React.FC<{
 					/>
 				</div>
 				<div className="ms-auto flex flex-wrap items-center gap-2">
-					{result.data && variant === "embedded" && (
+					{result.data && (
 						<span className="text-xs text-muted-foreground" aria-live="polite">
 							{t("global.count", { count: visibleKeys.length })}
 						</span>
-					)}
-					{fixedProject === undefined && (
-						<Select
-							value={selectedProject || WORKSPACE_SECRET_SCOPE}
-							onValueChange={(scope) =>
-								setSelectedProject(scope === WORKSPACE_SECRET_SCOPE ? "" : scope)
-							}
-						>
-							<SelectTrigger aria-label={t("secrets.scope")} className="w-48">
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value={WORKSPACE_SECRET_SCOPE}>
-									{t("secrets.workspaceScope")}
-								</SelectItem>
-								{projects.map((item) => (
-									<SelectItem key={item.name} value={item.name}>
-										{item.name}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
 					)}
 					<IconButton
 						label={t("global.refresh")}
@@ -403,7 +348,7 @@ export const SecretsManager: React.FC<{
 						disabled={readOnly || showError || result.isLoading}
 					>
 						<Plus />
-						{t(variant === "embedded" ? "global.add" : "secrets.add")}
+						{t("global.add")}
 					</Button>
 				</div>
 			</PageToolbar>

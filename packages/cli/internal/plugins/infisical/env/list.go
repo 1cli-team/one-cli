@@ -29,7 +29,6 @@ func newListCmd(deps Dependencies) *cobra.Command {
 	i18n.MarkFlagUsage(cmd, "project", "env.flag.project")
 	cmd.Flags().StringVar(&environment, "env", "", i18n.T("env.flag.environment"))
 	i18n.MarkFlagUsage(cmd, "env", "env.flag.environment")
-	markEnvFlagUsage(cmd, "project", "env")
 	i18n.MarkShort(cmd, "env.list.short")
 	return cmd
 }

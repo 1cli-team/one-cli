@@ -87,9 +87,6 @@ func (w Workspace) Project(selector string) (*workspace.Project, bool) {
 // read. The returned pointer belongs to this snapshot.
 func (w Workspace) manifestProject(selector string) (*workspace.ManifestProject, bool) {
 	selector = strings.TrimSpace(selector)
-	if selector == "" {
-		selector = strings.TrimSpace(w.scope.Project())
-	}
 	if selector == "" || w.manifest == nil {
 		return nil, false
 	}

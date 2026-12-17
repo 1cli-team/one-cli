@@ -211,7 +211,7 @@ func ListGlobal(ctx context.Context, env, folder string) (*GlobalListing, error)
 	if e != nil {
 		return nil, e
 	}
-	values, e := c.listSecrets(env, folder, false, false)
+	values, e := c.listSecrets(env, folder, false)
 	if e != nil {
 		return nil, e
 	}
@@ -309,7 +309,7 @@ func GlobalValues(ctx context.Context, env, folder string, keys []string) (map[s
 		}
 		return vars, nil
 	}
-	values, e := c.listSecrets(env, folder, false, false)
+	values, e := c.listSecrets(env, folder, false)
 	if e != nil {
 		return nil, e
 	}

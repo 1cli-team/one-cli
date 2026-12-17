@@ -40,7 +40,6 @@ type Service struct {
 type Input struct {
 	Root     string
 	Manifest *workspace.Manifest
-	Project  string
 	// Projects selects an explicit set, including projects without a dev command.
 	// nil preserves the development selection used by existing callers.
 	Projects []string
@@ -63,11 +62,7 @@ func (s Service) Prepare(ctx context.Context, in Input) error {
 	}
 	var nodes, goProjects, pythonProjects, flutterProjects []workspace.ManifestProject
 	for _, p := range in.Manifest.Projects {
-		if in.Projects != nil {
-			if !selected[p.Name] {
-				continue
-			}
-		} else if in.Project != "" && p.Name != in.Project {
+		if in.Projects != nil && !selected[p.Name] {
 			continue
 		}
 		switch p.Toolchain {
@@ -82,7 +77,7 @@ func (s Service) Prepare(ctx context.Context, in Input) error {
 		}
 	}
 	if len(nodes) > 0 {
-		if err := s.prepareNode(ctx, in, ""); err != nil {
+		if err := s.prepareNode(ctx, in); err != nil {
 			return err
 		}
 	}
@@ -185,24 +180,16 @@ func (s Service) prepareGo(ctx context.Context, in Input, p workspace.ManifestPr
 	// In workspace mode, package loading uses the actual Go build graph and
 	// writes workspace sums as needed. Expanding `all` can fetch historical
 	// versions of local members; only use it for a standalone module.
-	commands := [][]string{}
 	if active == "" || active == "off" {
 		if err := s.downloadModule(ctx, in, p, dir, env); err != nil {
 			return err
 		}
 	}
-	commands = append(commands, []string{"go", "list", "-mod=readonly", "-buildvcs=false", "-deps", "./..."})
-	for _, args := range commands {
-		var detail bytes.Buffer
-		out := io.Discard
-
-		if err := s.run(ctx, in, dir, args, env, out, io.MultiWriter(in.Log, &detail)); err != nil {
-			failure := preparationError(p.Name, dir, strings.Join(args, " "), err, detail.String())
-			if args[1] == "list" {
-				return failure.WithRemediation(output.Remediation{Action: "repair-go-module", Hint: i18n.T("dependencies.go_repair_hint"), Command: "one exec " + p.Name + " -- go mod tidy"})
-			}
-			return failure
-		}
+	listArgs := []string{"go", "list", "-mod=readonly", "-buildvcs=false", "-deps", "./..."}
+	var detail bytes.Buffer
+	if err := s.run(ctx, in, dir, listArgs, env, io.Discard, io.MultiWriter(in.Log, &detail)); err != nil {
+		return preparationError(p.Name, dir, strings.Join(listArgs, " "), err, detail.String()).
+			WithRemediation(output.Remediation{Action: "repair-go-module", Hint: i18n.T("dependencies.go_repair_hint"), Command: "one exec " + p.Name + " -- go mod tidy"})
 	}
 	return nil
 }
@@ -271,13 +258,13 @@ func (s Service) downloadModule(ctx context.Context, in Input, p workspace.Manif
 	return nil
 }
 
-func (s Service) prepareNode(ctx context.Context, in Input, fallback string) error {
+func (s Service) prepareNode(ctx context.Context, in Input) error {
 	unlock, err := fsutil.WorkspaceLock(ctx, in.Root, "node-dependencies")
 	if err != nil {
 		return err
 	}
 	defer unlock()
-	manager, err := workspace.ResolvePackageManager(in.Root, fallback)
+	manager, err := workspace.ResolvePackageManager(in.Root, "")
 	if err != nil {
 		return err
 	}
@@ -318,7 +305,7 @@ func (s Service) prepareNode(ctx context.Context, in Input, fallback string) err
 			return nil
 		}
 	}
-	args := NodeInstallCommand(in.Root, manager)
+	args := NodeInstallCommand(manager)
 	if in.Development {
 		args = []string{manager, "install", "--no-frozen-lockfile"}
 	}
@@ -395,7 +382,7 @@ func nodeFingerprint(in Input, versions string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-func NodeInstallCommand(root, manager string) []string {
+func NodeInstallCommand(manager string) []string {
 	if manager != "pnpm" {
 		return nil
 	}

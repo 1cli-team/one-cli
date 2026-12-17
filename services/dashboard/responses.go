@@ -99,8 +99,6 @@ func statusForCode(code string) int {
 		return http.StatusBadRequest
 	case string(cliErrors.ENV_SET_OVERWRITE_REQUIRED):
 		return http.StatusConflict
-	case string(cliErrors.ENV_BACKEND_UNCHANGED), string(cliErrors.BACKEND_NOT_ENABLED):
-		return http.StatusConflict
 	case string(cliErrors.INFISICAL_NOT_CONFIGURED), string(cliErrors.INFISICAL_AUTH_MISSING):
 		return http.StatusConflict
 	case string(cliErrors.INFISICAL_AUTH_FAILED):

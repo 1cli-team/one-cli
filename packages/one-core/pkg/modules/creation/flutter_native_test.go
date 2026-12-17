@@ -17,7 +17,7 @@ func TestFlutterNativeTemplates(t *testing.T) {
 	if os.Getenv("ONE_TEST_FLUTTER_TEMPLATES") != "1" {
 		t.Skip("set ONE_TEST_FLUTTER_TEMPLATES=1 to run Flutter SDK smoke tests")
 	}
-	registry, err := template.Fetch(context.Background(), "")
+	registry, err := template.Fetch()
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,6 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
 import { AlertCircle, Search, type LucideIcon } from "lucide-react";
-import { Tabs } from "radix-ui";
 import { cn } from "@/lib/utils";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -25,26 +24,6 @@ export function PageContent({
 		</ScrollArea>
 	) : (
 		content
-	);
-}
-
-export function PageTabList({ className, ...props }: ComponentProps<typeof Tabs.List>) {
-	return (
-		<ScrollArea orientation="horizontal" className="border-b border-border">
-			<Tabs.List className={cn("flex gap-1", className)} {...props} />
-		</ScrollArea>
-	);
-}
-
-export function PageTab({ className, ...props }: ComponentProps<typeof Tabs.Trigger>) {
-	return (
-		<Tabs.Trigger
-			className={cn(
-				"min-h-9 shrink-0 border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[state=active]:border-primary data-[state=active]:text-primary-text",
-				className,
-			)}
-			{...props}
-		/>
 	);
 }
 
@@ -84,33 +63,6 @@ export function PageHeader({
 			</div>
 			{actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
 		</header>
-	);
-}
-
-export function SectionHeading({
-	icon: Icon,
-	title,
-	description,
-	actions,
-}: {
-	icon: LucideIcon;
-	title: string;
-	description?: string;
-	actions?: ReactNode;
-}) {
-	return (
-		<div className="flex flex-wrap items-start justify-between gap-3">
-			<div className="flex min-w-0 items-start gap-3">
-				<span className="grid size-6 shrink-0 place-items-center text-muted-foreground">
-					<Icon className="size-4" aria-hidden="true" />
-				</span>
-				<div className="min-w-0">
-					<h2 className="text-base font-semibold">{title}</h2>
-					{description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
-				</div>
-			</div>
-			{actions}
-		</div>
 	);
 }
 

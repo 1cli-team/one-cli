@@ -25,7 +25,6 @@ import (
 type Provider struct{}
 
 type cachedResolution struct {
-	key      string
 	selected resolvedBinary
 	size     int64
 	modTime  time.Time
@@ -71,7 +70,7 @@ func (Provider) PrepareCLI(ctx context.Context, command runtimeport.Command) (ru
 		}
 		if info, statErr := os.Stat(selected.path); statErr == nil {
 			resolveCacheMu.Lock()
-			resolveCache[cacheKey] = cachedResolution{key: cacheKey, selected: selected, size: info.Size(), modTime: info.ModTime()}
+			resolveCache[cacheKey] = cachedResolution{selected: selected, size: info.Size(), modTime: info.ModTime()}
 			resolveCacheMu.Unlock()
 		}
 	}
@@ -85,7 +84,6 @@ func (Provider) PrepareCLI(ctx context.Context, command runtimeport.Command) (ru
 
 type resolvedBinary struct {
 	path    string
-	source  string
 	managed bool
 }
 
@@ -121,14 +119,14 @@ func (r binaryResolver) resolve(ctx context.Context, command runtimeport.Command
 		} else if err := checkVersion(ctx, path, command); err != nil {
 			return resolvedBinary{}, err
 		}
-		return resolvedBinary{path: path, source: "explicit", managed: owned}, nil
+		return resolvedBinary{path: path, managed: owned}, nil
 	}
 	for _, path := range systemCandidates(command.Env) {
 		if r.paths.owns(path) {
 			continue
 		}
 		if err := checkVersion(ctx, path, command); err == nil {
-			return resolvedBinary{path: path, source: "system"}, nil
+			return resolvedBinary{path: path}, nil
 		} else if ctx.Err() != nil {
 			return resolvedBinary{}, ctx.Err()
 		} else if r.out != nil {
@@ -152,7 +150,7 @@ func (r binaryResolver) resolve(ctx context.Context, command runtimeport.Command
 		})
 	}
 	// The executable digest pins the managed version; no online probe is needed.
-	return resolvedBinary{path: path, source: "managed", managed: true}, nil
+	return resolvedBinary{path: path, managed: true}, nil
 }
 
 func systemCandidates(env []string) []string {

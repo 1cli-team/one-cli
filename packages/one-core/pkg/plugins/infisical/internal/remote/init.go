@@ -30,12 +30,6 @@ type InitInput struct {
 	ProjectID    string
 	ProjectName  string
 	Environments []string
-	// SkipVerify lets `init` write the config without contacting Infisical
-	// (useful for offline workflows / generation tooling). Default off:
-	// the CLI's value is in catching configuration mistakes early.
-	// Note: skipping verify also disables auto-create — the resolved
-	// projectId must be supplied explicitly.
-	SkipVerify bool
 	// Session pins all remote work to the caller's snapshot. When omitted, Init
 	// captures the current session once before contacting Infisical.
 	Session *session.Session
@@ -103,30 +97,22 @@ func Init(ctx context.Context, projectRoot string, in InitInput) (*InitResult, e
 		Environments: dedupeStrings(in.Environments),
 	}
 
-	authStatus := "skipped"
+	authStatus := "verified"
 	created := false
-	if cfg.ProjectID == "" && in.SkipVerify {
-		return nil, cliErrors.New(cliErrors.INFISICAL_NOT_CONFIGURED,
-			i18n.T("infisical.init.verify_conflict"))
-	}
 	current := in.Session
-	var client *Client
-	if !in.SkipVerify {
-		if current == nil {
-			current, err = session.Require()
-			if err != nil {
-				return nil, err
-			}
-		}
-		cfg.SiteURL = current.SiteURL
-		client, err = NewClient(ctx, cfg, &Credentials{AccessToken: current.Token})
+	if current == nil {
+		current, err = session.Require()
 		if err != nil {
 			return nil, err
 		}
 	}
+	cfg.SiteURL = current.SiteURL
+	client, err := NewClient(ctx, cfg, &Credentials{AccessToken: current.Token})
+	if err != nil {
+		return nil, err
+	}
 
-	// Auto-create branch (Branch 3). Triggered only when we still have no
-	// projectId AND we're allowed to talk to the network.
+	// Auto-create branch (Branch 3). Triggered when we still have no projectId.
 	if cfg.ProjectID == "" {
 		desiredName, err := resolveProjectName(projectRoot, cfg.ProjectName)
 		if err != nil {
@@ -140,14 +126,11 @@ func Init(ctx context.Context, projectRoot string, in InitInput) (*InitResult, e
 		cfg.ProjectName = resolvedName
 		authStatus = "created"
 		created = true
-	} else if !in.SkipVerify {
+	} else if !in.ProjectVerified {
 		// Branch 1 / Branch-2-rewrite: validate the explicit / cached id.
-		if !in.ProjectVerified {
-			if err := client.VerifyProjectExists(cfg.DefaultEnvOrFallback()); err != nil {
-				return nil, err
-			}
+		if err := client.VerifyProjectExists(cfg.DefaultEnvOrFallback()); err != nil {
+			return nil, err
 		}
-		authStatus = "verified"
 	}
 	publish := func() error {
 		if in.BeforeWrite != nil {
@@ -172,11 +155,7 @@ func Init(ctx context.Context, projectRoot string, in InitInput) (*InitResult, e
 			EnvironmentNames: cfg.Environments,
 		})
 	}
-	if in.SkipVerify {
-		err = publish()
-	} else {
-		err = session.WithUnchanged(current, publish)
-	}
+	err = session.WithUnchanged(current, publish)
 	if err != nil {
 		if created {
 			return nil, bindingWriteError(projectRoot, cfg, err)

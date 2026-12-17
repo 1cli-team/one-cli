@@ -22,7 +22,7 @@ func Commands(loaders *secrets.Registry, provider runtimeport.Provider) []*cobra
 	return []*cobra.Command{command(service), processWorker()}
 }
 func command(service tasks.Service) *cobra.Command {
-	opts := tasks.Options{Jobs: 1, Cache: "off", UI: "auto"}
+	opts := tasks.Options{Jobs: 1, UI: "auto"}
 	var list, dry, verbose bool
 	cmd := &cobra.Command{Use: "run [task]", Args: cobra.ArbitraryArgs, Example: "  one run\n  one run build -p web\n  one run test -p api\n  one run build --dry-run", RunE: func(cmd *cobra.Command, args []string) (resultErr error) {
 		dash := cmd.ArgsLenAtDash()
@@ -50,7 +50,7 @@ func command(service tasks.Service) *cobra.Command {
 			}
 			selected := map[string]bool{}
 			if len(opts.Projects) > 0 {
-				names, err := w.SelectProjects(opts.Projects, "")
+				names, err := w.SelectProjects(opts.Projects)
 				if err != nil {
 					return err
 				}
@@ -87,13 +87,10 @@ func command(service tasks.Service) *cobra.Command {
 			}
 		}()
 		opts.JobsExplicit = cmd.Flags().Changed("concurrency")
-		var plan *tasks.Plan
-		if dry {
-			plan, err = tasks.NewPlan(w, opts)
-		} else {
+		if !dry {
 			fmt.Fprintln(cmd.ErrOrStderr(), i18n.T("tasks.preparing"))
-			plan, err = service.Plan(ctx, w, opts)
 		}
+		plan, err := tasks.NewPlan(w, opts)
 		if err != nil {
 			return err
 		}

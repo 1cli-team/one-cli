@@ -66,30 +66,6 @@ const homeCopy = {
 			eyebrow: "常用命令",
 			title: "从创建工作区，到日常开发。",
 			body: "创建工作区或添加模块时按提示选择，日常开发用 one run 执行任务。脚本和 AI 可以通过明确参数与 JSON 输出完成操作。",
-			commandBodies: [
-				"创建空工作区",
-				"追加一个模板模块",
-				"运行开发、构建与测试",
-				"管理模块环境变量",
-				"在浏览器管理工作区",
-				"查阅完整命令",
-			],
-			createEyebrow: "one create",
-			createTitle: (
-				<>
-					一条命令，
-					<br />
-					先创建工作区。
-				</>
-			),
-			createBody:
-				"one create 创建空工作区，准备好目录、工作区说明和任务入口。之后通过 one add 逐个添加需要的模块。",
-			bullets: [
-				["直接创建", "one create my-app --yes 会写入基础工作区文件。"],
-				["添加模块", "通过 one add 选择模板，为工作区添加模块。"],
-				["结果可查", "完成后返回工作区位置和生成的文件，方便继续添加模块。"],
-			],
-			explore: "查看 one create",
 			details: [
 				{
 					command: "one create",
@@ -406,33 +382,6 @@ const homeCopy = {
 			eyebrow: "Common commands",
 			title: "From workspace setup to daily development.",
 			body: "Follow prompts to create workspaces and add modules, then use one run for daily tasks. Scripts and AI can use explicit arguments and JSON output.",
-			commandBodies: [
-				"create an empty workspace",
-				"add a template module",
-				"run development, builds, and tests",
-				"manage module variables",
-				"manage workspaces in the browser",
-				"find the right command",
-			],
-			createEyebrow: "ONE CREATE",
-			createTitle: (
-				<>
-					Create a workspace
-					<br />
-					with one command.
-				</>
-			),
-			createBody:
-				"one create prepares an empty workspace with directories, workspace guidance, and task configuration. Add the modules you need with one add.",
-			bullets: [
-				["DIRECT CREATE", "one create my-app --yes writes the base workspace files."],
-				["ADD MODULES", "Use one add to select a template and add a module."],
-				[
-					"CHECKABLE",
-					"The result includes the workspace location and generated files so you can add modules next.",
-				],
-			],
-			explore: "Explore one create",
 			details: [
 				{
 					command: "one create",
@@ -824,7 +773,7 @@ function HomeNav({ lang, text }: { lang: Locale; text: HomeText }) {
 					className="inline-flex w-fit items-center"
 					aria-label={text.nav.home}
 				>
-					<BrandMark variant="dark" />
+					<BrandMark />
 				</Link>
 				<div className="flex items-center justify-end gap-2">
 					<LanguageSwitcher lang={lang} variant="dark" />
@@ -1302,7 +1251,7 @@ function Footer({ text }: { text: HomeText }) {
 		<footer className="bg-[#0a0a0a] px-5 py-10 lg:px-20">
 			<div className="mx-auto grid max-w-[1248px] gap-9 lg:grid-cols-[minmax(260px,1fr)_minmax(0,2.8fr)]">
 				<div>
-					<BrandMark variant="dark" />
+					<BrandMark />
 					<p className="mt-4 max-w-[360px] text-sm leading-6 text-stone-500">{text.footer.body}</p>
 				</div>
 				<div className="grid grid-cols-2 gap-x-8 gap-y-8 sm:grid-cols-4">

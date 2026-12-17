@@ -132,16 +132,6 @@ func renderSpinner(w io.Writer, status *spinnerStatus, stop <-chan struct{}, don
 	}
 }
 
-// Step prints a single completed step line without occupying a spinner
-// slot — for static checkpoints inside a longer flow ("✓ template
-// downloaded"). Writes to stderr for the same reason as the spinner.
-func Step(message string) {
-	if !output.IsTTY() {
-		return
-	}
-	terminalui.New(os.Stderr).Success(message)
-}
-
 // Warning displays a non-fatal notice without marking it as a completed step.
 func Warning(message string) {
 	if output.IsTTY() {

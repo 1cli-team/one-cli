@@ -77,10 +77,7 @@ func runCreate(deps Dependencies, cmd *cobra.Command, rawDir string, flags *crea
 
 	displayPath := relativeOrAbs(cwd, targetDir, useCurrentDir)
 
-	enables := []string{"dev/process"}
-	if backend := deps.Creation.EnvironmentBackend(); backend != "" {
-		enables = append(enables, "env/"+backend)
-	}
+	secretsBackend := deps.Creation.EnvironmentBackend()
 
 	var result creationmodule.WorkspaceResult
 	if err := prompt.SpinContext(cmd.Context(), i18n.T("create.generating"), func(ctx context.Context) error {
@@ -89,7 +86,7 @@ func runCreate(deps Dependencies, cmd *cobra.Command, rawDir string, flags *crea
 			TargetDir:      targetDir,
 			DisplayPath:    displayPath,
 			Name:           projectName,
-			EnvBackend:     selectedEnvironmentBackend(enables),
+			EnvBackend:     secretsBackend,
 			CreatedInPlace: useCurrentDir,
 			SkipSkills:     flags.skipSkills,
 		})
@@ -97,25 +94,7 @@ func runCreate(deps Dependencies, cmd *cobra.Command, rawDir string, flags *crea
 	}); err != nil {
 		return err
 	}
-	if result.EnvironmentWarn != nil {
-		prompt.Warning(i18n.Tf("create.infisical_binding_warning", result.EnvironmentWarn))
-	}
 
-	// v2 envelope: replaces the v1 `enabled_backends []string` with
-	// per-domain semantic fields. `secrets_backend` names the env
-	// backend ("infisical"); `ci_enabled` / `dev_enabled` are
-	// booleans. Container / deploy are template-driven and live on the
-	// subproject record, not in this envelope.
-	secretsBackend := ""
-	devEnabled := false
-	for _, id := range enables {
-		switch {
-		case strings.HasPrefix(id, "env/"):
-			secretsBackend = strings.TrimPrefix(id, "env/")
-		case strings.HasPrefix(id, "dev/"):
-			devEnabled = true
-		}
-	}
 	payload := createResult{
 		Schema:         "one-cli/create/v2",
 		ProjectName:    projectName,
@@ -124,7 +103,7 @@ func runCreate(deps Dependencies, cmd *cobra.Command, rawDir string, flags *crea
 		CreatedInPlace: result.CreatedInPlace,
 		PackageManager: result.PackageManager,
 		SecretsBackend: secretsBackend,
-		DevEnabled:     devEnabled,
+		DevEnabled:     true,
 	}
 	if result.RegistryWarn != nil {
 		payload.Warnings = append(payload.Warnings, i18n.Tf("create.registry_warning", result.RegistryWarn))

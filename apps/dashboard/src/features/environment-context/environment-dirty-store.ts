@@ -8,7 +8,6 @@ interface EnvironmentDirtyState {
 	setDirty(owner: string, dirty: boolean, onDiscard?: DiscardCallback): void;
 	clearOwner(owner: string): void;
 	discardAll(): void;
-	reset(): void;
 }
 
 const discardCallbacks = new Map<string, DiscardCallback>();
@@ -34,10 +33,6 @@ export const useEnvironmentDirtyStore = createStore<EnvironmentDirtyState>(
 			discardCallbacks.clear();
 			set({ dirtyOwners: {}, dirty: false });
 			for (const discard of callbacks) discard();
-		},
-		reset: () => {
-			discardCallbacks.clear();
-			set({ dirtyOwners: {}, dirty: false });
 		},
 	}),
 	"environmentDirtyStore",

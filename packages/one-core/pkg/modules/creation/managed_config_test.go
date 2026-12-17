@@ -54,7 +54,7 @@ func TestCreateWorkspaceAndAddProjectPreserveUserConfigs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	registry, err := template.Fetch(context.Background(), "")
+	registry, err := template.Fetch()
 	if err != nil {
 		t.Fatal(err)
 	}

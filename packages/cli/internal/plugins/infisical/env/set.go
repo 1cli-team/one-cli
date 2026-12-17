@@ -90,7 +90,6 @@ func newSetCmd(deps Dependencies) *cobra.Command {
 	i18n.MarkFlagUsage(cmd, "yes", "env.flag.yes")
 	cmd.Flags().Bool("stdin", false, i18n.T("env.flag.stdin"))
 	i18n.MarkFlagUsage(cmd, "stdin", "env.flag.stdin")
-	markEnvFlagUsage(cmd, "project", "env", "yes")
 	i18n.MarkShort(cmd, "env.set.short")
 	i18n.MarkLong(cmd, "env.set.tip")
 	return cmd

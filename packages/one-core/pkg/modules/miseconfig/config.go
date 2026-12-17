@@ -241,7 +241,7 @@ func BuildWithFiles(root string, opts Options, files map[string][]byte) (*Plan, 
 	if opts.GoVersion != "" && goWorkspace.Version != "" && compareVersions(opts.GoVersion, goWorkspace.Version) < 0 {
 		return nil, i18n.Errorf("miseconfig.go_work_version", opts.GoVersion, goWorkspace.Version)
 	}
-	configs := map[string]config{}
+	projectTasks := map[string]map[string]Task{}
 	projects := []workspace.Project{}
 	for _, mp := range m.Projects {
 		projects = append(projects, workspace.Project{Name: mp.Name, RelativeDir: mp.RelativeDir, TargetDir: filepath.Join(root, mp.RelativeDir), Toolchain: mp.Toolchain})
@@ -254,7 +254,7 @@ func BuildWithFiles(root string, opts Options, files map[string][]byte) (*Plan, 
 		if rel == "." || filepath.IsAbs(rel) || rel == ".." || strings.HasPrefix(rel, "../") {
 			return nil, conflict(rel, i18n.T("config.project_path"))
 		}
-		pc := config{MinVersion: runtimeport.MinimumMiseVersion, Tasks: map[string]Task{}, Tools: map[string]string{}}
+		tasks := map[string]Task{}
 		nativeProject := workspace.Project{Name: project.Name, RelativeDir: rel, TargetDir: filepath.Join(root, rel), Toolchain: project.Toolchain}
 		operations, err := workspace.DiscoverTasks(root, nativeProject, p.readOptional)
 		if err != nil {
@@ -309,14 +309,14 @@ func BuildWithFiles(root string, opts Options, files map[string][]byte) (*Plan, 
 			if windows := nativeCommand(argv, true); windows != task.Run {
 				task.RunWindows = windows
 			}
-			pc.Tasks[op.Name] = task
+			tasks[op.Name] = task
 			if op.Name == "build" || op.Name == "check" || op.Name == "test" || op.Name == "dev" {
 				aggregate := rootConfig.Tasks[op.Name]
 				aggregate.Depends = append(aggregate.Depends, "//:"+project.Name+":"+op.Name)
 				rootConfig.Tasks[op.Name] = aggregate
 			}
 		}
-		configs[project.Name] = pc
+		projectTasks[project.Name] = tasks
 
 	}
 	edges, err := workspace.BuildDependencies(root, projects, p.readOptional)
@@ -324,15 +324,15 @@ func BuildWithFiles(root string, opts Options, files map[string][]byte) (*Plan, 
 		return nil, err
 	}
 	for _, project := range projects {
-		pc := configs[project.Name]
+		tasks := projectTasks[project.Name]
 		upstreamNames, err := dependencyClosure(project.Name, edges)
 		if err != nil {
 			return nil, err
 		}
-		for name, task := range pc.Tasks {
+		for name, task := range tasks {
 			for _, dep := range upstreamNames {
 				if name == "build" || name == "dev" || name == "check" || name == "test" || name == "typecheck" {
-					if _, ok := configs[dep].Tasks["build"]; ok {
+					if _, ok := projectTasks[dep]["build"]; ok {
 						task.Depends = append(task.Depends, "//:"+dep+":build")
 					}
 				}
@@ -344,10 +344,10 @@ func BuildWithFiles(root string, opts Options, files map[string][]byte) (*Plan, 
 		operations := map[string][]string{}
 		var builds []string
 		for _, member := range group.Projects {
-			for name := range configs[member].Tasks {
+			for name := range projectTasks[member] {
 				operations[name] = append(operations[name], "//:"+member+":"+name)
 			}
-			if _, ok := configs[member].Tasks["build"]; ok {
+			if _, ok := projectTasks[member]["build"]; ok {
 				builds = append(builds, "//:"+member+":build")
 			}
 		}

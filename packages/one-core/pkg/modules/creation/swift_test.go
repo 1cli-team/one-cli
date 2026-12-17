@@ -17,7 +17,7 @@ import (
 // Exercise the same transaction used by one add, including manifest validation,
 // bundled rendering, task discovery and mise generation. No global state is written.
 func TestSwiftTemplates(t *testing.T) {
-	registry, err := template.Fetch(context.Background(), "")
+	registry, err := template.Fetch()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func TestSwiftTemplates(t *testing.T) {
 
 func TestSwiftTemplateLocalization(t *testing.T) {
 	defer i18n.Init(i18n.DefaultLocale)
-	registry, err := template.Fetch(context.Background(), "")
+	registry, err := template.Fetch()
 	if err != nil {
 		t.Fatal(err)
 	}

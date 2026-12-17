@@ -8,22 +8,8 @@ import (
 )
 
 // SelectProjects resolves names and paths once, preserving selection order.
-// An empty selection denotes all projects. Legacy -p can alias one positional.
-func (w Workspace) SelectProjects(args []string, legacy string) ([]string, error) {
-	if legacy != "" {
-		if len(args) > 1 {
-			return nil, i18n.Errorf("task.selector_conflict")
-		}
-		if len(args) == 1 {
-			a, aOK := w.Project(args[0])
-			b, bOK := w.Project(legacy)
-			if !aOK || !bOK || a.Name != b.Name {
-				return nil, i18n.Errorf("task.selector_mismatch")
-			}
-		} else {
-			args = []string{legacy}
-		}
-	}
+// An empty selection denotes all projects.
+func (w Workspace) SelectProjects(args []string) ([]string, error) {
 	var names []string
 	seen := map[string]bool{}
 	for _, selector := range args {

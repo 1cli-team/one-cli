@@ -9,8 +9,6 @@ type Remediation struct {
 	Hint string `json:"hint,omitempty"`
 	// Command is an optional concrete command the user/agent can run.
 	Command string `json:"command,omitempty"`
-	// Destructive marks the action as data-losing.
-	Destructive bool `json:"destructive,omitempty"`
 }
 
 // Error is the structured CLI error type. It mirrors OneCliError in TS:

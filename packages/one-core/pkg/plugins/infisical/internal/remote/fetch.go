@@ -70,10 +70,7 @@ func fetchSecretsForProjects(ctx context.Context, projectRoot string, dirs []str
 	chains := make(map[string][]string, len(dirs))
 	paths := map[string]bool{}
 	for _, dir := range dirs {
-		resolution, err := resolveRunPath(projectRoot, dir)
-		if err != nil {
-			return nil, err
-		}
+		resolution := resolveRunPath(projectRoot, dir)
 		if len(resolution.Chain)-1 > maxSnapshotDepth {
 			return nil, cliErrors.New(cliErrors.INFISICAL_API_ERROR,
 				i18n.Tf("infisical.snapshot_depth_exceeded", dir, maxSnapshotDepth))
@@ -128,9 +125,9 @@ func fetchSnapshot(ctx context.Context, cfg *WorkspaceConfig, creds *Credentials
 }
 
 // resolveRunPath derives the fixed folder inheritance chain for a task directory.
-func resolveRunPath(projectRoot, relativeDir string) (PathResolution, error) {
+func resolveRunPath(projectRoot, relativeDir string) PathResolution {
 	if relativeDir == "" {
-		return ResolveSubprojectPath(nil), nil
+		return ResolveSubprojectPath(nil)
 	}
 	rel := workspace.ToPosixPath(relativeDir)
 	sub := &workspace.Project{
@@ -138,5 +135,5 @@ func resolveRunPath(projectRoot, relativeDir string) (PathResolution, error) {
 		RelativeDir: rel,
 		TargetDir:   filepath.Join(projectRoot, filepath.FromSlash(rel)),
 	}
-	return ResolveSubprojectPath(sub), nil
+	return ResolveSubprojectPath(sub)
 }

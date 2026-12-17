@@ -16,7 +16,7 @@ import (
 )
 
 func TestFlutterTemplates(t *testing.T) {
-	registry, err := template.Fetch(context.Background(), "")
+	registry, err := template.Fetch()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestFlutterFreshWorkspaceAndNameCollision(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, workspace.ManifestFilename), []byte("version = 2\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	registry, err := template.Fetch(context.Background(), "")
+	registry, err := template.Fetch()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +184,7 @@ func TestFlutterFreshWorkspaceAndNameCollision(t *testing.T) {
 
 func TestFlutterTemplateLocalization(t *testing.T) {
 	defer i18n.Init(i18n.DefaultLocale)
-	registry, err := template.Fetch(context.Background(), "")
+	registry, err := template.Fetch()
 	if err != nil {
 		t.Fatal(err)
 	}

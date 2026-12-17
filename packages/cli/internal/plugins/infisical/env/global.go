@@ -15,8 +15,6 @@ func configureGlobal(parent *cobra.Command, deps Dependencies) {
 	i18n.MarkFlagUsage(parent, "global", "env.flag.global")
 	parent.PersistentFlags().String("path", "/", i18n.T("env.flag.path"))
 	i18n.MarkFlagUsage(parent, "path", "env.flag.path")
-	parent.Flags().String("env", "", i18n.T("env.flag.environment_name"))
-	i18n.MarkFlagUsage(parent, "env", "env.flag.environment_name")
 	bind := &cobra.Command{
 		Use:     "bind",
 		Short:   i18n.T("env.bind.short"),

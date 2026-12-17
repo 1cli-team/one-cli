@@ -7,7 +7,6 @@ export interface RemediationStep {
 	action: string;
 	hint?: string;
 	command?: string;
-	destructive?: boolean;
 }
 
 export interface ErrorEnvelope {

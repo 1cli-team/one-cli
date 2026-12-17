@@ -38,11 +38,10 @@ func NormalizePath(p string) string {
 }
 
 // PathResolution holds the resolved Infisical path for a subproject and the
-// chain of parent paths to inherit from when --inherits is on.
+// chain of parent paths to merge in order.
 type PathResolution struct {
-	Path     string   // e.g. "/services/user-api"
-	Inherits bool     // whether to merge parent folder keys
-	Chain    []string // root → ancestors → self, for merge order
+	Path  string   // e.g. "/services/user-api"
+	Chain []string // root → ancestors → self, for merge order
 }
 
 // ResolveSubprojectPath derives the remote folder from the local project path.
@@ -51,17 +50,15 @@ func ResolveSubprojectPath(sub *workspace.Project) PathResolution {
 		return PathResolution{Path: "/", Chain: []string{"/"}}
 	}
 	path := NormalizePath("/" + sub.RelativeDir)
-	return PathResolution{Path: path, Inherits: true, Chain: pathInheritanceChain("/", path, true)}
+	return PathResolution{Path: path, Chain: pathInheritanceChain("/", path)}
 }
 
-// pathInheritanceChain returns the merge order for a pull. With inherits
-// turned off the chain is just [path]. With inherits on it starts at the
-// workspace root and walks down each segment so a key at /services
-// overrides /, and a key at /services/user-api overrides /services.
-func pathInheritanceChain(rootPath, path string, inherits bool) []string {
+// pathInheritanceChain returns the merge order from rootPath down to path so
+// a key at /services overrides /, and /services/user-api overrides /services.
+func pathInheritanceChain(rootPath, path string) []string {
 	rootPath = NormalizePath(rootPath)
 	path = NormalizePath(path)
-	if !inherits || path == rootPath {
+	if path == rootPath {
 		return []string{path}
 	}
 	// Walk from rootPath down to path, accumulating segments.

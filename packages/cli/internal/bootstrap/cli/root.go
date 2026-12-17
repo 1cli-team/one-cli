@@ -115,17 +115,6 @@ var helpFlags = map[string]struct{}{
 	"help":   {},
 }
 
-// shouldRenderRootHelp reports whether `args` should bypass cobra and
-// render the curated rootHelp text. Returns true for root help requests.
-// A bare invocation is handled earlier: it renders a workspace summary
-// inside a workspace and this help outside one.
-//
-// Returns false for help on a subcommand (`one env --help`,
-// `one help create`) so cobra's per-subcommand help template runs.
-func shouldRenderRootHelp(args []string) bool {
-	return shouldRenderHelp(args, isKnownSubcommand)
-}
-
 func shouldRenderHelp(args []string, known func(string) bool) bool {
 	if len(args) == 0 {
 		return true
@@ -196,11 +185,6 @@ func firstPositional(args []string) (string, bool) {
 	}
 	return "", false
 }
-
-// isKnownSubcommand reports whether name is registered on the root cobra
-// command. We inspect the explicitly assembled rootCmd.Commands() collection
-// so this validation never maintains a second command-name list.
-func isKnownSubcommand(name string) bool { return knownSubcommand(RootCmd(), name) }
 
 func knownSubcommand(root *cobra.Command, name string) bool {
 	for _, c := range root.Commands() {

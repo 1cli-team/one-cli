@@ -8,7 +8,6 @@ import (
 
 type ScopePatch struct {
 	WorkspaceRoot string
-	Project       string
 	Environment   string
 	Backend       catalog.BackendID
 }
@@ -19,7 +18,6 @@ type Scope struct {
 	ctx              context.Context
 	workingDirectory string
 	workspaceRoot    string
-	project          string
 	environment      string
 	backend          catalog.BackendID
 }
@@ -35,9 +33,6 @@ func (s Scope) Derive(patch ScopePatch) Scope {
 	child := s
 	if patch.WorkspaceRoot != "" {
 		child.workspaceRoot = patch.WorkspaceRoot
-	}
-	if patch.Project != "" {
-		child.project = patch.Project
 	}
 	if patch.Environment != "" {
 		child.environment = patch.Environment
@@ -56,7 +51,6 @@ func (s Scope) Context() context.Context {
 }
 func (s Scope) WorkingDirectory() string   { return s.workingDirectory }
 func (s Scope) WorkspaceRoot() string      { return s.workspaceRoot }
-func (s Scope) Project() string            { return s.project }
 func (s Scope) Environment() string        { return s.environment }
 func (s Scope) Backend() catalog.BackendID { return s.backend }
 

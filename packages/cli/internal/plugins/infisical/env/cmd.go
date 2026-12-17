@@ -10,7 +10,6 @@ import (
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/execution"
 	environmentmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/environment"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/helpui"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 )
@@ -34,13 +33,7 @@ func Commands(deps Dependencies) []*cobra.Command {
 			return nil
 		},
 	}
-	children := []*cobra.Command{
-		newSetCmd(deps), newListCmd(deps),
-	}
-	for _, child := range children {
-		helpui.MarkAdvanced(child)
-	}
-	parent.AddCommand(children...)
+	parent.AddCommand(newSetCmd(deps), newListCmd(deps))
 	configureGlobal(parent, deps)
 	i18n.MarkShort(parent, "env.short")
 	i18n.MarkLong(parent, "env.tip")
@@ -53,11 +46,4 @@ func commandScope(cmd *cobra.Command) execution.Scope {
 	}
 	workingDirectory, _ := os.Getwd()
 	return execution.NewScope(cmd.Context(), workingDirectory)
-}
-
-func markEnvFlagUsage(cmd *cobra.Command, names ...string) {
-	keys := map[string]string{"project": "env.flag.project", "env": "env.flag.environment", "yes": "env.flag.yes"}
-	for _, name := range names {
-		i18n.MarkFlagUsage(cmd, name, keys[name])
-	}
 }

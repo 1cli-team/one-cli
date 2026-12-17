@@ -65,17 +65,15 @@ type WorkspaceInput struct {
 }
 
 type WorkspaceResult struct {
-	Name            string
-	TargetDir       string
-	CreatedInPlace  bool
-	PackageManager  string
-	EnvBackend      string
-	InfisicalBound  bool
-	EnvironmentWarn error
-	RegistryWarn    error
-	MiseTrustWarn   error
-	HooksWarn       error
-	SkillsWarnings  []string
+	Name           string
+	TargetDir      string
+	CreatedInPlace bool
+	PackageManager string
+	EnvBackend     string
+	RegistryWarn   error
+	MiseTrustWarn  error
+	HooksWarn      error
+	SkillsWarnings []string
 }
 
 // ValidateWorkspaceTarget performs the same final safety check used by

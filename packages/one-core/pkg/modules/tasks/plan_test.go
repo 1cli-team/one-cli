@@ -137,7 +137,7 @@ run = "echo custom-build"
 	if err != nil {
 		t.Fatalf("ResolveWorkspaceScope: %v", err)
 	}
-	catalog, _, err := Catalog(ws)
+	catalog, err := Catalog(ws)
 	if err != nil {
 		t.Fatalf("Catalog failed: %v", err)
 	}

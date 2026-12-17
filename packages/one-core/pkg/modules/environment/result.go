@@ -12,7 +12,6 @@ type Summary struct {
 
 type GetResult struct {
 	Schema      string `json:"schema"`
-	Source      string `json:"source,omitempty"`
 	Environment string `json:"env,omitempty"`
 	Path        string `json:"path,omitempty"`
 	Key         string `json:"key"`
@@ -21,7 +20,6 @@ type GetResult struct {
 
 type ListResult struct {
 	Schema      string   `json:"schema"`
-	Sources     []string `json:"sources,omitempty"`
 	Environment string   `json:"env,omitempty"`
 	Path        string   `json:"path,omitempty"`
 	Keys        []string `json:"keys"`
@@ -43,12 +41,10 @@ type WorkspaceBindingResult struct {
 }
 
 type SetResult struct {
-	Binding            *BindingResult `json:"binding,omitempty"`
-	Schema             string         `json:"schema"`
-	Source             string         `json:"source,omitempty"`
-	Environment        string         `json:"env,omitempty"`
-	Path               string         `json:"path,omitempty"`
-	Key                string         `json:"key"`
-	Action             string         `json:"action"`
-	CreatedEnvironment bool           `json:"created_environment,omitempty"`
+	Schema             string `json:"schema"`
+	Environment        string `json:"env,omitempty"`
+	Path               string `json:"path,omitempty"`
+	Key                string `json:"key"`
+	Action             string `json:"action"`
+	CreatedEnvironment bool   `json:"created_environment,omitempty"`
 }

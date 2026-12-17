@@ -12,7 +12,7 @@ import (
 )
 
 // File metadata is TOML in #MISE comments. Reading it never runs the script.
-func fileTasks(root, directory, project string, includes []string) (map[string]Task, error) {
+func fileTasks(root, directory string, includes []string) (map[string]Task, error) {
 	if includes == nil {
 		includes = []string{"mise-tasks", ".mise-tasks", ".mise/tasks", ".config/mise/tasks", "mise/tasks"}
 	}
@@ -48,7 +48,7 @@ func fileTasks(root, directory, project string, includes []string) (map[string]T
 				if err != nil {
 					return nil, err
 				}
-				task, err := fileTaskMetadata(root, directory, project, name, base, metadata)
+				task, err := fileTaskMetadata(root, directory, name, base, metadata)
 				if err != nil {
 					return nil, err
 				}
@@ -108,7 +108,7 @@ func fileTasks(root, directory, project string, includes []string) (map[string]T
 			relative, _ := filepath.Rel(base, path)
 			name := strings.ReplaceAll(filepath.ToSlash(relative), "/", ":")
 			name = strings.TrimSuffix(name, ":_default")
-			task, err := fileTaskMetadata(root, directory, project, name, path, []byte(metadata.String()))
+			task, err := fileTaskMetadata(root, directory, name, path, []byte(metadata.String()))
 			if err != nil {
 				return err
 			}
@@ -122,13 +122,13 @@ func fileTasks(root, directory, project string, includes []string) (map[string]T
 	return out, nil
 }
 
-func fileTaskMetadata(root, directory, project, name, path string, raw []byte) (Task, error) {
+func fileTaskMetadata(root, directory, name, path string, raw []byte) (Task, error) {
 	metadata := map[string]any{}
 	if err := toml.Unmarshal(raw, &metadata); err != nil {
 		return Task{}, err
 	}
 	source, _ := filepath.Rel(root, path)
-	task := Task{Name: "//" + directory + ":" + name, Project: project, Operation: name, Directory: filepath.Join(root, directory), Source: filepath.ToSlash(source), File: path, Status: "unknown"}
+	task := Task{Name: "//" + directory + ":" + name, Operation: name, Directory: filepath.Join(root, directory), Source: filepath.ToSlash(source), File: path, Status: "unknown"}
 	validateTaskFields(&task, metadata)
 	if dir, ok := metadata["dir"].(string); ok {
 		task.Directory = filepath.Join(root, directory, dir)

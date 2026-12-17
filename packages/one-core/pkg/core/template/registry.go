@@ -4,14 +4,7 @@
 package template
 
 import (
-	"context"
 	"encoding/json"
-	"io"
-	"net/http"
-	"os"
-	"path/filepath"
-	"strings"
-	"time"
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/internal/resources/bundled"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
@@ -63,77 +56,9 @@ type Registry struct {
 	Templates []Template `json:"templates"`
 }
 
-// Fetch loads the registry from (in order of precedence):
-//  1. explicit url argument (HTTP/HTTPS or local path)
-//  2. embedded builtin registry.json
-//
-// HTTP requests have a 15s timeout. The optional bearer token is read
-// from auth.ResolveToken (private templates).
-func Fetch(ctx context.Context, urlOverride string) (*Registry, error) {
-	source := strings.TrimSpace(urlOverride)
-	if source == "" {
-		return parseAndValidate(bundled.RegistryBytes)
-	}
-
-	raw, err := loadRaw(ctx, source)
-	if err != nil {
-		return nil, err
-	}
-	return parseAndValidate(raw)
-}
-
-func loadRaw(ctx context.Context, source string) ([]byte, error) {
-	if isHTTPURL(source) {
-		return loadHTTP(ctx, source)
-	}
-	return loadLocal(source)
-}
-
-func isHTTPURL(s string) bool {
-	return strings.HasPrefix(s, "http://") || strings.HasPrefix(s, "https://")
-}
-
-func loadHTTP(ctx context.Context, url string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, cliErrors.New(cliErrors.REGISTRY_FETCH_FAILED, i18n.T("registry.fetch_failed"))
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, cliErrors.New(cliErrors.REGISTRY_FETCH_FAILED, i18n.T("registry.fetch_failed"))
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, cliErrors.New(cliErrors.REGISTRY_FETCH_FAILED,
-			i18n.Tf("registry.http_failed", resp.StatusCode))
-	}
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, cliErrors.New(cliErrors.REGISTRY_FETCH_FAILED, i18n.T("registry.read_failed"))
-	}
-	return body, nil
-}
-
-func loadLocal(p string) ([]byte, error) {
-	abs := p
-	if !filepath.IsAbs(abs) {
-		cwd, err := os.Getwd()
-		if err == nil {
-			abs = filepath.Join(cwd, abs)
-		}
-	}
-	if _, err := os.Stat(abs); err != nil {
-		return nil, cliErrors.New(cliErrors.REGISTRY_NOT_FOUND,
-			i18n.Tf("registry.file_missing", abs))
-	}
-	body, err := os.ReadFile(abs)
-	if err != nil {
-		return nil, cliErrors.New(cliErrors.REGISTRY_INVALID, i18n.T("registry.invalid"))
-	}
-	return body, nil
+// Fetch loads the embedded builtin registry.json.
+func Fetch() (*Registry, error) {
+	return parseAndValidate(bundled.RegistryBytes)
 }
 
 func parseAndValidate(raw []byte) (*Registry, error) {

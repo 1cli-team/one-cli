@@ -28,8 +28,8 @@ func buildContributions() []*cobra.Command {
 	return []*cobra.Command{parent}
 }
 
-func runList(cmd *cobra.Command, _ []string) error {
-	result, err := template.List(cmd.Context())
+func runList(_ *cobra.Command, _ []string) error {
+	result, err := template.List()
 	if err != nil {
 		return err
 	}

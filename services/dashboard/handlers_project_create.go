@@ -28,7 +28,7 @@ type projectLocation struct {
 
 func handleProjectTemplates() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		registry, err := template.Fetch(r.Context(), "")
+		registry, err := template.Fetch()
 		if err != nil {
 			writeServiceError(w, err)
 			return
@@ -90,7 +90,7 @@ func handleCreateProject(opts MuxOpts) http.HandlerFunc {
 			writeServiceError(w, cliErrors.New(cliErrors.TEMPLATE_REQUIRED, i18n.T("add.template_required")))
 			return
 		}
-		registry, err := template.Fetch(r.Context(), "")
+		registry, err := template.Fetch()
 		if err != nil {
 			writeServiceError(w, err)
 			return

@@ -118,12 +118,8 @@ func TestConfigureInstallsLaunchersAndManagedConfigs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	res, err := Configure(context.Background(), root, "/usr/local/bin/one", false)
-	if err != nil {
+	if _, err := Configure(context.Background(), root, "/usr/local/bin/one", false); err != nil {
 		t.Fatalf("Configure failed: %v", err)
-	}
-	if len(res.Warnings) != 0 {
-		t.Fatalf("unexpected warnings: %+v", res.Warnings)
 	}
 	for _, rel := range []string{
 		workspace.ManagedHooksConfigFilename,

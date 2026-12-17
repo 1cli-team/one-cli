@@ -16,5 +16,5 @@ export function useWorkspace(entryId?: string) {
 		() => getOverview(contextEntryId, environment),
 		{ shouldRetryOnError: false },
 	);
-	return { registry, workspace, contextEntryId, overview, environment, available };
+	return { registry, workspace, contextEntryId, overview, available };
 }

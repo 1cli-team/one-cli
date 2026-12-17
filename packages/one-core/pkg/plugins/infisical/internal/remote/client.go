@@ -40,7 +40,7 @@ func newRestyClient(ctx context.Context, siteURL, token string) *resty.Client {
 	}
 	return resty.NewWithClient(httpClient).
 		SetBaseURL(util.AppendAPIEndpoint(siteURL)).
-		SetHeader("User-Agent", "one-cli/"+clientVersion).
+		SetHeader("User-Agent", userAgent).
 		SetAuthToken(token).
 		SetRedirectPolicy(resty.NoRedirectPolicy()).
 		OnBeforeRequest(func(_ *resty.Client, request *resty.Request) error {
@@ -55,7 +55,6 @@ type Client struct {
 	ctx         context.Context
 	http        *resty.Client
 	cfg         *WorkspaceConfig
-	credentials *Credentials
 	accessToken string
 }
 
@@ -70,29 +69,23 @@ func NewClient(ctx context.Context, cfg *WorkspaceConfig, creds *Credentials) (*
 		ctx:         ctx,
 		http:        newRestyClient(ctx, cfg.SiteURLOrDefault(), creds.AccessToken),
 		cfg:         cfg,
-		credentials: creds,
 		accessToken: creds.AccessToken,
 	}, nil
 }
 
-// clientVersion is overridden at link-time via -ldflags. We don't bother
-// reading the binary version because the cobra layer is the only place
-// that has it, and the secrets layer doesn't need it for any decision.
-var clientVersion = "0.0.0-dev"
+const userAgent = "one-cli/infisical"
 
-// ListSecrets reads every key at the given path/environment, optionally
-// recursively when the caller requests a folder subtree.
-func (c *Client) ListSecrets(env, secretPath string, recursive bool) ([]models.Secret, error) {
-	return c.listSecrets(env, secretPath, recursive, true)
+// ListSecrets reads every key at the given path/environment.
+func (c *Client) ListSecrets(env, secretPath string) ([]models.Secret, error) {
+	return c.listSecrets(env, secretPath, true)
 }
 
-func (c *Client) listSecrets(env, secretPath string, recursive, expandReferences bool) ([]models.Secret, error) {
+func (c *Client) listSecrets(env, secretPath string, expandReferences bool) ([]models.Secret, error) {
 	res, err := secretsapi.CallListSecretsV3(nil, c.http, secretsapi.ListSecretsV3RawRequest{
 		ProjectID:              c.cfg.ProjectID,
 		Environment:            env,
 		SecretPath:             secretPath,
 		ExpandSecretReferences: expandReferences,
-		Recursive:              recursive,
 	})
 	if err != nil {
 		if c.ctx.Err() != nil {
@@ -100,11 +93,7 @@ func (c *Client) listSecrets(env, secretPath string, recursive, expandReferences
 		}
 		return nil, mapAPIError(err)
 	}
-	secrets := res.Secrets
-	if recursive {
-		util.EnsureUniqueSecretsByKey(&secrets, false)
-	}
-	return util.SortSecretsByKeys(secrets), nil
+	return util.SortSecretsByKeys(res.Secrets), nil
 }
 
 // RetrieveSecret reads a single key. Returns ENV_KEY_NOT_FOUND when

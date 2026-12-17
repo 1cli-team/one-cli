@@ -16,13 +16,6 @@ import (
 	"strings"
 )
 
-// LocaleAuto is the sentinel value preferences uses for
-// "follow the machine locale". Mirrored here as a typed constant so
-// resolution code reads naturally:
-//
-//	resolved := i18n.Resolve(prefs.Locale)
-const LocaleAuto = "auto"
-
 // Resolve picks the locale to activate. Cases:
 //
 //   - storedLocale is one of "zh-CN" / "en-US" → that's it (user

@@ -169,7 +169,7 @@ func collectTasks(valid map[string]struct{}) error {
 	if err != nil {
 		return err
 	}
-	catalog, _, err := tasks.Catalog(workspace)
+	catalog, err := tasks.Catalog(workspace)
 	if err != nil {
 		return err
 	}

@@ -92,7 +92,7 @@ func (app *Application) Execute(ctx context.Context, version string, args []stri
 			}
 			available := map[string]bool{}
 			if w, e := execution.ResolveWorkspaceScope(execution.NewScope(ctx, root)); e == nil {
-				if catalog, _, e := tasks.Catalog(w); e == nil {
+				if catalog, e := tasks.Catalog(w); e == nil {
 					for _, task := range catalog {
 						if task.Operation == "dev" {
 							available[task.Project] = true

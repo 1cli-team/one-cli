@@ -76,7 +76,7 @@ func runAdd(cmd *cobra.Command, service *creationmodule.Service, positional stri
 	templateID := positional
 	interactive := !flags.yes && output.CanPrompt()
 
-	registry, err := template.Fetch(cmd.Context(), "")
+	registry, err := template.Fetch()
 	if err != nil {
 		return err
 	}

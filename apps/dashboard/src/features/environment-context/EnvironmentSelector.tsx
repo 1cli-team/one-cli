@@ -1,4 +1,3 @@
-import { Layers3 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -20,10 +19,8 @@ import {
  * fixed CLI default environment.
  */
 export function EnvironmentSelector({
-	variant = "default",
 	environments = DASHBOARD_ENVIRONMENTS,
 }: {
-	variant?: "default" | "icon";
 	environments?: readonly string[];
 }) {
 	const { t } = useTranslation();
@@ -43,34 +40,26 @@ export function EnvironmentSelector({
 	}
 
 	return (
-		<>
-			<Select
-				value={selected}
-				onValueChange={(value) => selectEnvironment(value as DashboardEnvironment)}
+		<Select
+			value={selected}
+			onValueChange={(value) => selectEnvironment(value as DashboardEnvironment)}
+		>
+			<SelectTrigger
+				size="sm"
+				className="w-20 shrink-0 px-2 text-xs font-medium ud-sm:w-28 [&>span:first-child]:truncate"
+				aria-label={`${label}: ${selectedLabel}`}
 			>
-				<SelectTrigger
-					size="sm"
-					showChevron={variant !== "icon"}
-					className={
-						variant === "icon"
-							? "h-9 w-9 shrink-0 justify-center border-0 bg-transparent p-0 shadow-none hover:bg-accent"
-							: "w-20 shrink-0 px-2 text-xs font-medium ud-sm:w-28 [&>span:first-child]:truncate"
-					}
-					title={variant === "icon" ? `${label}: ${selectedLabel}` : undefined}
-					aria-label={`${label}: ${selectedLabel}`}
-				>
-					{variant === "icon" ? <Layers3 className="size-4" /> : <SelectValue />}
-				</SelectTrigger>
-				<SelectContent>
-					{visibleEnvironments.map((environment) => (
-						<SelectItem key={environment} value={environment} className="font-mono text-xs">
-							{t(`environmentSwitcher.${environment}`, {
-								defaultValue: environment,
-							})}
-						</SelectItem>
-					))}
-				</SelectContent>
-			</Select>
-		</>
+				<SelectValue />
+			</SelectTrigger>
+			<SelectContent>
+				{visibleEnvironments.map((environment) => (
+					<SelectItem key={environment} value={environment} className="font-mono text-xs">
+						{t(`environmentSwitcher.${environment}`, {
+							defaultValue: environment,
+						})}
+					</SelectItem>
+				))}
+			</SelectContent>
+		</Select>
 	);
 }

@@ -162,9 +162,8 @@ func Get(ctx context.Context, projectRoot string, in GetInput) (*GetResult, erro
 
 // ListInput captures `env list` flags.
 type ListInput struct {
-	Env       string
-	Path      string
-	Recursive bool
+	Env  string
+	Path string
 
 	Cfg   *WorkspaceConfig
 	Creds *Credentials
@@ -228,8 +227,7 @@ func Delete(ctx context.Context, projectRoot string, in DeleteInput) (*DeleteRes
 	}, nil
 }
 
-// List returns the keys at a given path/env (without values). Recursive
-// mode walks subfolders too.
+// List returns the keys at a given path/env (without values).
 func List(ctx context.Context, projectRoot string, in ListInput) (*ListResult, error) {
 	cfg, creds, err := resolveCfgAndCreds(projectRoot, in.Cfg, in.Creds)
 	if err != nil {
@@ -244,7 +242,7 @@ func List(ctx context.Context, projectRoot string, in ListInput) (*ListResult, e
 		return nil, err
 	}
 	path := NormalizePath(in.Path)
-	secrets, err := client.ListSecrets(env, path, in.Recursive)
+	secrets, err := client.ListSecrets(env, path)
 	if err != nil {
 		return nil, err
 	}

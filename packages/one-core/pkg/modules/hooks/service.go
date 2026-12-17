@@ -20,7 +20,6 @@ type Result struct {
 	GitChanges   []fsutil.FileChange `json:"git_changes"`
 	GitDirectory string              `json:"git_directory"`
 	HooksPath    string              `json:"hooks_path,omitempty"`
-	Warnings     []string            `json:"warnings,omitempty"`
 }
 
 func (r *Result) RenderTTY(w io.Writer) {
@@ -30,14 +29,7 @@ func (r *Result) RenderTTY(w io.Writer) {
 		fmt.Fprintln(w, i18n.T("hooks.updated"))
 	}
 	for _, change := range append(append([]fsutil.FileChange{}, r.Changes...), r.GitChanges...) {
-		action := i18n.T("hooks.write")
-		if change.Remove {
-			action = i18n.T("hooks.remove")
-		}
-		fmt.Fprintf(w, "  %s %s\n", action, change.Path)
-	}
-	for _, warning := range r.Warnings {
-		fmt.Fprintf(w, "  %s\n", warning)
+		fmt.Fprintf(w, "  %s %s\n", i18n.T("hooks.write"), change.Path)
 	}
 	fmt.Fprintln(w, i18n.T("hooks.next_steps"))
 }

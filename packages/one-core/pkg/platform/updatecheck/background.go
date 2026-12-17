@@ -19,8 +19,6 @@ import (
 // go/task/mise build is deliberately insufficient to enable self-updates.
 var buildChannel = "development"
 
-func Channel() string { return buildChannel }
-
 const refreshInterval = 24 * time.Hour
 const workerCommand = "__self-update"
 const workerPrefix = ".update-worker-"
