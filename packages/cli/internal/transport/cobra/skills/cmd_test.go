@@ -10,9 +10,10 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/output"
 	skillsmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/skills"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 )
 
 func TestPassthroughPreservesUpstreamArguments(t *testing.T) {
@@ -44,7 +45,7 @@ func TestConfigureHelpRefreshesBothLanguages(t *testing.T) {
 		if err := i18n.Init(test.locale); err != nil {
 			t.Fatal(err)
 		}
-		i18n.RefreshTree(root)
+		i18ncobra.RefreshTree(root)
 		if !strings.Contains(cmd.Short, test.short) || !strings.Contains(cmd.Flags().Lookup("dry-run").Usage, test.flag) {
 			t.Fatalf("help did not refresh to %s: %s", test.locale, cmd.Short)
 		}

@@ -4,9 +4,9 @@ package templatescmd
 import (
 	"github.com/spf13/cobra"
 
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/output"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/template"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 )
 
 func Commands() []*cobra.Command {
@@ -18,9 +18,9 @@ func Commands() []*cobra.Command {
 		Use:  "list",
 		RunE: runList,
 	}
-	i18n.MarkShort(list, "templates.list.short")
+	i18ncobra.MarkShort(list, "templates.list.short")
 	parent.AddCommand(list)
-	i18n.MarkShort(parent, "templates.short")
+	i18ncobra.MarkShort(parent, "templates.short")
 	return []*cobra.Command{parent}
 }
 

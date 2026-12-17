@@ -9,8 +9,9 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/terminalui"
+	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/terminalui"
 )
 
 // TTYRenderer is implemented by result payloads that want a
@@ -48,11 +49,11 @@ func Emit(payload any) {
 
 // EmitError writes the error envelope on stderr. Structured modes (JSON / YAML)
 // emit the corresponding format; TTY mode presents the cause and recovery steps.
-func EmitError(err *Error) {
+func EmitError(err *cliErrors.Error) {
 	emitErrorTo(os.Stderr, err)
 }
 
-func emitErrorTo(w io.Writer, err *Error) {
+func emitErrorTo(w io.Writer, err *cliErrors.Error) {
 	// Cooperative cancellation is a valid user choice. Keep the stable error
 	// code internally for control flow, but do not paint it as a failure or
 	// emit a machine error envelope.
@@ -61,9 +62,9 @@ func emitErrorTo(w io.Writer, err *Error) {
 	}
 	switch resolve() {
 	case resolvedJSON:
-		emitJSON(w, err.envelope())
+		emitJSON(w, err.Envelope())
 	case resolvedYAML:
-		emitYAML(w, err.envelope())
+		emitYAML(w, err.Envelope())
 	default:
 		ui := terminalui.New(w)
 		ui.Blank()

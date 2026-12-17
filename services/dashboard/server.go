@@ -13,7 +13,6 @@ import (
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/localdb"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical/authentication"
 )
 
 // Run serves a single browser session until the caller cancels its context.
@@ -49,18 +48,18 @@ func Run(ctx context.Context, opts MuxOpts, host string, port int, entryID strin
 	opts.ExpectedHosts = expectedHosts
 	opts.session = &browserSession{origin: origin, ticket: rand.Text(), token: rand.Text(), proof: rand.Text(), cookieName: "one_dashboard_" + strconv.Itoa(tcpAddr.Port)}
 	opts.Lifecycle = ctx
-	shared := authentication.NewSharedCredentialsService()
-	opts.SharedCredentials = shared
-	authCtx, cancel := context.WithCancel(ctx)
-	done := make(chan struct{})
-	go func() { defer close(done); shared.Run(authCtx) }()
-	defer func() { cancel(); <-done }()
 	// Keep BaseContext uncanceled so server.Shutdown(drain) gives in-flight writes
 	// the full 5-second grace window instead of aborting r.Context() immediately.
+	handler, stopPlugins, err := buildMux(opts)
+	if err != nil {
+		return err
+	}
+	defer stopPlugins()
 	server := &http.Server{
-		Handler:           buildMux(opts),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      3 * time.Minute,
 		IdleTimeout:       60 * time.Second,
 		MaxHeaderBytes:    16 << 10,
 	}

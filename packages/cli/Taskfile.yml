@@ -46,6 +46,7 @@ tasks:
     cmds:
       - go run ./tools/verify-cli-references
       - go run ./tools/verify-help
+      - go run ./tools/repo-checks consistency
   verify-node-workspace:
     cmds: ['go run ./tools/repo-checks node-workspace']
   install-launcher:

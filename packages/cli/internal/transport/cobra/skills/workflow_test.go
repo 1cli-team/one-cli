@@ -12,10 +12,10 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/prompt"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/execution"
 	skillsmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/skills"
 	platformprocess "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/process"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/prompt"
 )
 
 func testInspection(context.Context, string) (*skillsmodule.Inspection, error) {

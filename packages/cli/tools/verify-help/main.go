@@ -32,7 +32,9 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"github.com/torchstellar-team/one-cli/packages/cli/internal/bootstrap/cli"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/helpui"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/helpui"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 )
 
 func main() {
@@ -56,9 +58,22 @@ func main() {
 func run() []string {
 	root := cli.RootCmd()
 	var problems []string
-	problems = append(problems, checkRootHelp(root)...)
-	problems = append(problems, checkAllHelp(root)...)
-	problems = append(problems, checkExampleFlags(root)...)
+	for _, locale := range []string{"en-US", "zh-CN"} {
+		if err := i18n.Init(locale); err != nil {
+			problems = append(problems, fmt.Sprintf("[%s] init locale: %v", locale, err))
+			continue
+		}
+		i18ncobra.RefreshTree(root)
+		for _, p := range checkRootHelp(root) {
+			problems = append(problems, fmt.Sprintf("[%s] %s", locale, p))
+		}
+		for _, p := range checkAllHelp(root) {
+			problems = append(problems, fmt.Sprintf("[%s] %s", locale, p))
+		}
+		for _, p := range checkExampleFlags(root) {
+			problems = append(problems, fmt.Sprintf("[%s] %s", locale, p))
+		}
+	}
 	return problems
 }
 

@@ -27,7 +27,7 @@ async function mount() {
 	}
 
 	const preferences = await getPreferences();
-	const resolved = resolveLocale(preferences.stored_locale);
+	const resolved = resolveLocale(preferences.stored_locale, preferences.resolved);
 	useLocaleStore.setState({ mode: preferences.stored_locale, resolved });
 	await i18n.changeLanguage(resolved);
 	if (preferences.theme) {

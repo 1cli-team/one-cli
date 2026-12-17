@@ -20,6 +20,7 @@ type Options struct {
 	Environment string
 	Force       bool
 	UI          string
+	Structured  bool
 }
 type Task struct {
 	waitFor      []string

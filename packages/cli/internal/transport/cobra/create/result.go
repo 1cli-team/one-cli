@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/terminalui"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/terminalui"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/userdirs"
 )
 

@@ -7,6 +7,7 @@ import (
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/execution"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/fsutil"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/secrets"
 )
@@ -173,8 +174,14 @@ func (s *Service) Set(ctx context.Context, input SetInput) (*SetResult, error) {
 	}
 	createdEnvironment := false
 	if !input.RepositoryReadOnly && environment != "" && !contains(resolution.Declared, environment) {
-		if _, err := workspace.EnsureEnvironment(root, environment); err != nil {
+		unlockManifest, err := fsutil.WorkspaceLock(ctx, root, "manifest")
+		if err != nil {
 			return nil, err
+		}
+		_, ensureErr := workspace.EnsureEnvironment(root, environment)
+		unlockManifest()
+		if ensureErr != nil {
+			return nil, ensureErr
 		}
 		createdEnvironment = true
 	}

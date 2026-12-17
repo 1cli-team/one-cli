@@ -3,10 +3,10 @@ package envcmd
 import (
 	"github.com/spf13/cobra"
 
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/output"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/prompt"
 	environmentmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/environment"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/prompt"
 	remote "github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical"
 )
 

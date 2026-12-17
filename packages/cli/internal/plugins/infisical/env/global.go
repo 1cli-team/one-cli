@@ -3,33 +3,34 @@ package envcmd
 import (
 	"github.com/spf13/cobra"
 
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/output"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/prompt"
 	environmentmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/environment"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/prompt"
 	remote "github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical"
 )
 
 func configureGlobal(parent *cobra.Command, deps Dependencies) {
 	parent.PersistentFlags().Bool("global", false, i18n.T("env.flag.global"))
-	i18n.MarkFlagUsage(parent, "global", "env.flag.global")
+	i18ncobra.MarkFlagUsage(parent, "global", "env.flag.global")
 	parent.PersistentFlags().String("path", "/", i18n.T("env.flag.path"))
-	i18n.MarkFlagUsage(parent, "path", "env.flag.path")
+	i18ncobra.MarkFlagUsage(parent, "path", "env.flag.path")
 	bind := &cobra.Command{
 		Use:     "bind",
 		Short:   i18n.T("env.bind.short"),
 		Long:    i18n.T("env.bind.tip"),
 		Example: "  one env bind\n  one env bind --create\n  one env bind --project-id PROJECT_ID\n  one env bind --global",
-		Args:    i18n.NoArgs,
+		Args:    i18ncobra.NoArgs,
 	}
-	i18n.MarkShort(bind, "env.bind.short")
-	i18n.MarkLong(bind, "env.bind.tip")
+	i18ncobra.MarkShort(bind, "env.bind.short")
+	i18ncobra.MarkLong(bind, "env.bind.tip")
 	bind.Flags().String("project-id", "", i18n.T("env.flag.project_id"))
-	i18n.MarkFlagUsage(bind, "project-id", "env.flag.project_id")
+	i18ncobra.MarkFlagUsage(bind, "project-id", "env.flag.project_id")
 	bind.Flags().Bool("create", false, i18n.T("env.bind.flag.create"))
-	i18n.MarkFlagUsage(bind, "create", "env.bind.flag.create")
+	i18ncobra.MarkFlagUsage(bind, "create", "env.bind.flag.create")
 	bind.Flags().String("env", "", i18n.T("env.flag.default_environment"))
-	i18n.MarkFlagUsage(bind, "env", "env.flag.default_environment")
+	i18ncobra.MarkFlagUsage(bind, "env", "env.flag.default_environment")
 	bind.RunE = func(c *cobra.Command, _ []string) error {
 		global, _ := c.Flags().GetBool("global")
 		id, _ := c.Flags().GetString("project-id")
@@ -82,7 +83,7 @@ func configureGlobal(parent *cobra.Command, deps Dependencies) {
 		output.Emit(bindOutput{l})
 		return nil
 	}
-	unset := &cobra.Command{Use: "unset <KEY>", Short: i18n.T("env.unset.short"), Args: i18n.ExactArgs(1), RunE: func(c *cobra.Command, args []string) error {
+	unset := &cobra.Command{Use: "unset <KEY>", Short: i18n.T("env.unset.short"), Args: i18ncobra.ExactArgs(1), RunE: func(c *cobra.Command, args []string) error {
 		env, _ := c.Flags().GetString("env")
 		project, _ := c.Flags().GetString("project")
 		r, e := deps.Service.Delete(c.Context(), environmentmodule.DeleteInput{Scope: commandScope(c), Environment: env, Project: project, Key: args[0]})
@@ -92,11 +93,11 @@ func configureGlobal(parent *cobra.Command, deps Dependencies) {
 		output.Emit(r)
 		return nil
 	}}
-	i18n.MarkShort(unset, "env.unset.short")
+	i18ncobra.MarkShort(unset, "env.unset.short")
 	unset.Flags().String("env", "", i18n.T("env.flag.environment_name"))
-	i18n.MarkFlagUsage(unset, "env", "env.flag.environment_name")
+	i18ncobra.MarkFlagUsage(unset, "env", "env.flag.environment_name")
 	unset.Flags().StringP("project", "p", "", i18n.T("env.flag.project_selector"))
-	i18n.MarkFlagUsage(unset, "project", "env.flag.project_selector")
+	i18ncobra.MarkFlagUsage(unset, "project", "env.flag.project_selector")
 	parent.AddCommand(unset, bind)
 	for _, c := range append([]*cobra.Command{parent}, parent.Commands()...) {
 		if c == bind {
@@ -139,7 +140,7 @@ func configureGlobal(parent *cobra.Command, deps Dependencies) {
 			case "list":
 				result, e = remote.ListGlobal(cmd.Context(), env, folder)
 			case "unset":
-				result, e = remote.GlobalSecret(cmd.Context(), cmd.Name(), env, folder, args[0], "")
+				result, e = remote.DeleteGlobalSecret(cmd.Context(), env, folder, args[0])
 			case "set":
 				key, _ := parseSetArgs(args)
 				value, provided, err := readSetValue(cmd, args)
@@ -170,7 +171,11 @@ func configureGlobal(parent *cobra.Command, deps Dependencies) {
 						break
 					}
 				}
-				result, e = remote.GlobalSecret(cmd.Context(), action, env, folder, key, value)
+				if action == "update" {
+					result, e = remote.UpdateGlobalSecret(cmd.Context(), env, folder, key, value)
+				} else {
+					result, e = remote.CreateGlobalSecret(cmd.Context(), env, folder, key, value)
+				}
 			default:
 				return i18n.Errorf("env.global_unsupported", cmd.Name())
 			}

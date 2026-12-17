@@ -6,11 +6,12 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/output"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/prompt"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/execution"
 	skillsmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/skills"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/prompt"
 )
 
 type selectionPrompt func(context.Context, string, string, []prompt.Option[string], []string) ([]string, error)
@@ -24,7 +25,7 @@ func configureCommand(installer skillsmodule.Installer, canPrompt func() bool, p
 	var agents []string
 	var names []string
 	cmd := &cobra.Command{
-		Use: "skills", Args: i18n.NoArgs,
+		Use: "skills", Args: i18ncobra.NoArgs,
 		Example: "  one init skills --dry-run -o json\n  one init skills\n  one init skills --skill one-go\n  one init skills --install-recommend\n  one init skills --install-recommend --dry-run -o json\n  one init skills --install-recommend --yes\n  one skills update --project",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if recommend && cmd.Flags().Changed("skill") {
@@ -69,15 +70,15 @@ func configureCommand(installer skillsmodule.Installer, canPrompt func() bool, p
 	cmd.Flags().StringSliceVar(&agents, "agent", nil, i18n.T("skills.batch.agent_flag"))
 	cmd.Flags().BoolVar(&global, "global", false, i18n.T("skills.batch.global_flag"))
 	cmd.Flags().BoolVar(&copySkills, "copy", false, i18n.T("skills.batch.copy_flag"))
-	i18n.MarkFlagUsage(cmd, "dry-run", "skills.init_dry_run")
-	i18n.MarkFlagUsage(cmd, "skill", "skills.init_names")
-	i18n.MarkFlagUsage(cmd, "install-recommend", "skills.recommend.flag")
-	i18n.MarkFlagUsage(cmd, "yes", "skills.recommend.yes")
-	i18n.MarkFlagUsage(cmd, "agent", "skills.batch.agent_flag")
-	i18n.MarkFlagUsage(cmd, "global", "skills.batch.global_flag")
-	i18n.MarkFlagUsage(cmd, "copy", "skills.batch.copy_flag")
-	i18n.MarkShort(cmd, "skills.init_short")
-	i18n.MarkLong(cmd, "skills.init_tip")
+	i18ncobra.MarkFlagUsage(cmd, "dry-run", "skills.init_dry_run")
+	i18ncobra.MarkFlagUsage(cmd, "skill", "skills.init_names")
+	i18ncobra.MarkFlagUsage(cmd, "install-recommend", "skills.recommend.flag")
+	i18ncobra.MarkFlagUsage(cmd, "yes", "skills.recommend.yes")
+	i18ncobra.MarkFlagUsage(cmd, "agent", "skills.batch.agent_flag")
+	i18ncobra.MarkFlagUsage(cmd, "global", "skills.batch.global_flag")
+	i18ncobra.MarkFlagUsage(cmd, "copy", "skills.batch.copy_flag")
+	i18ncobra.MarkShort(cmd, "skills.init_short")
+	i18ncobra.MarkLong(cmd, "skills.init_tip")
 	return cmd
 }
 
@@ -122,7 +123,7 @@ func Commands(run skillsmodule.RunFunc) []*cobra.Command {
 			return run(cmd.Context(), dir, args, cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr())
 		},
 	}
-	i18n.MarkShort(cmd, "skills.short")
-	i18n.MarkLong(cmd, "skills.tip")
+	i18ncobra.MarkShort(cmd, "skills.short")
+	i18ncobra.MarkLong(cmd, "skills.tip")
 	return []*cobra.Command{cmd}
 }

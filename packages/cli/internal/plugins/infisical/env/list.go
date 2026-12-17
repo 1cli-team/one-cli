@@ -3,9 +3,10 @@ package envcmd
 import (
 	"github.com/spf13/cobra"
 
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/output"
 	environmentmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/environment"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 )
 
 func newListCmd(deps Dependencies) *cobra.Command {
@@ -26,9 +27,9 @@ func newListCmd(deps Dependencies) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVarP(&project, "project", "p", "", i18n.T("env.flag.project"))
-	i18n.MarkFlagUsage(cmd, "project", "env.flag.project")
+	i18ncobra.MarkFlagUsage(cmd, "project", "env.flag.project")
 	cmd.Flags().StringVar(&environment, "env", "", i18n.T("env.flag.environment"))
-	i18n.MarkFlagUsage(cmd, "env", "env.flag.environment")
-	i18n.MarkShort(cmd, "env.list.short")
+	i18ncobra.MarkFlagUsage(cmd, "env", "env.flag.environment")
+	i18ncobra.MarkShort(cmd, "env.list.short")
 	return cmd
 }

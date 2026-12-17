@@ -4,9 +4,6 @@ import (
 	"context"
 	"strings"
 
-	api "github.com/infisical/go-sdk/packages/api/secrets"
-	"github.com/infisical/go-sdk/packages/models"
-
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
@@ -84,7 +81,7 @@ func fetchSecretsForProjects(ctx context.Context, projectRoot string, dirs []str
 	if err != nil {
 		return nil, err
 	}
-	folders := make(map[string][]models.Secret, len(paths))
+	folders := make(map[string][]Secret, len(paths))
 	for _, secret := range snapshot {
 		// A recursive response must identify each secret's folder. Treating a
 		// missing path as root would distribute project-only values to siblings.
@@ -109,17 +106,10 @@ func fetchSecretsForProjects(ctx context.Context, projectRoot string, dirs []str
 	return result, nil
 }
 
-func fetchSnapshot(ctx context.Context, cfg *WorkspaceConfig, creds *Credentials, env string) ([]models.Secret, error) {
-	client := newRestyClient(ctx, cfg.SiteURLOrDefault(), creds.AccessToken)
-	response, err := api.CallListSecretsV3(nil, client, api.ListSecretsV3RawRequest{
-		ProjectID: cfg.ProjectID, Environment: env, SecretPath: "/",
-		ExpandSecretReferences: true, Recursive: true,
-	})
-	if ctx.Err() != nil {
-		return nil, ctx.Err()
-	}
+func fetchSnapshot(ctx context.Context, cfg *WorkspaceConfig, creds *Credentials, env string) ([]Secret, error) {
+	client, err := NewClient(ctx, cfg, creds)
 	if err != nil {
-		return nil, mapAPIError(err)
+		return nil, err
 	}
-	return response.Secrets, nil
+	return client.listSecrets(env, "/", true, true)
 }

@@ -8,10 +8,11 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/output"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/execution"
 	environmentmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/environment"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 )
 
 type Dependencies struct {
@@ -23,7 +24,7 @@ func Commands(deps Dependencies) []*cobra.Command {
 		Use:     "env",
 		Long:    i18n.T("env.tip"),
 		Example: "  one env\n  one env set DATABASE_URL\n  one env list",
-		Args:    i18n.NoArgs,
+		Args:    i18ncobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			summary, err := deps.Service.Summary(commandScope(cmd))
 			if err != nil {
@@ -35,8 +36,8 @@ func Commands(deps Dependencies) []*cobra.Command {
 	}
 	parent.AddCommand(newSetCmd(deps), newListCmd(deps))
 	configureGlobal(parent, deps)
-	i18n.MarkShort(parent, "env.short")
-	i18n.MarkLong(parent, "env.tip")
+	i18ncobra.MarkShort(parent, "env.short")
+	i18ncobra.MarkLong(parent, "env.tip")
 	return []*cobra.Command{parent}
 }
 

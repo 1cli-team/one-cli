@@ -10,6 +10,9 @@ import (
 // use these operations, which verify the active session and saved location.
 type GlobalLocation = remote.GlobalLocation
 type GlobalListing = remote.GlobalListing
+type GlobalSecretValue = remote.GlobalSecretValue
+type GlobalSecretMutation = remote.GlobalSecretMutation
+type RemoteEnvironment = remote.RemoteEnvironment
 type RemoteProject = remote.RemoteProject
 
 func Projects(ctx context.Context) ([]RemoteProject, error)          { return remote.Projects(ctx) }
@@ -21,14 +24,23 @@ func BindGlobal(ctx context.Context, id, env string) (*GlobalLocation, error) {
 func ListGlobal(ctx context.Context, env, path string) (*GlobalListing, error) {
 	return remote.ListGlobal(ctx, env, path)
 }
-func GlobalSecret(ctx context.Context, action, env, path, key, value string) (any, error) {
-	return remote.GlobalSecret(ctx, action, env, path, key, value)
+func GetGlobalSecret(ctx context.Context, env, path, key string) (*GlobalSecretValue, error) {
+	return remote.GetGlobalSecret(ctx, env, path, key)
+}
+func CreateGlobalSecret(ctx context.Context, env, path, key, value string) (*GlobalSecretMutation, error) {
+	return remote.CreateGlobalSecret(ctx, env, path, key, value)
+}
+func UpdateGlobalSecret(ctx context.Context, env, path, key, value string) (*GlobalSecretMutation, error) {
+	return remote.UpdateGlobalSecret(ctx, env, path, key, value)
+}
+func DeleteGlobalSecret(ctx context.Context, env, path, key string) (*GlobalSecretMutation, error) {
+	return remote.DeleteGlobalSecret(ctx, env, path, key)
 }
 func CreateGlobalFolder(ctx context.Context, env, path, name string) error {
 	return remote.CreateGlobalFolder(ctx, env, path, name)
 }
 
-func GlobalSummary(ctx context.Context) (*GlobalLocation, []remote.RemoteEnvironment, error) {
+func GlobalSummary(ctx context.Context) (*GlobalLocation, []RemoteEnvironment, error) {
 	return remote.GlobalSummary(ctx)
 }
 

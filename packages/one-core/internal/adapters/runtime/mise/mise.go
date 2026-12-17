@@ -14,15 +14,21 @@ import (
 	"sync"
 	"time"
 
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/mirror"
+	"github.com/torchstellar-team/one-cli/packages/one-core/internal/adapters/runtime/mise/miserelease"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/process"
 	runtimeport "github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/runtime"
 )
 
-type Provider struct{}
+// EnvResolver optionally enriches a child environment and supplies the mise
+// download mirror origin before invoking or bootstrapping mise.
+type EnvResolver func(directory string, env []string) (resolvedEnv []string, miseSource string, err error)
+
+type Provider struct {
+	ResolveEnv EnvResolver
+	Out        io.Writer
+}
 
 type cachedResolution struct {
 	selected resolvedBinary
@@ -40,14 +46,20 @@ func (p Provider) Prepare(ctx context.Context, command runtimeport.Command) (run
 	return p.PrepareCLI(ctx, command)
 }
 
-func (Provider) PrepareCLI(ctx context.Context, command runtimeport.Command) (runtimeport.Command, error) {
-	mirrors, err := mirror.Resolve(command.Directory, command.Env)
-	if err != nil {
-		return command, err
+func (p Provider) PrepareCLI(ctx context.Context, command runtimeport.Command) (runtimeport.Command, error) {
+	miseSource := miserelease.BaseURL
+	if p.ResolveEnv != nil {
+		resolvedEnv, source, err := p.ResolveEnv(command.Directory, command.Env)
+		if err != nil {
+			return command, err
+		}
+		command.Env = resolvedEnv
+		if source != "" {
+			miseSource = source
+		}
 	}
-	command.Env = mirrors.Env
 	paths, pathsErr := defaultPaths()
-	cacheKey := os.Getenv("ONE_MISE_BINARY") + "\x00" + envValue(command.Env, "PATH") + "\x00" + paths.runtimeRoot() + "\x00" + mirrors.MiseSource
+	cacheKey := os.Getenv("ONE_MISE_BINARY") + "\x00" + envValue(command.Env, "PATH") + "\x00" + paths.runtimeRoot() + "\x00" + miseSource
 	var selected resolvedBinary
 	var hit bool
 	resolveCacheMu.Lock()
@@ -61,9 +73,14 @@ func (Provider) PrepareCLI(ctx context.Context, command runtimeport.Command) (ru
 	resolveCacheMu.Unlock()
 	if !hit {
 		download := defaultDownloader()
-		download.baseURL = strings.TrimRight(mirrors.MiseSource, "/") + "/v" + managedVersion
-		i := installer{root: paths.runtimeRoot(), downloader: download, out: os.Stderr}
-		r := binaryResolver{paths: paths, pathsErr: pathsErr, asset: currentAsset, install: i.ensure, out: os.Stderr}
+		download.baseURL = strings.TrimRight(miseSource, "/") + "/v" + managedVersion
+		out := p.Out
+		if out == nil {
+			out = io.Discard
+		}
+		i := installer{root: paths.runtimeRoot(), downloader: download, out: out}
+		r := binaryResolver{paths: paths, pathsErr: pathsErr, asset: currentAsset, install: i.ensure, out: out}
+		var err error
 		selected, err = r.resolve(ctx, command)
 		if err != nil {
 			return command, err
@@ -145,7 +162,7 @@ func (r binaryResolver) resolve(ctx context.Context, command runtimeport.Command
 	}
 	path, err := r.install(ctx, a)
 	if err != nil {
-		return resolvedBinary{}, cliErrors.New(cliErrors.MISE_INSTALL_FAILED, i18n.Tf("mise.prepare_failed", managedVersion, a.Platform, r.paths.runtimeRoot(), err)).WithRemediation(output.Remediation{
+		return resolvedBinary{}, cliErrors.New(cliErrors.MISE_INSTALL_FAILED, i18n.Tf("mise.prepare_failed", managedVersion, a.Platform, r.paths.runtimeRoot(), err)).WithRemediation(cliErrors.Remediation{
 			Action: "prepare-mise", Hint: i18n.T("mise.prepare_hint"),
 		})
 	}

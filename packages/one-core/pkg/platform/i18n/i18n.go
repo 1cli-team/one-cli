@@ -32,9 +32,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"sync"
-
-	"github.com/spf13/cobra"
-	"github.com/spf13/pflag"
 )
 
 //go:embed locales/*.json
@@ -51,13 +48,6 @@ const (
 	// Currently same as FallbackLocale — kept as a separate constant
 	// so we can tune them independently later.
 	DefaultLocale = "en-US"
-
-	// AnnotationShort is the cobra command annotation key under
-	// which we store the i18n message key for cmd.Short. RefreshTree
-	// uses it to re-resolve translations after locale changes.
-	AnnotationShort = "one.i18n.short"
-	AnnotationLong  = "one.i18n.long"
-	AnnotationFlag  = "one.i18n.flag"
 )
 
 var (
@@ -164,79 +154,6 @@ func Tf(key string, args ...any) string {
 // Errorf formats a localized error, preserving fmt.Errorf's %w wrapping.
 func Errorf(key string, args ...any) error {
 	return fmt.Errorf(T(key), args...)
-}
-
-// MarkShort records the i18n key for cmd.Short and immediately
-// applies the translation. After locale changes (Init), call
-// RefreshTree(root) so cmd.Short picks up the new locale.
-func MarkShort(cmd *cobra.Command, key string) {
-	if cmd.Annotations == nil {
-		cmd.Annotations = map[string]string{}
-	}
-	cmd.Annotations[AnnotationShort] = key
-	cmd.Short = T(key)
-}
-
-// MarkLong is the Long counterpart to MarkShort.
-func MarkLong(cmd *cobra.Command, key string) {
-	if cmd.Annotations == nil {
-		cmd.Annotations = map[string]string{}
-	}
-	cmd.Annotations[AnnotationLong] = key
-	cmd.Long = T(key)
-}
-
-// MarkFlagUsage stores a catalogue key on one local flag and refreshes its
-// help text immediately. It is safe to call after StringVar/BoolVar and before
-// the command is mounted on the root.
-func MarkFlagUsage(cmd *cobra.Command, name, key string) {
-	if cmd == nil {
-		return
-	}
-	flag := cmd.Flags().Lookup(name)
-	if flag == nil {
-		flag = cmd.PersistentFlags().Lookup(name)
-	}
-	if flag == nil {
-		return
-	}
-	if flag.Annotations == nil {
-		flag.Annotations = map[string][]string{}
-	}
-	flag.Annotations[AnnotationFlag] = []string{key}
-	flag.Usage = T(key)
-}
-
-func refreshFlagSet(set *pflag.FlagSet) {
-	if set == nil {
-		return
-	}
-	set.VisitAll(func(flag *pflag.Flag) {
-		if keys := flag.Annotations[AnnotationFlag]; len(keys) > 0 {
-			flag.Usage = T(keys[0])
-		}
-	})
-}
-
-// RefreshTree re-evaluates every annotated Short under root in the
-// active locale. Intended to be called once, right after Init, from
-// internal/bootstrap/cli.Execute.
-func RefreshTree(root *cobra.Command) {
-	if root == nil {
-		return
-	}
-	if key, ok := root.Annotations[AnnotationShort]; ok {
-		root.Short = T(key)
-	}
-	if key, ok := root.Annotations[AnnotationLong]; ok {
-		root.Long = T(key)
-	}
-	refreshFlagSet(root.LocalNonPersistentFlags())
-	refreshFlagSet(root.PersistentFlags())
-	refreshFlagSet(root.InheritedFlags())
-	for _, child := range root.Commands() {
-		RefreshTree(child)
-	}
 }
 
 // LocalizedValue translates known catalog metadata, preserving custom text.

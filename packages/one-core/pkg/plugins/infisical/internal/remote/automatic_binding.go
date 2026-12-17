@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/localdb"
 	session "github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical/session"
 )
 
@@ -36,7 +35,7 @@ func prepareSharedCredentials(ctx context.Context, expected *session.Session, ov
 		if expected.OrganizationID == "" {
 			return nil, sharedBindingError("infisical.organization_required")
 		}
-		preferred, err := localdb.LoadBinding(ctx, expected.SiteURL, expected.UserID, expected.OrganizationID)
+		preferred, err := loadBinding(ctx, expected.SiteURL, expected.UserID, expected.OrganizationID)
 		if err != nil {
 			return nil, err
 		}

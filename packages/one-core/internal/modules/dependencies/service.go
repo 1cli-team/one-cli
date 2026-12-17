@@ -12,12 +12,10 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"os/signal"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
-	"syscall"
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/mirror"
@@ -25,7 +23,6 @@ import (
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/fsutil"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/localdb"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 	platformprocess "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/process"
 	runtimeport "github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/runtime"
 )
@@ -48,8 +45,6 @@ type Input struct {
 }
 
 func (s Service) Prepare(ctx context.Context, in Input) error {
-	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	if in.Log == nil {
 		in.Log = io.Discard
 	}
@@ -100,20 +95,22 @@ func (s Service) Prepare(ctx context.Context, in Input) error {
 }
 
 func (s Service) run(ctx context.Context, in Input, dir string, args []string, env []string, out, errOut io.Writer) error {
-	mirrors, err := mirror.Resolve(dir, env)
-	if err != nil {
-		return err
-	}
-	env = mirrors.Env
 	command := runtimeport.Command{Directory: dir, Argv: args, Env: env}
 	if in.Runtime == runtimeport.Mise {
 		if s.Provider == nil {
 			return i18n.Errorf("dependencies.mise_required")
 		}
+		var err error
 		command, err = s.Provider.Prepare(ctx, command)
 		if err != nil {
 			return err
 		}
+	} else {
+		mirrors, err := mirror.Resolve(dir, env)
+		if err != nil {
+			return err
+		}
+		command.Env = mirrors.Env
 	}
 	if len(command.Argv) == 0 {
 		return i18n.Errorf("dependencies.command_empty")
@@ -186,7 +183,7 @@ func (s Service) prepareGo(ctx context.Context, in Input, p workspace.ManifestPr
 	var detail bytes.Buffer
 	if err := s.run(ctx, in, dir, listArgs, env, io.Discard, io.MultiWriter(in.Log, &detail)); err != nil {
 		return preparationError(p.Name, dir, strings.Join(listArgs, " "), err, detail.String()).
-			WithRemediation(output.Remediation{Action: "repair-go-module", Hint: i18n.T("dependencies.go_repair_hint"), Command: "one exec " + p.Name + " -- go mod tidy"})
+			WithRemediation(cliErrors.Remediation{Action: "repair-go-module", Hint: i18n.T("dependencies.go_repair_hint"), Command: "one exec " + p.Name + " -- go mod tidy"})
 	}
 	return nil
 }
@@ -238,7 +235,7 @@ func (s Service) downloadModule(ctx context.Context, in Input, p workspace.Manif
 		return err
 	}
 	if !bytes.Equal(module, after) {
-		return cliErrors.New(cliErrors.ONE_CLI_ERROR, i18n.Tf("dependencies.go_changes_required", p.Name)).WithRemediation(output.Remediation{
+		return cliErrors.New(cliErrors.ONE_CLI_ERROR, i18n.Tf("dependencies.go_changes_required", p.Name)).WithRemediation(cliErrors.Remediation{
 			Action: "repair-go-module", Command: "one exec " + p.Name + " -- go mod tidy", Hint: i18n.T("dependencies.go_tidy_hint"),
 		})
 	}
@@ -376,7 +373,7 @@ func nodeFingerprint(in Input, versions string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-func preparationError(project, dir, command string, err error, detail string) *output.Error {
+func preparationError(project, dir, command string, err error, detail string) *cliErrors.Error {
 	code := cliErrors.ONE_CLI_ERROR
 	var missing *exec.Error
 	if errors.As(err, &missing) {

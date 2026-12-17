@@ -16,15 +16,16 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/output"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/prompt"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/terminalui"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/execution"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/template"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
 	creationmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/creation"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/prompt"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/terminalui"
 )
 
 func Commands(service *creationmodule.Service) []*cobra.Command {
@@ -43,7 +44,7 @@ func newAddCmd(service *creationmodule.Service) *cobra.Command {
 		Use:     "add [template-id]",
 		Long:    i18n.T("add.tip"),
 		Example: "  one add\n  one add react-spa --name web --yes\n  one add empty-app --name web --yes\n  one add empty-service --name api --yes",
-		Args:    i18n.MaximumNArgs(1),
+		Args:    i18ncobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			positional := ""
 			if len(args) > 0 {
@@ -55,11 +56,11 @@ func newAddCmd(service *creationmodule.Service) *cobra.Command {
 	cmd.Flags().StringVarP(&flags.name, "name", "n", "", i18n.T("add.flag.name"))
 	cmd.Flags().BoolVarP(&flags.yes, "yes", "y", false, i18n.T("add.flag.yes"))
 	cmd.Flags().BoolVar(&flags.skipSkills, "skip-skills", false, i18n.T("skills.flag.skip"))
-	i18n.MarkFlagUsage(cmd, "skip-skills", "skills.flag.skip")
-	i18n.MarkFlagUsage(cmd, "name", "add.flag.name")
-	i18n.MarkFlagUsage(cmd, "yes", "add.flag.yes")
-	i18n.MarkShort(cmd, "add.short")
-	i18n.MarkLong(cmd, "add.tip")
+	i18ncobra.MarkFlagUsage(cmd, "skip-skills", "skills.flag.skip")
+	i18ncobra.MarkFlagUsage(cmd, "name", "add.flag.name")
+	i18ncobra.MarkFlagUsage(cmd, "yes", "add.flag.yes")
+	i18ncobra.MarkShort(cmd, "add.short")
+	i18ncobra.MarkLong(cmd, "add.tip")
 	return cmd
 }
 

@@ -12,12 +12,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/torchstellar-team/one-cli/packages/one-core/internal/modules/dependencies"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/execution"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/dependencies"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/mirror"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/taskui"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 	process "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/process"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/userdirs"
 	runtimeport "github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/runtime"
@@ -27,7 +25,8 @@ import (
 type Service struct {
 	Provider runtimeport.Provider
 	Loaders  *secrets.Registry
-	Prepare  func(context.Context, dependencies.Input) error
+	prepare  func(context.Context, dependencies.Input) error
+	UI       UIRunner
 	// WorkerCommand substitutes the private leaf transport in process integration tests.
 	WorkerCommand func(string) []string
 }
@@ -63,12 +62,14 @@ func (s Service) Execute(ctx context.Context, w execution.Workspace, p *Plan, op
 	if s.Provider == nil {
 		return nil, i18n.Errorf("exec.mise_missing")
 	}
-	ctx, stop := process.SignalContext(ctx)
-	defer stop()
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
-	opts.UI = taskui.Mode(opts.UI, len(p.Tasks), in, errOut)
-	prepare := s.Prepare
+	if s.UI != nil {
+		opts.UI = s.UI.Mode(opts.UI, len(p.Tasks), in, errOut)
+	} else if opts.UI != "raw" {
+		opts.UI = "stream"
+	}
+	prepare := s.prepare
 	if prepare == nil {
 		prepare = (dependencies.Service{Provider: s.Provider}).Prepare
 	}
@@ -111,8 +112,8 @@ func (s Service) Execute(ctx context.Context, w execution.Workspace, p *Plan, op
 		}
 		env = removeEnv(env, []string{"ONE_PROCESS_ENDPOINT", "ONE_PROCESS_TOKEN", "MISE_TASK_PGID_MANAGED"})
 		env = secrets.MergeIntoEnviron(env, map[string]string{"MISE_PROJECT_ROOT": w.Root(), "MISE_TASK_NAME": strings.TrimPrefix(task.Name, "//:"), "ONE_WORKSPACE_ROOT": w.Root()}, true)
-		if opts.UI == "tui" {
-			env = taskui.ColorEnvironment(env)
+		if opts.UI == "tui" && s.UI != nil {
+			env = s.UI.ColorEnvironment(env)
 		}
 		task.Source = filepath.Join(w.Root(), task.Source)
 		arguments := []string(nil)
@@ -169,7 +170,7 @@ func (s Service) Execute(ctx context.Context, w execution.Workspace, p *Plan, op
 	child := process.CommandContext(ctx, binary, argv...)
 	child.Dir, child.Env = w.Root(), broker.environment(secrets.MergeIntoEnviron(composeEnvironment(base.Env), map[string]string{"PROC_COMP_CONFIG": directory}, true))
 	child.Stdin, child.Stdout, child.Stderr = in, out, errOut
-	if output.IsStructured() || opts.UI == "tui" {
+	if opts.Structured || opts.UI == "tui" {
 		child.Stdout = errOut
 	}
 	child.Cancel = func() error {
@@ -179,8 +180,8 @@ func (s Service) Execute(ctx context.Context, w execution.Workspace, p *Plan, op
 		return child.Process.Signal(os.Interrupt)
 	}
 	child.WaitDelay = 8 * time.Second
-	if opts.UI == "tui" {
-		err = taskui.Run(ctx, func() { cancel(&process.ExitStatus{Code: 130}) }, child, taskGraph(p), in, errOut, broker.snapshot)
+	if opts.UI == "tui" && s.UI != nil {
+		err = s.UI.Run(ctx, func() { cancel(&process.ExitStatus{Code: 130}) }, child, taskGraph(p), in, errOut, broker.snapshot)
 	} else {
 		err = child.Start()
 		if err == nil {

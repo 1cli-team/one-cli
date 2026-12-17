@@ -23,7 +23,7 @@ This file records source boundaries for maintainers and agents. Discover command
 - `one-core/pkg/bootstrap` composes private adapters and exposes dependencies to transports. Transports parse input and render results; reusable workflows belong to application services or feature modules.
 - `one-core/pkg/application` owns use cases and execution state. `execution.Scope` holds a standard `context.Context`; `Derive` copies scope fields while retaining cancellation, deadlines and values. Resource owners manage their own cleanup.
 - `one-core/pkg/core` owns domain models, `pkg/ports` defines integration contracts, and `internal/adapters` implements runtime and storage adapters. Built-in vendor integrations live under `pkg/plugins`.
-- `pkg/platform` provides shared technical capabilities. `internal/resources/bundled` embeds generated templates, registry and skills; regenerate through `one mise run sync-bundled`.
+- `pkg/platform` provides shared transport-neutral technical capabilities; CLI-only terminal UI, prompts, structured output, Cobra i18n, and self-update live under `packages/cli/internal`. `internal/resources/bundled` embeds generated templates, registry and skills; regenerate through `one mise run sync-bundled`.
 
 入口通过 bootstrap 组装依赖。可复用业务放在 application / modules，接口契约放在 ports，运行时与存储适配器放在 internal/adapters，厂商集成放在 pkg/plugins。执行上下文使用标准库 context；资源由实际创建者负责清理。
 
@@ -41,9 +41,9 @@ For command execution, `packages/cli/internal/lifecycle` runs `Start` for all pl
 
 `one-core/pkg/plugins.Plugin` 提供 `environment.Backend` 实现、变量加载器和可选的共享凭据加载器。`cli/internal/lifecycle.Plugin` 负责注册命令，插件也可以实现生命周期钩子。每个应用实例拥有自己的注册表。插件标识、后端、全局加载器、命令名或别名重复时，装配会失败。`NewApplication()` 使用空插件列表构造核心 CLI，默认的 CLI 与 Dashboard 都装配 Infisical。
 
-Infisical owns its remote client, session storage, workspace binding, shared credentials, and CLI `login`/`logout`/`whoami`/`env` commands. Shared code is in `one-core/pkg/plugins/infisical`, private vendor code in its `internal/remote`, and Cobra adapters in `cli/internal/plugins/infisical`. The generic environment service dispatches through an injected backend; task and arbitrary-command execution use injected loaders. Existing `[env.infisical]` manifest fields, protocol values, and CLI commands remain compatible. This is a compiled-in extension boundary, not dynamic Go `.so` loading or a separately installed executable.
+Infisical owns its pure `net/http` remote client, session storage, workspace binding (including its `credential_bindings` table in `one.db`), shared credentials, CLI `login`/`logout`/`whoami`/`env` commands, and Dashboard `/session` + `/shared-credentials` routes (mounted via `dashboard.Plugin`). Shared code is in `one-core/pkg/plugins/infisical`, private vendor code in its `internal/remote`, and CLI/Dashboard adapters in `cli/internal/plugins/infisical`. `services/dashboard` itself has no direct dependency on Infisical. The generic environment service dispatches through an injected backend; task and arbitrary-command execution use injected loaders. Existing `[env.infisical]` manifest fields, protocol values, and CLI commands remain compatible. This is a compiled-in extension boundary, not dynamic Go `.so` loading or a separately installed executable.
 
-Infisical 插件拥有远端客户端、会话存储、工作区绑定、共享凭据和账号/环境命令。通用环境服务通过注入的后端派发操作，任务和任意命令通过注入的加载器取变量。现有 `[env.infisical]`、协议值和 CLI 命令保持兼容。插件随程序编译，不采用 Go `.so` 动态加载或独立安装的可执行文件。
+Infisical 插件拥有基于标准库 `net/http` 的远端客户端、会话存储、工作区绑定（含 `one.db` 中的 `credential_bindings` 表）、共享凭据、账号/环境命令，以及通过 `dashboard.Plugin` 挂载的 Dashboard 路由。`services/dashboard` 本身不直接依赖 Infisical。通用环境服务通过注入的后端派发操作，任务和任意命令通过注入的加载器取变量。现有 `[env.infisical]`、协议值和 CLI 命令保持兼容。插件随程序编译，不采用 Go `.so` 动态加载或独立安装的可执行文件。
 
 ## Browser Dashboard / 浏览器 Dashboard
 

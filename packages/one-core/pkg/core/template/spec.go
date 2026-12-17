@@ -8,8 +8,8 @@ import (
 	"io/fs"
 	"strings"
 
+	"github.com/torchstellar-team/one-cli/packages/one-core/internal/platform/jsonedit"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/jsonedit"
 )
 
 // Spec describes a runnable starter. No scripts or expressions are evaluated.

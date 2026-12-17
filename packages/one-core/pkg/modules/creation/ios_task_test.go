@@ -44,7 +44,9 @@ func TestIOSTaskLeaf(t *testing.T) {
 	if os.Getenv("ONE_TEST_IOS_LEAF") != "1" {
 		return
 	}
-	err := tasks.RunProcessLeaf(context.Background(), "task-0", os.Stdin, os.Stdout, os.Stderr)
+	ctx, stop := process.SignalContext(context.Background())
+	defer stop()
+	err := tasks.RunProcessLeaf(ctx, "task-0", os.Stdin, os.Stdout, os.Stderr)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 	}

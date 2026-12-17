@@ -1,7 +1,6 @@
 package localdb
 
 import (
-	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -63,23 +62,5 @@ func TestConcurrentInitializationAndPinnedReuse(t *testing.T) {
 	close(errs)
 	for err := range errs {
 		t.Fatalf("concurrent access failed: %v", err)
-	}
-}
-
-func TestBindingRoundTrip(t *testing.T) {
-	t.Setenv("ONE_HOME", t.TempDir())
-	ctx := context.Background()
-
-	b1 := Binding{SiteURL: "https://a.example", UserID: "u1", OrganizationID: "o1", ProjectID: "p1", ProjectName: "P1", DefaultEnvironment: "dev"}
-	b2 := Binding{SiteURL: "https://b.example", UserID: "u2", OrganizationID: "o2", ProjectID: "p2", ProjectName: "P2", DefaultEnvironment: "prod"}
-	if err := SaveBinding(ctx, b1); err != nil {
-		t.Fatalf("SaveBinding b1 failed: %v", err)
-	}
-	if err := SaveBinding(ctx, b2); err != nil {
-		t.Fatalf("SaveBinding b2 failed: %v", err)
-	}
-	loaded, err := LoadBinding(ctx, b1.SiteURL, b1.UserID, b1.OrganizationID)
-	if err != nil || loaded == nil || *loaded != b1 {
-		t.Fatalf("LoadBinding b1 = (%+v, %v), want %+v", loaded, err, b1)
 	}
 }

@@ -10,8 +10,8 @@ import (
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/fsutil"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 	session "github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical/session"
 )
 
@@ -104,6 +104,11 @@ func Init(ctx context.Context, projectRoot string, in InitInput) (*InitResult, e
 		created = true
 	}
 	publish := func() error {
+		unlockManifest, err := fsutil.WorkspaceLock(ctx, projectRoot, "manifest")
+		if err != nil {
+			return err
+		}
+		defer unlockManifest()
 		if in.BeforeWrite != nil {
 			if err := in.BeforeWrite(); err != nil {
 				return err
@@ -160,7 +165,7 @@ func createWithRetryContext(ctx context.Context, client *Client, baseName string
 		if err == nil {
 			return id, resolved, nil
 		}
-		var typed *output.Error
+		var typed *cliErrors.Error
 		if errors.As(err, &typed) && typed.Code == string(cliErrors.INFISICAL_PROJECT_NAME_TAKEN) {
 			candidate = baseName + "-" + randomSuffix(4)
 			continue
@@ -202,7 +207,7 @@ func dedupeStrings(in []string) []string {
 
 func bindingWriteError(root string, cfg *WorkspaceConfig, err error) error {
 	code := cliErrors.ONE_CLI_ERROR
-	var original *output.Error
+	var original *cliErrors.Error
 	if errors.As(err, &original) {
 		switch original.Code {
 		case string(cliErrors.SERVE_MANIFEST_CONFLICT), string(cliErrors.INFISICAL_AUTH_MISSING), string(cliErrors.INFISICAL_AUTH_FAILED):

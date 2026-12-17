@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/configedit"
+	"github.com/torchstellar-team/one-cli/packages/one-core/internal/platform/configedit"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/fsutil"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 )

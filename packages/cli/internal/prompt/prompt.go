@@ -23,7 +23,6 @@ import (
 
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 )
 
 // Option mirrors huh.Option but keeps callers from importing huh directly.
@@ -218,7 +217,7 @@ func mapErr(err error) error {
 		// and users do not get a red error after choosing to stop.
 		return cliErrors.New(cliErrors.PROMPT_CANCELLED, i18n.T("common.cancelled")).
 			WithExit0().
-			WithRemediation(output.Remediation{
+			WithRemediation(cliErrors.Remediation{
 				Action: "rerun-with-yes",
 				Hint:   i18n.T("prompt.skip_hint"),
 			})

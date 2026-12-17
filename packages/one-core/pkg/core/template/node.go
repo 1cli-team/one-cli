@@ -8,8 +8,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/torchstellar-team/one-cli/packages/one-core/internal/platform/jsonedit"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/jsonedit"
 )
 
 var scopeRE = regexp.MustCompile(`^@[a-z0-9][a-z0-9._-]*$`)

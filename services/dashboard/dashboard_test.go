@@ -29,7 +29,12 @@ func newTestHandler(t *testing.T, opts MuxOpts) (http.Handler, *browserSession, 
 	}
 	opts.ExpectedHosts = map[string]struct{}{host: {}}
 	opts.session = sess
-	return buildMux(opts), sess, host
+	h, stop, err := buildMux(opts)
+	if err != nil {
+		t.Fatalf("buildMux failed: %v", err)
+	}
+	t.Cleanup(stop)
+	return h, sess, host
 }
 
 func exchangeSession(t *testing.T, h http.Handler, host, origin, ticket string) (*http.Cookie, string) {

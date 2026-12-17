@@ -8,7 +8,6 @@ import (
 
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 )
 
 func decodeJSON(r *http.Request, target any) error {
@@ -48,37 +47,12 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 }
 
 func writeServiceError(w http.ResponseWriter, err error) {
-	var cliErr *output.Error
+	var cliErr *cliErrors.Error
 	if errors.As(err, &cliErr) {
-		envelope := map[string]any{
-			"schema": "one-cli/error/v1",
-			"error": map[string]any{
-				"code":        cliErr.Code,
-				"message":     cliErr.Message,
-				"context":     defaultMap(cliErr.Context),
-				"remediation": defaultRem(cliErr.Remediation),
-			},
-		}
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		w.WriteHeader(statusForCode(cliErr.Code))
-		_ = json.NewEncoder(w).Encode(envelope)
+		writeJSON(w, statusForCode(cliErr.Code), cliErr.Envelope())
 		return
 	}
 	writeError(w, http.StatusInternalServerError, cliErrors.ONE_CLI_ERROR, err.Error(), nil)
-}
-
-func defaultMap(value map[string]any) map[string]any {
-	if value == nil {
-		return map[string]any{}
-	}
-	return value
-}
-
-func defaultRem(value []output.Remediation) []output.Remediation {
-	if value == nil {
-		return []output.Remediation{}
-	}
-	return value
 }
 
 func statusForCode(code string) int {
@@ -91,11 +65,11 @@ func statusForCode(code string) int {
 		return http.StatusNotFound
 	case string(cliErrors.INFISICAL_PROJECT_CREATE_FORBIDDEN):
 		return http.StatusForbidden
-	case string(cliErrors.TARGET_EXISTS), string(cliErrors.INFISICAL_PROJECT_NAME_TAKEN):
+	case string(cliErrors.TARGET_EXISTS), string(cliErrors.INFISICAL_PROJECT_NAME_TAKEN), string(cliErrors.INFISICAL_CONFLICT):
 		return http.StatusConflict
 	case string(cliErrors.SERVE_MANIFEST_CONFLICT):
 		return http.StatusConflict
-	case string(cliErrors.INVALID_NAME), string(cliErrors.TEMPLATE_REQUIRED), string(cliErrors.SUBPROJECT_NAME_REQUIRED), string(cliErrors.ENV_SET_VALUE_REQUIRED):
+	case string(cliErrors.INVALID_INPUT), string(cliErrors.INVALID_NAME), string(cliErrors.TEMPLATE_REQUIRED), string(cliErrors.SUBPROJECT_NAME_REQUIRED), string(cliErrors.ENV_SET_VALUE_REQUIRED):
 		return http.StatusBadRequest
 	case string(cliErrors.ENV_SET_OVERWRITE_REQUIRED):
 		return http.StatusConflict

@@ -10,11 +10,12 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/output"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/execution"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/hooks"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 	platformprocess "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/process"
 	runtimeport "github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/runtime"
 )
@@ -22,7 +23,7 @@ import (
 func ConfigureCommand() *cobra.Command {
 	var dryRun bool
 	cmd := &cobra.Command{
-		Use: "hooks", Args: i18n.NoArgs,
+		Use: "hooks", Args: i18ncobra.NoArgs,
 		Example: "  one init hooks --dry-run -o json\n  one init hooks\n  one hk check --all",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			w, err := execution.ResolveWorkspace(cmd.Context())
@@ -38,8 +39,8 @@ func ConfigureCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, i18n.T("hooks.flag.dry_run"))
-	i18n.MarkFlagUsage(cmd, "dry-run", "hooks.flag.dry_run")
-	i18n.MarkShort(cmd, "hooks.configure_short")
+	i18ncobra.MarkFlagUsage(cmd, "dry-run", "hooks.flag.dry_run")
+	i18ncobra.MarkShort(cmd, "hooks.configure_short")
 	return cmd
 }
 
@@ -80,8 +81,8 @@ func Commands(provider runtimeport.Provider) []*cobra.Command {
 			return err
 		},
 	}
-	i18n.MarkShort(cmd, "hooks.short")
-	i18n.MarkLong(cmd, "hooks.tip")
+	i18ncobra.MarkShort(cmd, "hooks.short")
+	i18ncobra.MarkLong(cmd, "hooks.tip")
 	return []*cobra.Command{cmd, gofmtCommand()}
 }
 
@@ -101,7 +102,7 @@ func commandEnv(env []string, binary string) []string {
 // read-only adapter. The enclosing mise step already supplies the project Go.
 func gofmtCommand() *cobra.Command {
 	return &cobra.Command{
-		Use: "__hook-gofmt", Hidden: true, Args: i18n.MinimumNArgs(1),
+		Use: "__hook-gofmt", Hidden: true, Args: i18ncobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, files []string) error {
 			args := append([]string{"-l", "--"}, files...)
 			child := exec.CommandContext(cmd.Context(), "gofmt", args...)

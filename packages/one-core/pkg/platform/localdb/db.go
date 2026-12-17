@@ -154,10 +154,6 @@ CREATE TABLE workspaces(
  workspace_id TEXT NOT NULL, name TEXT NOT NULL, root TEXT NOT NULL CHECK(trim(root) <> ''),
  registered_at TEXT NOT NULL, last_seen_at TEXT NOT NULL, last_seen_by TEXT NOT NULL, git_common_dir TEXT NOT NULL
 );
-CREATE TABLE credential_bindings(site TEXT NOT NULL, user_id TEXT NOT NULL, organization TEXT NOT NULL,
- project_id TEXT NOT NULL, project_name TEXT NOT NULL, environment TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 0,
- PRIMARY KEY(site,user_id,organization));
-CREATE UNIQUE INDEX active_binding ON credential_bindings(active) WHERE active=1;
 `
 
 func Path() (string, error) {

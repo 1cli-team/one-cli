@@ -10,9 +10,10 @@ import (
 	"github.com/pkg/browser"
 	"github.com/spf13/cobra"
 
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/output"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/prompt"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/prompt"
 	authentication "github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical/authentication"
 	session "github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical/session"
 )
@@ -20,7 +21,7 @@ import (
 func Commands() []*cobra.Command {
 	var site string
 	var noBrowser bool
-	login := &cobra.Command{Use: "login", Short: i18n.T("auth.login.short"), Long: i18n.T("auth.login.tip"), Args: i18n.NoArgs, RunE: func(c *cobra.Command, _ []string) error {
+	login := &cobra.Command{Use: "login", Short: i18n.T("auth.login.short"), Long: i18n.T("auth.login.tip"), Args: i18ncobra.NoArgs, RunE: func(c *cobra.Command, _ []string) error {
 		manual := noBrowser || (!c.Flags().Changed("no-browser") && isSSH())
 		if manual && !output.CanPrompt() {
 			return i18n.Errorf("auth.login.terminal_required")
@@ -82,13 +83,13 @@ func Commands() []*cobra.Command {
 		}{info, shared})
 		return nil
 	}}
-	i18n.MarkShort(login, "auth.login.short")
-	i18n.MarkLong(login, "auth.login.tip")
+	i18ncobra.MarkShort(login, "auth.login.short")
+	i18ncobra.MarkLong(login, "auth.login.tip")
 	login.Flags().StringVar(&site, "site-url", session.DefaultSiteURL, i18n.T("auth.flag.site"))
 	login.Flags().BoolVar(&noBrowser, "no-browser", false, i18n.T("auth.flag.no_browser"))
-	i18n.MarkFlagUsage(login, "site-url", "auth.flag.site")
-	i18n.MarkFlagUsage(login, "no-browser", "auth.flag.no_browser")
-	who := &cobra.Command{Use: "whoami", Short: i18n.T("auth.whoami.short"), Args: i18n.NoArgs, RunE: func(c *cobra.Command, _ []string) error {
+	i18ncobra.MarkFlagUsage(login, "site-url", "auth.flag.site")
+	i18ncobra.MarkFlagUsage(login, "no-browser", "auth.flag.no_browser")
+	who := &cobra.Command{Use: "whoami", Short: i18n.T("auth.whoami.short"), Args: i18ncobra.NoArgs, RunE: func(c *cobra.Command, _ []string) error {
 		info, e := session.Status()
 		if e != nil {
 			return e
@@ -96,15 +97,15 @@ func Commands() []*cobra.Command {
 		output.Emit(info)
 		return nil
 	}}
-	i18n.MarkShort(who, "auth.whoami.short")
-	logout := &cobra.Command{Use: "logout", Short: i18n.T("auth.logout.short"), Args: i18n.NoArgs, RunE: func(c *cobra.Command, _ []string) error {
+	i18ncobra.MarkShort(who, "auth.whoami.short")
+	logout := &cobra.Command{Use: "logout", Short: i18n.T("auth.logout.short"), Args: i18ncobra.NoArgs, RunE: func(c *cobra.Command, _ []string) error {
 		if e := session.Logout(); e != nil {
 			return e
 		}
 		output.Emit(map[string]any{"loggedIn": false})
 		return nil
 	}}
-	i18n.MarkShort(logout, "auth.logout.short")
+	i18ncobra.MarkShort(logout, "auth.logout.short")
 	return []*cobra.Command{login, who, logout}
 }
 

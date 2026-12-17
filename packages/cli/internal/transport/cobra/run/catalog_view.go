@@ -1,4 +1,4 @@
-package tasks
+package runcmd
 
 import (
 	"fmt"
@@ -9,6 +9,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/tasks"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	"golang.org/x/term"
 )
@@ -18,7 +19,7 @@ type catalogLayout struct {
 	color, verbose bool
 }
 
-func RenderCatalog(w io.Writer, tasks []Task, verbose bool) {
+func renderCatalog(w io.Writer, list []tasks.Task, verbose bool) {
 	layout := catalogLayout{width: 100, verbose: verbose}
 	if terminal, ok := w.(*os.File); ok && term.IsTerminal(int(terminal.Fd())) {
 		if width, _, err := term.GetSize(int(terminal.Fd())); err == nil && width > 0 {
@@ -26,19 +27,19 @@ func RenderCatalog(w io.Writer, tasks []Task, verbose bool) {
 		}
 		layout.color = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb" && os.Getenv("CLICOLOR") != "0" && os.Getenv("FORCE_COLOR") != "0"
 	}
-	layout.render(w, tasks)
+	layout.render(w, list)
 }
 
 type catalogGroup struct {
 	project, scope string
-	tasks          []Task
+	tasks          []tasks.Task
 }
 
 // Group by task namespace, not its effective working directory: a root build
 // entry can run inside a project without becoming a project-prefixed task.
-func groupCatalog(tasks []Task) []catalogGroup {
+func groupCatalog(list []tasks.Task) []catalogGroup {
 	groups := map[string]*catalogGroup{}
-	for _, task := range tasks {
+	for _, task := range list {
 		key, project, scope := "", "", ""
 		if !strings.HasPrefix(task.Name, "//:") && strings.HasPrefix(task.Name, "//") {
 			scope, _, _ = strings.Cut(task.Name, ":")
@@ -73,7 +74,7 @@ func groupCatalog(tasks []Task) []catalogGroup {
 
 func catalogText(text string) string { return strings.Join(strings.Fields(ansi.Strip(text)), " ") }
 
-func (l catalogLayout) render(w io.Writer, tasks []Task) {
+func (l catalogLayout) render(w io.Writer, list []tasks.Task) {
 	l.width = max(8, l.width)
 	paint := func(text string, style lipgloss.Style) string {
 		if l.color {
@@ -89,16 +90,16 @@ func (l catalogLayout) render(w io.Writer, tasks []Task) {
 			fmt.Fprintln(w, strings.Repeat(" ", indent)+paint(line, style))
 		}
 	}
-	if len(tasks) == 0 {
+	if len(list) == 0 {
 		write(i18n.T("tasks.list_empty"), 0, titleStyle)
 		return
 	}
 	column := 0
-	for _, task := range tasks {
+	for _, task := range list {
 		column = max(column, ansi.StringWidth(catalogText(strings.TrimPrefix(task.Name, "//:"))))
 	}
 	column = min(column, min(32, max(12, l.width/3)))
-	for index, group := range groupCatalog(tasks) {
+	for index, group := range groupCatalog(list) {
 		if index > 0 {
 			fmt.Fprintln(w)
 		}

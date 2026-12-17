@@ -30,7 +30,7 @@
 - 复用 `packages/one-core/pkg/platform/i18n` 的 `T`、`Tf` 和 `Errorf`，同步维护 `locales/zh-CN.json` 与 `locales/en-US.json`。使用能表达用途的语义键，避免在业务代码中硬编码用户可见的中文或英文句子。
 - 覆盖命令帮助、参数说明、交互选项、校验错误、进度、结果、恢复建议、TUI 状态与快捷键说明，以及内置模板的展示名称和说明。
 - 用完整句子的格式模板表达动态文案，避免拼接译文片段。两种语言的格式参数必须匹配；错误包装继续使用 `%w`，保留错误链。
-- Cobra 命令帮助使用 `MarkShort`、`MarkLong`、`MarkFlagUsage` 注册翻译键，使 `RefreshTree` 能在语言确定或切换后更新文案。参数数量校验和 flag 错误复用 i18n 中的公共处理逻辑。
+- Cobra 命令帮助使用 `packages/cli/internal/i18ncobra` 的 `MarkShort`、`MarkLong`、`MarkFlagUsage` 注册翻译键，使 `RefreshTree` 能在语言确定或切换后更新文案。参数数量校验和 flag 错误复用 `i18ncobra` 中的公共处理逻辑。
 - 沿用现有语言偏好与 `auto` 解析逻辑，不另设语言环境变量或检测流程。除可刷新的命令元数据外，不在包初始化或全局变量中缓存译文。切换语言后的确认信息使用新语言。
 - 错误输出保留具体原因、项目名、模块名、路径和恢复建议；不要用错误码的通用描述覆盖具体错误信息。
 

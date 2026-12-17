@@ -3,8 +3,8 @@ package dashboard
 import (
 	"context"
 	"crypto/rand"
-	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 
 	workspaceapp "github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/workspace"
@@ -12,24 +12,19 @@ import (
 	environmentmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/environment"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical"
-	authentication "github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical/authentication"
 )
 
-// MuxOpts supplies the core services for one running Dashboard.
+// MuxOpts supplies the core services and optional route plugins for one running Dashboard.
 type MuxOpts struct {
-	Lifecycle         context.Context
-	SharedCredentials *authentication.SharedCredentialsService
-	ExpectedHosts     map[string]struct{}
-	session           *browserSession
+	Lifecycle     context.Context
+	ExpectedHosts map[string]struct{}
+	session       *browserSession
 	// WorkspaceRoot identifies the launch workspace in registry listings.
 	// Scoped handlers receive the root resolved from each request's entry ID.
 	WorkspaceRoot string
 	// CreationService reuses the CLI template-to-project workflow.
 	CreationService *creationmodule.Service
-	// EnvironmentService powers Infisical secret operations through the same
-	// workspace/session/path resolution used by the CLI.
+	// EnvironmentService powers workspace secret operations through injected plugin backends.
 	EnvironmentService *environmentmodule.Service
 	// WorkspaceService owns read-only manifest projections.
 	WorkspaceService *workspaceapp.Service
@@ -37,22 +32,21 @@ type MuxOpts struct {
 	// absent in minimal test harnesses, scoped routes fail closed instead of
 	// accepting a client-supplied filesystem path.
 	RegistryService *workspaceapp.RegistryService
+	// Plugins contribute optional vendor routes and background lifecycle.
+	Plugins []Plugin
 }
 
-func buildMux(opts MuxOpts) http.Handler {
+func buildMux(opts MuxOpts) (http.Handler, func(), error) {
 	if opts.Lifecycle == nil {
 		opts.Lifecycle = context.Background()
-	}
-	if opts.SharedCredentials == nil {
-		opts.SharedCredentials = authentication.NewSharedCredentialsService()
 	}
 	if opts.WorkspaceService == nil {
 		opts.WorkspaceService = workspaceapp.NewService()
 	}
 	if opts.EnvironmentService == nil {
-		service, err := environmentmodule.NewService(infisical.New())
+		service, err := environmentmodule.NewService()
 		if err != nil {
-			panic(err)
+			return nil, nil, err
 		}
 		opts.EnvironmentService = service
 	}
@@ -66,17 +60,42 @@ func buildMux(opts MuxOpts) http.Handler {
 		}
 		service, err := creationmodule.NewService(observe)
 		if err != nil {
-			panic(err)
+			return nil, nil, err
 		}
 		opts.CreationService = service
 	}
 	api := http.NewServeMux()
 	api.HandleFunc("GET /project-templates", handleProjectTemplates())
-	registerSessionRoutes(api, opts)
-	registerGlobalRoutes(api, opts)
 	registerPreferencesRoutes(api, opts)
 	registerWorkspacesRoutes(api, opts)
 	registerDirectoryRoutes(api, opts)
+
+	seenPlugins := make(map[string]bool, len(opts.Plugins))
+	var stops []func()
+	stopAll := func() {
+		for i := len(stops) - 1; i >= 0; i-- {
+			stops[i]()
+		}
+	}
+	for _, plugin := range opts.Plugins {
+		if plugin == nil || plugin.ID() == "" {
+			stopAll()
+			return nil, nil, fmt.Errorf("dashboard: plugin missing identity")
+		}
+		if seenPlugins[plugin.ID()] {
+			stopAll()
+			return nil, nil, fmt.Errorf("dashboard: duplicate plugin %q", plugin.ID())
+		}
+		seenPlugins[plugin.ID()] = true
+		stop, err := plugin.Mount(opts.Lifecycle, api, RouteAPI{})
+		if err != nil {
+			stopAll()
+			return nil, nil, err
+		}
+		if stop != nil {
+			stops = append(stops, stop)
+		}
+	}
 
 	if opts.session == nil {
 		opts.session = &browserSession{ticket: rand.Text(), token: rand.Text(), proof: rand.Text(), cookieName: "one_dashboard"}
@@ -86,7 +105,7 @@ func buildMux(opts MuxOpts) http.Handler {
 	root.HandleFunc("POST /api/browser-session", opts.session.exchange)
 	root.Handle("/", dashboardFiles())
 
-	return hostCheck(opts, root)
+	return hostCheck(opts, root), stopAll, nil
 }
 
 // hostCheck rejects requests whose Host header isn't in the allowlist.
@@ -105,29 +124,10 @@ func hostCheck(opts MuxOpts, next http.Handler) http.Handler {
 	})
 }
 
-// writeError renders an error envelope matching pkg/platform/output's shape so
-// the UI and HTTP clients see the same `{ schema, error: { code, ... } }`
-// payload as CLI commands. We inline the marshal here because output.EmitError
-// targets stderr; this writes to an http.ResponseWriter.
+// writeError renders an error envelope matching pkg/platform/errors's wire shape
+// so the UI and HTTP clients see the same localized `{ schema, error: { ... } }`
+// payload as CLI commands.
 func writeError(w http.ResponseWriter, status int, code cliErrors.Code, msg string, ctx map[string]any) {
-	if ctx == nil {
-		ctx = map[string]any{}
-	}
-	def := code.Definition()
-	rem := def.Remediation
-	if rem == nil {
-		rem = []output.Remediation{}
-	}
-	envelope := map[string]any{
-		"schema": "one-cli/error/v1",
-		"error": map[string]any{
-			"code":        string(code),
-			"message":     msg,
-			"context":     ctx,
-			"remediation": rem,
-		},
-	}
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(envelope)
+	localized := cliErrors.New(code, msg).WithContext(ctx)
+	writeJSON(w, status, localized.Envelope())
 }

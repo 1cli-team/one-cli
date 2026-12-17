@@ -9,15 +9,16 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 )
 
 func TestErrorRenderingPreservesCauseAndProtocol(t *testing.T) {
 	locale := i18n.Active()
 	t.Cleanup(func() { SetMode(ModeAuto); _ = i18n.Init(locale) })
-	err := NewError("TEST_FAILURE", "无法创建工作区 /tmp/示例\npermission denied").
+	err := cliErrors.NewError("TEST_FAILURE", "无法创建工作区 /tmp/示例\npermission denied").
 		WithContext(map[string]any{"path": "/tmp/示例"}).
-		WithRemediation(Remediation{Action: "retry", Hint: "选择其他目录", Command: "one create other-directory"})
+		WithRemediation(cliErrors.Remediation{Action: "retry", Hint: "选择其他目录", Command: "one create other-directory"})
 	for _, mode := range []Mode{ModeTTY, ModeJSON, ModeYAML} {
 		SetMode(mode)
 		for _, language := range []string{"zh-CN", "en-US"} {
@@ -36,7 +37,7 @@ func TestErrorRenderingPreservesCauseAndProtocol(t *testing.T) {
 					t.Errorf("text redirected with ANSI escapes: %q", buf.String())
 				}
 			} else {
-				var got errorEnvelope
+				var got cliErrors.Envelope
 				var decodeErr error
 				if mode == ModeJSON {
 					decodeErr = json.Unmarshal(buf.Bytes(), &got)
@@ -48,7 +49,7 @@ func TestErrorRenderingPreservesCauseAndProtocol(t *testing.T) {
 						decodeErr = json.Unmarshal(raw, &got)
 					}
 				}
-				if decodeErr != nil || !reflect.DeepEqual(got, err.envelope()) {
+				if decodeErr != nil || !reflect.DeepEqual(got, err.Envelope()) {
 					t.Errorf("mode %d changed the error protocol: %s (%v)", mode, buf.String(), decodeErr)
 				}
 			}

@@ -26,7 +26,16 @@ func TestProviderAppliesMirrorBeforePreparingChild(t *testing.T) {
 	if _, err := mirror.Select(t.Context(), mirror.EnvGroup, "public", false); err != nil {
 		t.Fatal(err)
 	}
-	command, err := (Provider{}).Prepare(t.Context(), runtimeport.Command{Directory: dir, Argv: []string{"npm", "install"}, Env: []string{"PATH=/bin"}})
+	provider := Provider{
+		ResolveEnv: func(directory string, env []string) ([]string, string, error) {
+			resolved, err := mirror.Resolve(directory, env)
+			if err != nil {
+				return nil, "", err
+			}
+			return resolved.Env, resolved.MiseSource, nil
+		},
+	}
+	command, err := provider.Prepare(t.Context(), runtimeport.Command{Directory: dir, Argv: []string{"npm", "install"}, Env: []string{"PATH=/bin"}})
 	if err != nil {
 		t.Fatal(err)
 	}

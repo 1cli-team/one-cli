@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 )
 
@@ -154,7 +155,7 @@ func writeFlags(w io.Writer, flags []*pflag.Flag) {
 			name += " <value>"
 		}
 		usage := flag.Usage
-		if keys := flag.Annotations[i18n.AnnotationFlag]; len(keys) > 0 {
+		if keys := flag.Annotations[i18ncobra.AnnotationFlag]; len(keys) > 0 {
 			usage = i18n.T(keys[0])
 		}
 		fmt.Fprintf(w, "  %-24s %s\n", name, usage)

@@ -54,12 +54,17 @@ func materializeProject(ctx context.Context, projectRoot string, in ProjectInput
 		return ProjectResult{}, err
 	}
 	defer unlock()
-	// Share the mise writer's lock while publishing projected configuration.
+	// Share the mise and manifest writers' locks while publishing projected configuration.
 	unlockMise, err := fsutil.WorkspaceLock(ctx, projectRoot, "mise")
 	if err != nil {
 		return ProjectResult{}, err
 	}
 	defer unlockMise()
+	unlockManifest, err := fsutil.WorkspaceLock(ctx, projectRoot, "manifest")
+	if err != nil {
+		return ProjectResult{}, err
+	}
+	defer unlockManifest()
 	miseEnabled := miseconfig.Enabled(projectRoot)
 	files := fsutil.NewFilePlan(projectRoot)
 	if _, err := files.Read(workspace.ManifestFilename); err != nil {

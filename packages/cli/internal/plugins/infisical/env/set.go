@@ -7,11 +7,12 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/output"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/prompt"
 	environmentmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/environment"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/prompt"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/secrets"
 )
 
@@ -83,15 +84,15 @@ func newSetCmd(deps Dependencies) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVarP(&project, "project", "p", "", i18n.T("env.flag.project"))
-	i18n.MarkFlagUsage(cmd, "project", "env.flag.project")
+	i18ncobra.MarkFlagUsage(cmd, "project", "env.flag.project")
 	cmd.Flags().StringVar(&environment, "env", "", i18n.T("env.flag.environment"))
-	i18n.MarkFlagUsage(cmd, "env", "env.flag.environment")
+	i18ncobra.MarkFlagUsage(cmd, "env", "env.flag.environment")
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, i18n.T("env.flag.yes"))
-	i18n.MarkFlagUsage(cmd, "yes", "env.flag.yes")
+	i18ncobra.MarkFlagUsage(cmd, "yes", "env.flag.yes")
 	cmd.Flags().Bool("stdin", false, i18n.T("env.flag.stdin"))
-	i18n.MarkFlagUsage(cmd, "stdin", "env.flag.stdin")
-	i18n.MarkShort(cmd, "env.set.short")
-	i18n.MarkLong(cmd, "env.set.tip")
+	i18ncobra.MarkFlagUsage(cmd, "stdin", "env.flag.stdin")
+	i18ncobra.MarkShort(cmd, "env.set.short")
+	i18ncobra.MarkLong(cmd, "env.set.tip")
 	return cmd
 }
 
@@ -121,7 +122,7 @@ func chooseSetProject(
 // Reject ambiguous assignment syntax before prompts or remote access. Echoing
 // an invalid key here could expose a value accidentally supplied as KEY=VALUE.
 func validateSetArgs(cmd *cobra.Command, args []string) error {
-	if err := i18n.RangeArgs(1, 2)(cmd, args); err != nil {
+	if err := i18ncobra.RangeArgs(1, 2)(cmd, args); err != nil {
 		return err
 	}
 	if len(args) == 2 && strings.Contains(args[0], "=") {
@@ -158,7 +159,7 @@ func confirmOverwrite(setErr error, key string, yes bool) (bool, error) {
 		return false, setErr
 	}
 	message := i18n.Tf("env.prompt_overwrite", key)
-	var detail *output.Error
+	var detail *cliErrors.Error
 	if errors.As(setErr, &detail) {
 		message = detail.Message + "\n" + message
 	}

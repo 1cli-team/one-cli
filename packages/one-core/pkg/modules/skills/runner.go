@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"time"
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/mirror"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
@@ -105,21 +104,17 @@ func (r Runner) run(ctx context.Context, directory, binary string, args []string
 			return i18n.Errorf("skills.prepare_failed", prepareErr)
 		}
 	}
-	child := platformprocess.CommandContext(ctx, prepared.Argv[0], prepared.Argv[1:]...)
+	if !interactive {
+		child := platformprocess.CommandContext(ctx, prepared.Argv[0], prepared.Argv[1:]...)
+		child.Dir, child.Env = prepared.Directory, prepared.Env
+		child.Stdin, child.Stdout, child.Stderr = in, out, errOut
+		platformprocess.CancelProcessTree(child)
+		return platformprocess.WaitExitStatus(child.Run())
+	}
+	// Keep interactive children in the foreground terminal group and forward
+	// signals cleanly without racing CommandContext's watch goroutine.
+	child := platformprocess.Command(prepared.Argv[0], prepared.Argv[1:]...)
 	child.Dir, child.Env = prepared.Directory, prepared.Env
 	child.Stdin, child.Stdout, child.Stderr = in, out, errOut
-	if !interactive {
-		platformprocess.CancelProcessTree(child)
-	} else {
-		// Keep interactive children in the foreground terminal group. A
-		// cancelled request still stops npm, node, git and their descendants.
-		child.Cancel = func() error {
-			if child.Process == nil {
-				return os.ErrProcessDone
-			}
-			return platformprocess.StopTree(child.Process)
-		}
-		child.WaitDelay = 5 * time.Second
-	}
 	return platformprocess.RunForwarded(ctx, child)
 }

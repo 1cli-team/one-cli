@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/gofrs/flock"
+	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/localdb"
 )
@@ -42,15 +43,15 @@ type loginCredentials struct {
 // Verification and persistence are shared with the browser callback.
 func (a *Attempt) SubmitBrowserToken(raw string) error {
 	if len(raw) > 96<<10 {
-		return i18n.Errorf("auth.login.browser_token_invalid")
+		return cliErrors.New(cliErrors.INVALID_INPUT, i18n.T("auth.login.browser_token_invalid"))
 	}
 	decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(raw))
 	if err != nil {
-		return i18n.Errorf("auth.login.browser_token_invalid")
+		return cliErrors.New(cliErrors.INVALID_INPUT, i18n.T("auth.login.browser_token_invalid"))
 	}
 	var credentials loginCredentials
 	if json.Unmarshal(decoded, &credentials) != nil || credentials.Token == "" {
-		return i18n.Errorf("auth.login.browser_token_invalid")
+		return cliErrors.New(cliErrors.INVALID_INPUT, i18n.T("auth.login.browser_token_invalid"))
 	}
 	return a.submit(credentials)
 }
@@ -85,7 +86,7 @@ func Start(ctx context.Context, site string) (*Attempt, error) {
 		return nil, err
 	}
 	if old.LoggedIn {
-		return nil, i18n.Errorf("auth.already_logged_in", old.Email)
+		return nil, cliErrors.New(cliErrors.INFISICAL_CONFLICT, i18n.Tf("auth.already_logged_in", old.Email))
 	}
 	lockPath, err := ConfigPath("login.lock")
 	if err != nil {
@@ -100,7 +101,7 @@ func Start(ctx context.Context, site string) (*Attempt, error) {
 		return nil, err
 	}
 	if !ok {
-		return nil, i18n.Errorf("auth.login_pending")
+		return nil, cliErrors.New(cliErrors.INFISICAL_CONFLICT, i18n.T("auth.login_pending"))
 	}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -135,12 +136,12 @@ func Start(ctx context.Context, site string) (*Attempt, error) {
 			return err
 		}
 		if old.UserID != "" && (s.UserID != old.UserID || s.SiteURL != old.SiteURL) {
-			return i18n.Errorf("auth.login.account_changed")
+			return cliErrors.New(cliErrors.INFISICAL_AUTH_FAILED, i18n.T("auth.login.account_changed"))
 		}
 		submitMu.Lock()
 		defer submitMu.Unlock()
 		if accepted {
-			return i18n.Errorf("auth.login_pending")
+			return cliErrors.New(cliErrors.INFISICAL_CONFLICT, i18n.T("auth.login_pending"))
 		}
 		select {
 		case <-ctx.Done():

@@ -3,7 +3,7 @@ package creation
 import (
 	"bytes"
 
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/jsonedit"
+	"github.com/torchstellar-team/one-cli/packages/one-core/internal/platform/jsonedit"
 )
 
 // orderedJSON is a key/value list that marshals into a JSON object preserving

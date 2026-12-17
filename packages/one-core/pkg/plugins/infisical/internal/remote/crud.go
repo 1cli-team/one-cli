@@ -8,7 +8,6 @@ import (
 
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/ports/secrets"
 )
 
@@ -71,7 +70,7 @@ func Set(ctx context.Context, projectRoot string, in SetInput) (*SetResult, erro
 	// require --yes to overwrite.
 	existing, err := client.RetrieveSecret(env, path, in.Key)
 	if err != nil {
-		var cErr *output.Error
+		var cErr *cliErrors.Error
 		if errors.As(err, &cErr) && cErr.Code == string(cliErrors.ENV_KEY_NOT_FOUND) {
 			// Infisical's secret-create requires the parent folder to
 			// exist; without this, `env set -p some/new/dir KEY V`

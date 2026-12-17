@@ -8,8 +8,8 @@ import (
 	core "github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical"
 )
 
-// The same integration supplies shared capabilities and CLI commands. Dashboard
-// composes the core plugin without depending on Cobra command implementations.
+// The same integration supplies shared capabilities, CLI commands, and Dashboard
+// API routes so core CLI and Dashboard remain independent of vendor packages.
 type Plugin struct{ *core.Plugin }
 
 func New() *Plugin { return &Plugin{Plugin: core.New()} }

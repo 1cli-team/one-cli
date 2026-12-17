@@ -3,7 +3,7 @@ package prompt
 import (
 	"charm.land/huh/v2"
 	"charm.land/lipgloss/v2"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/terminalui"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/terminalui"
 )
 
 // defaultTheme keeps every prompt aligned with One's result and progress output.

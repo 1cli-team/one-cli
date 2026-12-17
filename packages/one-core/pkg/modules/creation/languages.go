@@ -9,11 +9,11 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/torchstellar-team/one-cli/packages/one-core/internal/modules/gowork"
+	"github.com/torchstellar-team/one-cli/packages/one-core/internal/platform/jsonedit"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/gowork"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/fsutil"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/jsonedit"
 )
 
 func planLanguages(p *fsutil.FilePlan, m *workspace.Manifest) error {

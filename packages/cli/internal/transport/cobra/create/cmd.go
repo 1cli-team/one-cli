@@ -5,8 +5,9 @@ package createcmd
 
 import (
 	"github.com/spf13/cobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/helpui"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
 	creationmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/creation"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/helpui"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 )
 
@@ -30,7 +31,7 @@ func newCreateCmd(deps Dependencies) *cobra.Command {
 		Use:     "create [dir]",
 		Long:    i18n.T("create.tip"),
 		Example: "  one create demo\n  one create .\n  one create demo --yes",
-		Args:    i18n.MaximumNArgs(1),
+		Args:    i18ncobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir := ""
 			if len(args) > 0 {
@@ -42,11 +43,11 @@ func newCreateCmd(deps Dependencies) *cobra.Command {
 	cmd.Flags().StringVarP(&flags.name, "name", "n", "", i18n.T("create.flag.name"))
 	cmd.Flags().BoolVarP(&flags.yes, "yes", "y", false, i18n.T("create.flag.yes"))
 	cmd.Flags().BoolVar(&flags.skipSkills, "skip-skills", false, i18n.T("skills.flag.skip"))
-	i18n.MarkFlagUsage(cmd, "skip-skills", "skills.flag.skip")
-	i18n.MarkFlagUsage(cmd, "name", "create.flag.name")
-	i18n.MarkFlagUsage(cmd, "yes", "create.flag.yes")
+	i18ncobra.MarkFlagUsage(cmd, "skip-skills", "skills.flag.skip")
+	i18ncobra.MarkFlagUsage(cmd, "name", "create.flag.name")
+	i18ncobra.MarkFlagUsage(cmd, "yes", "create.flag.yes")
 	helpui.MarkAdvanced(cmd, "name")
-	i18n.MarkShort(cmd, "create.short")
-	i18n.MarkLong(cmd, "create.tip")
+	i18ncobra.MarkShort(cmd, "create.short")
+	i18ncobra.MarkLong(cmd, "create.tip")
 	return cmd
 }

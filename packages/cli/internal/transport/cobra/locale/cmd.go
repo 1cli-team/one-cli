@@ -6,9 +6,10 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/i18ncobra"
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/output"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/output"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/preferences"
 )
 
@@ -46,7 +47,7 @@ func Command() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:  "locale [auto|zh-CN|en-US]",
 		Long: i18n.T("locale.tip"),
-		Args: i18n.MaximumNArgs(1),
+		Args: i18ncobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			prefs, err := preferences.Load()
 			if err != nil {
@@ -66,7 +67,7 @@ func Command() *cobra.Command {
 					return err
 				}
 				_ = i18n.Init(i18n.Resolve(newLocale))
-				i18n.RefreshTree(cmd.Root())
+				i18ncobra.RefreshTree(cmd.Root())
 				output.Emit(&localeResult{
 					Schema:       "one-cli/locale/v1",
 					StoredLocale: newLocale,
@@ -89,7 +90,7 @@ func Command() *cobra.Command {
 			return nil
 		},
 	}
-	i18n.MarkLong(cmd, "locale.tip")
-	i18n.MarkShort(cmd, "locale.short")
+	i18ncobra.MarkLong(cmd, "locale.tip")
+	i18ncobra.MarkShort(cmd, "locale.short")
 	return cmd
 }

@@ -18,9 +18,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/torchstellar-team/one-cli/packages/cli/internal/installation"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/fsutil"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/installation"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/process"
 )
 
