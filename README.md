@@ -5,9 +5,9 @@
 [![Website](https://img.shields.io/badge/Website-1cli.dev-black)](https://www.1cli.dev/)
 [![Discussions](https://img.shields.io/github/discussions/1cli-team/one-cli)](https://github.com/1cli-team/one-cli/discussions)
 
-**Polyglot workspace CLI & zero-disk secret manager for the AI coding era** — create full-stack modules, run multi-language tasks in a live TUI, inject secrets without `.env` files on disk, and manage workspaces in an embedded local browser dashboard. Ships as a single ~20 MB static Go binary.
+**Polyglot workspace CLI & zero-disk secret manager for the AI coding era** — create full-stack modules, run multi-language tasks in a live TUI, inject secrets without `.env` files on disk, and manage workspaces in an embedded local browser dashboard. Ships as a single static Go binary.
 
-**面向 AI 编程时代的多语言工作区工具与零 `.env` 落盘密钥管理** —— 统一管理 Go / TypeScript / Python / Bun / Deno / Flutter / Swift 多语言模块，自带交互式任务 TUI、零落盘密钥注入与内嵌本机浏览器 Dashboard，单个约 20 MB 静态 Go 二进制开箱即用。
+**面向 AI 编程时代的多语言工作区工具与零 `.env` 落盘密钥管理** —— 统一管理 Go / TypeScript / Python / Bun / Deno / Flutter / Swift 多语言模块，自带交互式任务 TUI、零落盘密钥注入与内嵌本机浏览器 Dashboard，单文件静态 Go 二进制，开箱即用。
 
 [Website / 官网](https://www.1cli.dev/) · [Releases / 下载](https://github.com/1cli-team/one-cli/releases/latest) · [Discussions / 社区讨论](https://github.com/1cli-team/one-cli/discussions) · [Agent Skills / AI 技能](packages/agent-skills/skills)
 
@@ -37,7 +37,7 @@
 | Polyglot workspaces (`pnpm` + `go.work` + `uv` + `flutter`) | Native composition, zero lock-in | Runtimes & tasks only | JS-first or heavy config | — |
 | Multi-service interactive TUI (`one run`) | Built-in Process Compose TUI | Stream output | Stream / TUI | — |
 | Monorepo hierarchical secrets (`/` → `/apps/web`, zero `.env`) | Native + unified browser table | Via external plugins | — | Per-folder flags/configs |
-| Local browser UI (`one serve`) | Embedded in ~20 MB binary | — | — | Web SaaS / Self-hosted UI |
+| Local browser UI (`one serve`) | Embedded in single binary | — | — | Web SaaS / Self-hosted UI |
 | Domestic runtime & tool mirrors (`one mirror`) | Scoped presets, CI-safe | Manual env vars | — | — |
 
 ---
