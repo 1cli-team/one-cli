@@ -17,7 +17,7 @@ export const ThemeProvider: React.FC<React.PropsWithChildren> = ({ children }) =
 	}, [mode]);
 
 	return (
-		<TooltipProvider delayDuration={300}>
+		<TooltipProvider delay={300}>
 			{children}
 			<Toaster />
 		</TooltipProvider>

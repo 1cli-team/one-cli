@@ -1,7 +1,4 @@
 // Language controls share the existing auto / zh-CN / en-US preference.
-//
-// Uses Radix DropdownMenu so the menu inherits the design system's
-// focus/keyboard behaviour for free.
 
 import {
 	DropdownMenu,
@@ -31,23 +28,25 @@ export function LanguageSwitcher({ showLabel = false }: { showLabel?: boolean })
 	const { t } = useTranslation();
 	return (
 		<DropdownMenu>
-			<DropdownMenuTrigger asChild>
-				<Button
-					variant={showLabel ? "outline" : "ghost"}
-					size={showLabel ? "default" : "icon"}
-					title={t("sidebar.language")}
-					aria-label={t("sidebar.language")}
-				>
-					<Languages className="size-4" aria-hidden="true" />
-					{showLabel && (
-						<>
-							<span className="min-w-0 flex-1 truncate text-left">
-								{t((OPTIONS.find((option) => option.mode === mode) ?? OPTIONS[0]).labelKey)}
-							</span>
-							<ChevronDown aria-hidden="true" />
-						</>
-					)}
-				</Button>
+			<DropdownMenuTrigger
+				render={
+					<Button
+						variant={showLabel ? "outline" : "ghost"}
+						size={showLabel ? "default" : "icon"}
+						title={t("sidebar.language")}
+						aria-label={t("sidebar.language")}
+					/>
+				}
+			>
+				<Languages className="size-4" aria-hidden="true" />
+				{showLabel && (
+					<>
+						<span className="min-w-0 flex-1 truncate text-left">
+							{t((OPTIONS.find((option) => option.mode === mode) ?? OPTIONS[0]).labelKey)}
+						</span>
+						<ChevronDown aria-hidden="true" />
+					</>
+				)}
 			</DropdownMenuTrigger>
 			<DropdownMenuContent
 				side="bottom"

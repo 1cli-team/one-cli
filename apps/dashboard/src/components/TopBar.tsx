@@ -61,19 +61,21 @@ export function TopBar({
 						{match ? (
 							<>
 								<BreadcrumbItem>
-									<BreadcrumbLink asChild>
-										<EnvironmentLink to={homeTo}>{t("navigation.allWorkspaces")}</EnvironmentLink>
+									<BreadcrumbLink render={<EnvironmentLink to={homeTo} />}>
+										{t("navigation.allWorkspaces")}
 									</BreadcrumbLink>
 								</BreadcrumbItem>
 								<BreadcrumbSeparator />
 								<BreadcrumbItem>
 									{workspacePageTitle ? (
-										<BreadcrumbLink asChild>
-											<EnvironmentLink
-												to={workspacePath(workspace?.entryId || match.params.entryId!)}
-											>
-												{workspace?.name ?? t("workspaces.workspaceLabel")}
-											</EnvironmentLink>
+										<BreadcrumbLink
+											render={
+												<EnvironmentLink
+													to={workspacePath(workspace?.entryId || match.params.entryId!)}
+												/>
+											}
+										>
+											{workspace?.name ?? t("workspaces.workspaceLabel")}
 										</BreadcrumbLink>
 									) : (
 										<BreadcrumbPage>
@@ -93,8 +95,8 @@ export function TopBar({
 						) : settingsMatch && pathname !== "/settings" ? (
 							<>
 								<BreadcrumbItem>
-									<BreadcrumbLink asChild>
-										<EnvironmentLink to="/settings">{t("sidebar.settings")}</EnvironmentLink>
+									<BreadcrumbLink render={<EnvironmentLink to="/settings" />}>
+										{t("sidebar.settings")}
 									</BreadcrumbLink>
 								</BreadcrumbItem>
 								<BreadcrumbSeparator />

@@ -123,6 +123,7 @@ export function Overview({
 				onOpenChange={setDiscardOpen}
 				onDiscard={() => {
 					useEnvironmentDirtyStore.getState().discardAll();
+					setDiscardOpen(false);
 					setBindingOpen(true);
 				}}
 			/>

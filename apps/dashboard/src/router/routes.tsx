@@ -32,11 +32,9 @@ const NotFoundRoute: React.FC = () => {
 				title={t("notFound.title")}
 				description={t("notFound.description")}
 			>
-				<Button asChild>
-					<EnvironmentLink to="/workspaces">
-						<ArrowLeft />
-						{t("workspaces.unknown.back")}
-					</EnvironmentLink>
+				<Button render={<EnvironmentLink to="/workspaces" />} nativeButton={false}>
+					<ArrowLeft />
+					{t("workspaces.unknown.back")}
 				</Button>
 			</StatePanel>
 		</PageContent>
@@ -140,8 +138,8 @@ const WorkspaceRegistryError: React.FC<{ onRetry(): void }> = ({ onRetry }) => {
 				<RefreshCw />
 				{t("workspaces.retry")}
 			</Button>
-			<Button asChild>
-				<EnvironmentLink to="/settings">{t("workspaces.openProfiles")}</EnvironmentLink>
+			<Button render={<EnvironmentLink to="/settings" />} nativeButton={false}>
+				{t("workspaces.openProfiles")}
 			</Button>
 		</StatePanel>
 	);
@@ -163,11 +161,13 @@ const WorkspaceStatusPage: React.FC<{ workspace: WorkspaceRegistryEntry }> = ({ 
 			>
 				<p className="w-full text-xs text-muted-foreground">{t("workspaces.forget.pageHint")}</p>
 				{workspace.status === "missing" && <OpenWorkspace workspace={workspace} />}
-				<Button asChild variant="outline">
-					<EnvironmentLink to="/workspaces">
-						<ArrowLeft />
-						{t("workspaces.unknown.back")}
-					</EnvironmentLink>
+				<Button
+					render={<EnvironmentLink to="/workspaces" />}
+					nativeButton={false}
+					variant="outline"
+				>
+					<ArrowLeft />
+					{t("workspaces.unknown.back")}
 				</Button>
 			</StatePanel>
 		</>
@@ -205,8 +205,8 @@ const UnknownWorkspace: React.FC = () => {
 			title={t("workspaces.unknown.title")}
 			description={t("workspaces.unknown.description")}
 		>
-			<Button asChild variant="outline">
-				<EnvironmentLink to="/workspaces">{t("workspaces.unknown.back")}</EnvironmentLink>
+			<Button render={<EnvironmentLink to="/workspaces" />} nativeButton={false} variant="outline">
+				{t("workspaces.unknown.back")}
 			</Button>
 		</StatePanel>
 	);

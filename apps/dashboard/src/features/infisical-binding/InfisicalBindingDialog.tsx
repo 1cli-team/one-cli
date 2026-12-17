@@ -34,6 +34,7 @@ import { Label } from "@/components/ui/label";
 import {
 	Select,
 	SelectContent,
+	SelectGroup,
 	SelectItem,
 	SelectTrigger,
 	SelectValue,
@@ -53,20 +54,39 @@ type Props = {
 export function InfisicalBindingDialog(props: Props) {
 	const session = useSWR(sessionKey, getSession);
 	const account = session.data?.session;
+	const [busy, setBusy] = useState(false);
+	useEffect(() => {
+		if (!props.open) setBusy(false);
+	}, [props.open]);
 	// Mount a fresh form for each opening and workspace/account scope.
 	return (
-		<Dialog open={props.open} onOpenChange={props.onOpenChange}>
+		<Dialog
+			open={props.open}
+			disablePointerDismissal={busy}
+			onOpenChange={(open) => {
+				if (!busy) props.onOpenChange(open);
+			}}
+		>
 			{props.open && (
 				<BindingForm
 					key={`${props.workspaceEntryId}:${account?.siteUrl}:${account?.userId}:${account?.organizationId}`}
 					{...props}
+					busy={busy}
+					setBusy={setBusy}
 				/>
 			)}
 		</Dialog>
 	);
 }
 
-function BindingForm({ workspaceEntryId, environment, onBound, onOpenChange }: Props) {
+function BindingForm({
+	workspaceEntryId,
+	environment,
+	onBound,
+	onOpenChange,
+	busy,
+	setBusy,
+}: Props & { busy: boolean; setBusy(busy: boolean): void }) {
 	const { t } = useTranslation();
 	const toast = useToast();
 	const { mutate } = useSWRConfig();
@@ -91,7 +111,6 @@ function BindingForm({ workspaceEntryId, environment, onBound, onOpenChange }: P
 		() => getProject(project),
 	);
 	const selectedEnvironment = "dev";
-	const [busy, setBusy] = useState(false);
 	const pending = useRef(false);
 	const active = useRef(true);
 	const [error, setError] = useState("");
@@ -235,18 +254,13 @@ function BindingForm({ workspaceEntryId, environment, onBound, onOpenChange }: P
 			if (active.current) setBusy(false);
 		}
 	}
+	const modeItems = {
+		automatic: t("binding.automatic"),
+		existing: t("binding.existing"),
+	};
+	const projectItems = Object.fromEntries((projects.data ?? []).map((p) => [p.id, p.name]));
 	return (
-		<DialogContent
-			className="ud-sm:max-w-lg"
-			aria-describedby={undefined}
-			showCloseButton={!busy}
-			onEscapeKeyDown={(e) => {
-				if (busy) e.preventDefault();
-			}}
-			onPointerDownOutside={(e) => {
-				if (busy) e.preventDefault();
-			}}
-		>
+		<DialogContent className="ud-sm:max-w-lg" aria-describedby={undefined} showCloseButton={!busy}>
 			<DialogHeader>
 				<DialogTitle>{t(initialId ? "binding.change" : "binding.workspaceTitle")}</DialogTitle>
 			</DialogHeader>
@@ -257,15 +271,15 @@ function BindingForm({ workspaceEntryId, environment, onBound, onOpenChange }: P
 			) : !account?.loggedIn ? (
 				<div className="flex flex-col gap-3">
 					<p>{t("global.loginRequired")}</p>
-					<Button asChild>
-						<Link to="/settings">{t("session.login")}</Link>
+					<Button render={<Link to="/settings" />} nativeButton={false}>
+						{t("session.login")}
 					</Button>
 				</div>
 			) : !account.organizationId ? (
 				<ErrorNotice
 					action={
-						<Button asChild variant="outline">
-							<Link to="/settings">{t("session.login")}</Link>
+						<Button render={<Link to="/settings" />} nativeButton={false} variant="outline">
+							{t("session.login")}
 						</Button>
 					}
 				>
@@ -279,9 +293,11 @@ function BindingForm({ workspaceEntryId, environment, onBound, onOpenChange }: P
 					<div className="flex flex-col gap-2">
 						<Label>{t("binding.method")}</Label>
 						<Select
+							items={modeItems}
 							value={mode}
 							disabled={busy}
 							onValueChange={(v) => {
+								if (!v) return;
 								setMode(v);
 								setError("");
 							}}
@@ -290,8 +306,10 @@ function BindingForm({ workspaceEntryId, environment, onBound, onOpenChange }: P
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
-								<SelectItem value="automatic">{t("binding.automatic")}</SelectItem>
-								<SelectItem value="existing">{t("binding.existing")}</SelectItem>
+								<SelectGroup>
+									<SelectItem value="automatic">{t("binding.automatic")}</SelectItem>
+									<SelectItem value="existing">{t("binding.existing")}</SelectItem>
+								</SelectGroup>
 							</SelectContent>
 						</Select>
 					</div>
@@ -299,8 +317,10 @@ function BindingForm({ workspaceEntryId, environment, onBound, onOpenChange }: P
 						<div className="flex flex-col gap-2">
 							<Label>{t("global.project")}</Label>
 							<Select
-								value={selectedProject ? project : ""}
+								items={projectItems}
+								value={selectedProject ? project : null}
 								onValueChange={(id) => {
+									if (!id) return;
 									setProject(id);
 									setError("");
 								}}
@@ -310,11 +330,13 @@ function BindingForm({ workspaceEntryId, environment, onBound, onOpenChange }: P
 									<SelectValue placeholder={t("global.selectProject")} />
 								</SelectTrigger>
 								<SelectContent>
-									{projects.data?.map((p) => (
-										<SelectItem key={p.id} value={p.id}>
-											{p.name}
-										</SelectItem>
-									))}
+									<SelectGroup>
+										{projects.data?.map((p) => (
+											<SelectItem key={p.id} value={p.id}>
+												{p.name}
+											</SelectItem>
+										))}
+									</SelectGroup>
 								</SelectContent>
 							</Select>
 							{unavailableBinding && (!project || project === initialId) && (

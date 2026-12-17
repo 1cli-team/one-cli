@@ -30,6 +30,7 @@ import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import {
 	Select,
 	SelectContent,
+	SelectGroup,
 	SelectItem,
 	SelectTrigger,
 	SelectValue,
@@ -236,23 +237,44 @@ export function AccountSettings() {
 						<LanguageSwitcher showLabel />
 					</SettingsRow>
 					<SettingsRow title={t("session.theme")}>
-						<Select value={theme} onValueChange={(value) => setTheme(value as ThemeMode)}>
-							<SelectTrigger className="w-full" aria-label={t("session.theme")}>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value="light">
+						<Select
+							items={{
+								light: (
 									<span className="flex items-center gap-2">
 										<SunMedium aria-hidden="true" />
 										{t("session.themeLight")}
 									</span>
-								</SelectItem>
-								<SelectItem value="dark">
+								),
+								dark: (
 									<span className="flex items-center gap-2">
 										<MoonStar aria-hidden="true" />
 										{t("session.themeDark")}
 									</span>
-								</SelectItem>
+								),
+							}}
+							value={theme}
+							onValueChange={(value) => {
+								if (value) setTheme(value as ThemeMode);
+							}}
+						>
+							<SelectTrigger className="w-full" aria-label={t("session.theme")}>
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectGroup>
+									<SelectItem value="light">
+										<span className="flex items-center gap-2">
+											<SunMedium aria-hidden="true" />
+											{t("session.themeLight")}
+										</span>
+									</SelectItem>
+									<SelectItem value="dark">
+										<span className="flex items-center gap-2">
+											<MoonStar aria-hidden="true" />
+											{t("session.themeDark")}
+										</span>
+									</SelectItem>
+								</SelectGroup>
 							</SelectContent>
 						</Select>
 					</SettingsRow>

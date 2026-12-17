@@ -52,6 +52,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
 	Select,
 	SelectContent,
+	SelectGroup,
 	SelectItem,
 	SelectTrigger,
 	SelectValue,
@@ -130,8 +131,8 @@ export function GlobalVariables() {
 					title={t("session.signedOut")}
 					description={t("global.loginRequired")}
 				>
-					<Button asChild>
-						<Link to="/settings">{t("session.login")}</Link>
+					<Button render={<Link to="/settings" />} nativeButton={false}>
+						{t("session.login")}
 					</Button>
 				</StatePanel>
 			) : usable ? (
@@ -352,19 +353,29 @@ function VariableBrowser({ location }: { location: GlobalLocation }) {
 			<div className="flex min-h-0 flex-1 flex-col gap-4">
 				<PageToolbar className="shrink-0">
 					<Select
-						value={environment}
-						onValueChange={setEnvironment}
+						items={Object.fromEntries(
+							(detail.data?.environments ?? []).map((item) => [
+								item.slug,
+								`${item.name} (${item.slug})`,
+							]),
+						)}
+						value={environment || null}
+						onValueChange={(value) => {
+							if (value) setEnvironment(value);
+						}}
 						disabled={unavailable || detail.isLoading}
 					>
 						<SelectTrigger className="w-48" aria-label={t("global.environment")}>
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>
-							{detail.data?.environments.map((item) => (
-								<SelectItem key={item.slug} value={item.slug}>
-									{item.name} ({item.slug})
-								</SelectItem>
-							))}
+							<SelectGroup>
+								{detail.data?.environments.map((item) => (
+									<SelectItem key={item.slug} value={item.slug}>
+										{item.name} ({item.slug})
+									</SelectItem>
+								))}
+							</SelectGroup>
 						</SelectContent>
 					</Select>
 					<div className="min-w-40 max-w-sm flex-1">
@@ -495,12 +506,10 @@ function VariableBrowser({ location }: { location: GlobalLocation }) {
 			>
 				<DialogContent
 					showCloseButton={!busy}
-					onCloseAutoFocus={(event) => {
-						if (actionTrigger.current?.isConnected) {
-							event.preventDefault();
-							actionTrigger.current.focus();
-							actionTrigger.current = null;
-						}
+					finalFocus={() => {
+						const el = actionTrigger.current;
+						actionTrigger.current = null;
+						return el?.isConnected ? el : true;
 					}}
 				>
 					<DialogHeader>
@@ -582,12 +591,10 @@ function VariableBrowser({ location }: { location: GlobalLocation }) {
 				}}
 			>
 				<AlertDialogContent
-					onCloseAutoFocus={(event) => {
-						if (actionTrigger.current?.isConnected) {
-							event.preventDefault();
-							actionTrigger.current.focus();
-							actionTrigger.current = null;
-						}
+					finalFocus={() => {
+						const el = actionTrigger.current;
+						actionTrigger.current = null;
+						return el?.isConnected ? el : true;
 					}}
 				>
 					<AlertDialogHeader>
@@ -632,12 +639,10 @@ function VariableBrowser({ location }: { location: GlobalLocation }) {
 			>
 				<DialogContent
 					showCloseButton={!busy}
-					onCloseAutoFocus={(event) => {
-						if (actionTrigger.current?.isConnected) {
-							event.preventDefault();
-							actionTrigger.current.focus();
-							actionTrigger.current = null;
-						}
+					finalFocus={() => {
+						const el = actionTrigger.current;
+						actionTrigger.current = null;
+						return el?.isConnected ? el : true;
 					}}
 				>
 					<DialogHeader>

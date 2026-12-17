@@ -1,36 +1,33 @@
-import { useTranslation } from "react-i18next";
+import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { XIcon } from "lucide-react";
-import { Dialog as DialogPrimitive } from "radix-ui";
 import * as React from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
-function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
-	return <DialogPrimitive.Root data-slot="dialog" {...props} />;
+function Dialog({ ...props }: DialogPrimitive.Root.Props) {
+	return <DialogPrimitive.Root {...props} />;
 }
 
-function DialogTrigger({ ...props }: React.ComponentProps<typeof DialogPrimitive.Trigger>) {
+function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
 	return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />;
 }
 
-function DialogPortal({ ...props }: React.ComponentProps<typeof DialogPrimitive.Portal>) {
-	return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />;
+function DialogPortal({ ...props }: DialogPrimitive.Portal.Props) {
+	return <DialogPrimitive.Portal {...props} />;
 }
 
-function DialogClose({ ...props }: React.ComponentProps<typeof DialogPrimitive.Close>) {
+function DialogClose({ ...props }: DialogPrimitive.Close.Props) {
 	return <DialogPrimitive.Close data-slot="dialog-close" {...props} />;
 }
 
-function DialogOverlay({
-	className,
-	...props
-}: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
+function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) {
 	return (
-		<DialogPrimitive.Overlay
+		<DialogPrimitive.Backdrop
 			data-slot="dialog-overlay"
 			className={cn(
-				"fixed inset-0 z-50 bg-black/35 duration-200 ease-ui dark:bg-black/55 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+				"fixed inset-0 z-50 bg-black/35 duration-200 ease-ui dark:bg-black/55 data-[closed]:animate-out data-[closed]:fade-out-0 data-[open]:animate-in data-[open]:fade-in-0",
 				className,
 			)}
 			{...props}
@@ -44,49 +41,30 @@ function DialogContent({
 	placement = "center",
 	scroll = true,
 	showCloseButton = true,
-	onOpenAutoFocus,
-	onCloseAutoFocus,
 	...props
-}: React.ComponentProps<typeof DialogPrimitive.Content> & {
+}: DialogPrimitive.Popup.Props & {
 	placement?: "center" | "right";
 	scroll?: boolean;
 	showCloseButton?: boolean;
 }) {
 	const { t } = useTranslation();
-	const returnFocusRef = React.useRef<HTMLElement | null>(null);
 
 	return (
 		<DialogPortal>
 			<DialogOverlay
 				className={
 					placement === "right"
-						? "duration-200 motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none"
+						? "duration-200 motion-reduce:data-[closed]:animate-none motion-reduce:data-[open]:animate-none"
 						: undefined
 				}
 			/>
-			<DialogPrimitive.Content
+			<DialogPrimitive.Popup
 				data-slot="dialog-content"
-				onOpenAutoFocus={(event) => {
-					returnFocusRef.current =
-						typeof document !== "undefined" && document.activeElement instanceof HTMLElement
-							? document.activeElement
-							: null;
-					onOpenAutoFocus?.(event);
-				}}
-				onCloseAutoFocus={(event) => {
-					onCloseAutoFocus?.(event);
-					const returnFocus = returnFocusRef.current;
-					returnFocusRef.current = null;
-					if (!event.defaultPrevented && returnFocus?.isConnected) {
-						event.preventDefault();
-						returnFocus.focus();
-					}
-				}}
 				className={cn(
 					"fixed z-50 grid w-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden border border-border bg-card shadow-lg duration-200 ease-ui outline-none",
 					placement === "right"
-						? "inset-y-0 right-0 content-start rounded-none data-[state=closed]:slide-out-to-right data-[state=closed]:ease-in data-[state=open]:slide-in-from-right data-[state=open]:ease-out motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=open]:animate-in"
-						: "top-1/2 left-1/2 max-h-[calc(100dvh-4rem)] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 ud-sm:max-w-[37.5rem]",
+						? "inset-y-0 right-0 content-start rounded-none data-[closed]:slide-out-to-right data-[closed]:ease-in data-[open]:slide-in-from-right data-[open]:ease-out motion-safe:data-[closed]:animate-out motion-safe:data-[open]:animate-in"
+						: "top-1/2 left-1/2 max-h-[calc(100dvh-4rem)] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl data-[closed]:animate-out data-[closed]:fade-out-0 data-[open]:animate-in data-[open]:fade-in-0 ud-sm:max-w-[37.5rem]",
 					className,
 				)}
 				{...props}
@@ -101,13 +79,13 @@ function DialogContent({
 				{showCloseButton && (
 					<DialogPrimitive.Close
 						data-slot="dialog-close"
-						className="absolute top-4 right-4 grid size-7 place-items-center rounded-md text-muted-foreground opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+						className="absolute top-4 right-4 grid size-7 place-items-center rounded-md text-muted-foreground opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
 					>
 						<XIcon aria-hidden="true" />
 						<span className="sr-only">{t("form.close", { defaultValue: "Close" })}</span>
 					</DialogPrimitive.Close>
 				)}
-			</DialogPrimitive.Content>
+			</DialogPrimitive.Popup>
 		</DialogPortal>
 	);
 }
@@ -138,15 +116,13 @@ function DialogFooter({
 		>
 			{children}
 			{showCloseButton && (
-				<DialogPrimitive.Close asChild>
-					<Button variant="outline">Close</Button>
-				</DialogPrimitive.Close>
+				<DialogPrimitive.Close render={<Button variant="outline" />}>Close</DialogPrimitive.Close>
 			)}
 		</div>
 	);
 }
 
-function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
+function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
 	return (
 		<DialogPrimitive.Title
 			data-slot="dialog-title"
@@ -156,10 +132,7 @@ function DialogTitle({ className, ...props }: React.ComponentProps<typeof Dialog
 	);
 }
 
-function DialogDescription({
-	className,
-	...props
-}: React.ComponentProps<typeof DialogPrimitive.Description>) {
+function DialogDescription({ className, ...props }: DialogPrimitive.Description.Props) {
 	return (
 		<DialogPrimitive.Description
 			data-slot="dialog-description"

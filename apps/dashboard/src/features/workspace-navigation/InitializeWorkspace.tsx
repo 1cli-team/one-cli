@@ -63,24 +63,23 @@ export function InitializeWorkspace({ workspace }: { workspace: WorkspaceRegistr
 	return (
 		<>
 			<DropdownMenu modal={false}>
-				<DropdownMenuTrigger asChild>
-					<Button ref={menuTrigger} variant="outline">
-						<Ellipsis data-icon="inline-start" />
-						{t("workspaces.overview.moreActions")}
-					</Button>
+				<DropdownMenuTrigger render={<Button ref={menuTrigger} variant="outline" />}>
+					<Ellipsis data-icon="inline-start" />
+					{t("workspaces.overview.moreActions")}
 				</DropdownMenuTrigger>
 				<DropdownMenuContent
 					align="end"
-					onCloseAutoFocus={(event) => {
+					finalFocus={() => {
 						if (openingDialog.current) {
 							openingDialog.current = false;
-							event.preventDefault();
+							return false;
 						}
+						return true;
 					}}
 				>
 					<DropdownMenuGroup>
 						<DropdownMenuItem
-							onSelect={() => {
+							onClick={() => {
 								openingDialog.current = true;
 								setOpen(true);
 							}}
@@ -92,19 +91,12 @@ export function InitializeWorkspace({ workspace }: { workspace: WorkspaceRegistr
 			</DropdownMenu>
 			<Dialog
 				open={open}
+				disablePointerDismissal={busy}
 				onOpenChange={(value) => {
 					if (!busy) setOpen(value);
 				}}
 			>
-				<DialogContent
-					showCloseButton={!busy}
-					onCloseAutoFocus={(event) => {
-						if (menuTrigger.current?.isConnected) {
-							event.preventDefault();
-							menuTrigger.current.focus();
-						}
-					}}
-				>
+				<DialogContent showCloseButton={!busy} finalFocus={menuTrigger}>
 					<DialogHeader>
 						<DialogTitle>{t("workspaces.initialize")}</DialogTitle>
 						<DialogDescription>

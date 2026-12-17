@@ -5,6 +5,7 @@ import { ErrorNotice, PageToolbar, SearchInput, StatePanel } from "@/components/
 import {
 	DropdownMenu,
 	DropdownMenuContent,
+	DropdownMenuGroup,
 	DropdownMenuItem,
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
@@ -440,38 +441,44 @@ export const SecretsManager: React.FC<{
 															<Copy />
 														</IconButton>
 														<DropdownMenu>
-															<DropdownMenuTrigger asChild>
-																<Button
-																	variant="ghost"
-																	size="icon"
-																	aria-label={t("secrets.more", { key: secretKey })}
-																	onPointerDown={(event) => {
-																		actionTrigger.current = event.currentTarget;
-																	}}
-																	onFocus={(event) => {
-																		actionTrigger.current = event.currentTarget;
-																	}}
-																	disabled={readOnly || busy}
-																>
-																	<MoreHorizontal />
-																</Button>
+															<DropdownMenuTrigger
+																render={
+																	<Button
+																		variant="ghost"
+																		size="icon"
+																		aria-label={t("secrets.more", { key: secretKey })}
+																		onPointerDown={(event) => {
+																			actionTrigger.current = event.currentTarget;
+																		}}
+																		onFocus={(event) => {
+																			actionTrigger.current = event.currentTarget;
+																		}}
+																		disabled={readOnly || busy}
+																	/>
+																}
+															>
+																<MoreHorizontal />
 															</DropdownMenuTrigger>
 															<DropdownMenuContent align="end">
-																<DropdownMenuItem onSelect={() => void editSecret(secretKey)}>
-																	<Pencil />
-																	{t("secrets.edit")}
-																</DropdownMenuItem>
+																<DropdownMenuGroup>
+																	<DropdownMenuItem onClick={() => void editSecret(secretKey)}>
+																		<Pencil />
+																		{t("secrets.edit")}
+																	</DropdownMenuItem>
+																</DropdownMenuGroup>
 																<DropdownMenuSeparator />
-																<DropdownMenuItem
-																	variant="destructive"
-																	onSelect={() => {
-																		setDeleteConfirmation("");
-																		setDeleteKey(secretKey);
-																	}}
-																>
-																	<Trash2 />
-																	{t("secrets.delete")}
-																</DropdownMenuItem>
+																<DropdownMenuGroup>
+																	<DropdownMenuItem
+																		variant="destructive"
+																		onClick={() => {
+																			setDeleteConfirmation("");
+																			setDeleteKey(secretKey);
+																		}}
+																	>
+																		<Trash2 />
+																		{t("secrets.delete")}
+																	</DropdownMenuItem>
+																</DropdownMenuGroup>
 															</DropdownMenuContent>
 														</DropdownMenu>
 													</div>
@@ -521,12 +528,10 @@ export const SecretsManager: React.FC<{
 				}}
 			>
 				<AlertDialogContent
-					onCloseAutoFocus={(event) => {
-						if (actionTrigger.current?.isConnected) {
-							event.preventDefault();
-							actionTrigger.current.focus();
-							actionTrigger.current = null;
-						}
+					finalFocus={() => {
+						const el = actionTrigger.current;
+						actionTrigger.current = null;
+						return el?.isConnected ? el : true;
 					}}
 				>
 					<AlertDialogHeader>
@@ -612,12 +617,7 @@ const SecretEditor: React.FC<{
 		>
 			<DialogContent
 				showCloseButton={!saving}
-				onCloseAutoFocus={(event) => {
-					if (returnFocus?.isConnected) {
-						event.preventDefault();
-						returnFocus.focus();
-					}
-				}}
+				finalFocus={() => (returnFocus?.isConnected ? returnFocus : true)}
 			>
 				<DialogHeader>
 					<DialogTitle>

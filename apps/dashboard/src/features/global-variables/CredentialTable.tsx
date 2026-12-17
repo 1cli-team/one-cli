@@ -114,29 +114,31 @@ export function CredentialGroup(props: GroupProps) {
 							)}
 						</Button>
 						<DropdownMenu>
-							<DropdownMenuTrigger asChild>
-								<Button
-									variant="ghost"
-									size="icon"
-									disabled={disabled}
-									aria-label={t("global.folderActions", { path })}
-									onPointerDown={(event) => {
-										actionTrigger.current = event.currentTarget;
-									}}
-									onFocus={(event) => {
-										actionTrigger.current = event.currentTarget;
-									}}
-								>
-									<MoreHorizontal />
-								</Button>
+							<DropdownMenuTrigger
+								render={
+									<Button
+										variant="ghost"
+										size="icon"
+										disabled={disabled}
+										aria-label={t("global.folderActions", { path })}
+										onPointerDown={(event) => {
+											actionTrigger.current = event.currentTarget;
+										}}
+										onFocus={(event) => {
+											actionTrigger.current = event.currentTarget;
+										}}
+									/>
+								}
+							>
+								<MoreHorizontal />
 							</DropdownMenuTrigger>
 							<DropdownMenuContent align="end">
 								<DropdownMenuGroup>
-									<DropdownMenuItem onSelect={() => actions.addVariable(path)}>
+									<DropdownMenuItem onClick={() => actions.addVariable(path)}>
 										<Plus />
 										{t("global.add")}
 									</DropdownMenuItem>
-									<DropdownMenuItem onSelect={() => actions.addFolder(path)}>
+									<DropdownMenuItem onClick={() => actions.addFolder(path)}>
 										<FolderPlus />
 										{t("global.addFolder")}
 									</DropdownMenuItem>
@@ -270,25 +272,27 @@ function CredentialVariables({
 							<Copy />
 						</IconButton>
 						<DropdownMenu>
-							<DropdownMenuTrigger asChild>
-								<Button
-									variant="ghost"
-									size="icon"
-									disabled={disabled}
-									aria-label={t("global.more", { key: variable.key })}
-									onPointerDown={(event) => {
-										actionTrigger.current = event.currentTarget;
-									}}
-									onFocus={(event) => {
-										actionTrigger.current = event.currentTarget;
-									}}
-								>
-									<MoreHorizontal />
-								</Button>
+							<DropdownMenuTrigger
+								render={
+									<Button
+										variant="ghost"
+										size="icon"
+										disabled={disabled}
+										aria-label={t("global.more", { key: variable.key })}
+										onPointerDown={(event) => {
+											actionTrigger.current = event.currentTarget;
+										}}
+										onFocus={(event) => {
+											actionTrigger.current = event.currentTarget;
+										}}
+									/>
+								}
+							>
+								<MoreHorizontal />
 							</DropdownMenuTrigger>
 							<DropdownMenuContent align="end">
 								<DropdownMenuGroup>
-									<DropdownMenuItem onSelect={() => actions.edit(path, variable.key)}>
+									<DropdownMenuItem onClick={() => actions.edit(path, variable.key)}>
 										<Pencil />
 										{t("global.edit")}
 									</DropdownMenuItem>
@@ -297,7 +301,7 @@ function CredentialVariables({
 								<DropdownMenuGroup>
 									<DropdownMenuItem
 										variant="destructive"
-										onSelect={() => actions.remove(path, variable.key)}
+										onClick={() => actions.remove(path, variable.key)}
 									>
 										<Trash2 />
 										{t("global.delete")}

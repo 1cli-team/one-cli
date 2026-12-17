@@ -1,5 +1,5 @@
+import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";
 import type { ComponentProps } from "react";
-import { ScrollArea as ScrollAreaPrimitive } from "radix-ui";
 import { cn } from "@/lib/utils";
 
 type Orientation = "vertical" | "horizontal" | "both";
@@ -20,6 +20,8 @@ function ScrollAreaRoot({ className, ...props }: ComponentProps<typeof ScrollAre
 function ScrollAreaViewport({
 	orientation = "vertical",
 	className,
+	style,
+	children,
 	...props
 }: ComponentProps<typeof ScrollAreaPrimitive.Viewport> & { orientation?: Orientation }) {
 	return (
@@ -27,12 +29,19 @@ function ScrollAreaViewport({
 			data-slot="scroll-area-viewport"
 			className={cn(
 				"relative z-0 size-full min-h-0 min-w-0 rounded-[inherit] outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50",
-				// Radix measures horizontal content with a table. Vertical panes need to wrap to their viewport.
-				orientation === "vertical" && "[&>div]:block!",
 				className,
 			)}
+			style={{
+				...(orientation === "vertical" ? { overflowX: "hidden" } : undefined),
+				...(orientation === "horizontal" ? { overflowY: "hidden" } : undefined),
+				...style,
+			}}
 			{...props}
-		/>
+		>
+			<ScrollAreaPrimitive.Content className={orientation === "vertical" ? "min-w-0!" : undefined}>
+				{children}
+			</ScrollAreaPrimitive.Content>
+		</ScrollAreaPrimitive.Viewport>
 	);
 }
 

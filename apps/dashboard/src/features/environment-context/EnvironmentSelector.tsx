@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import {
 	Select,
 	SelectContent,
+	SelectGroup,
 	SelectItem,
 	SelectTrigger,
 	SelectValue,
@@ -32,6 +33,12 @@ export function EnvironmentSelector({
 		: [selected, ...baseEnvironments];
 	const label = t("environmentSwitcher.label", { defaultValue: "Environment" });
 	const selectedLabel = t(`environmentSwitcher.${selected}`, { defaultValue: selected });
+	const items = Object.fromEntries(
+		visibleEnvironments.map((environment) => [
+			environment,
+			t(`environmentSwitcher.${environment}`, { defaultValue: environment }),
+		]),
+	);
 
 	function selectEnvironment(environment: DashboardEnvironment) {
 		const next = new URLSearchParams(searchParams);
@@ -41,8 +48,11 @@ export function EnvironmentSelector({
 
 	return (
 		<Select
+			items={items}
 			value={selected}
-			onValueChange={(value) => selectEnvironment(value as DashboardEnvironment)}
+			onValueChange={(value) => {
+				if (value) selectEnvironment(value as DashboardEnvironment);
+			}}
 		>
 			<SelectTrigger
 				size="sm"
@@ -52,13 +62,13 @@ export function EnvironmentSelector({
 				<SelectValue />
 			</SelectTrigger>
 			<SelectContent>
-				{visibleEnvironments.map((environment) => (
-					<SelectItem key={environment} value={environment} className="font-mono text-xs">
-						{t(`environmentSwitcher.${environment}`, {
-							defaultValue: environment,
-						})}
-					</SelectItem>
-				))}
+				<SelectGroup>
+					{visibleEnvironments.map((environment) => (
+						<SelectItem key={environment} value={environment} className="font-mono text-xs">
+							{items[environment]}
+						</SelectItem>
+					))}
+				</SelectGroup>
 			</SelectContent>
 		</Select>
 	);
