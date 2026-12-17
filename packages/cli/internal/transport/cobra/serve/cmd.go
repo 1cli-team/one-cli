@@ -36,7 +36,7 @@ func Commands(deps bootstrap.Dependencies) []*cobra.Command {
 	cmd := &cobra.Command{Use: "serve", Args: i18n.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		ctx, cancel := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 		defer cancel()
-		opts := dashboard.MuxOpts{Catalog: deps.Catalog, ManifestService: deps.Manifest, CreationService: deps.Creation, EnvironmentService: deps.Environments, WorkspaceService: deps.Workspaces, RegistryService: deps.Registry}
+		opts := dashboard.MuxOpts{Catalog: deps.Catalog, CreationService: deps.Creation, EnvironmentService: deps.Environments, WorkspaceService: deps.Workspaces, RegistryService: deps.Registry}
 		entryID := ""
 		root, err := workspace.WalkUpToManifest("")
 		if err == nil {

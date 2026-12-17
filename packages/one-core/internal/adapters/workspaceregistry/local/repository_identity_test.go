@@ -32,7 +32,7 @@ func TestIndependentCloneStillConflicts(t *testing.T) {
 	}
 	git(t, root, "add", ".")
 	git(t, root, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "initial")
-	registry, err := workspaceapp.NewRegistryService(local.NewAt(filepath.Join(t.TempDir(), "workspaces.json")), workspaceapp.RegistryOptions{Git: local.InspectWorkspaceRepository})
+	registry, err := workspaceapp.NewRegistryService(local.NewAt(filepath.Join(t.TempDir(), "one.db")), workspaceapp.RegistryOptions{Git: local.InspectWorkspaceRepository})
 	if err != nil {
 		t.Fatal(err)
 	}

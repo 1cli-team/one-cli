@@ -16,7 +16,6 @@ import { EnvironmentSelector } from "@/features/environment-context/EnvironmentS
 import { useWorkspace } from "@/features/workspace-navigation/useWorkspace";
 import { useThemeStore } from "@/lib/stores/theme";
 import { workspacePath } from "@/router/paths";
-export { ManifestSaveControl } from "@/features/manifest-draft/ManifestSaveControl";
 
 export function TopBar({
 	homeTo,

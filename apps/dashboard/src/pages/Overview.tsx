@@ -23,8 +23,6 @@ import {
 } from "@/features/environment-context/environment";
 import { useEnvironmentDirtyStore } from "@/features/environment-context/environment-dirty-store";
 import { InfisicalBindingDialog } from "@/features/infisical-binding/InfisicalBindingDialog";
-import { ManifestSaveControl } from "@/features/manifest-draft/ManifestSaveControl";
-import { useManifestDraftStore } from "@/features/manifest-draft/manifest-draft-store";
 import { ProjectInspector } from "@/features/project-settings/ProjectInspector";
 import { workspaceVariablesPath } from "@/router/paths";
 import type { OverviewProject } from "@/types/api";
@@ -52,7 +50,6 @@ export function Overview({
 	const [bindingOpen, setBindingOpen] = useState(false);
 	const [discardOpen, setDiscardOpen] = useState(false);
 	const [bindingVersion, setBindingVersion] = useState(0);
-	const draft = useManifestDraftStore((state) => state.drafts[workspaceEntryId]);
 	const storageAction = (
 		<Button
 			variant="outline"
@@ -76,11 +73,6 @@ export function Overview({
 								<LockKeyhole />
 								{t("projectInspector.manifestReadOnly")}
 							</Badge>
-						) : draft ? (
-							<>
-								<Badge variant="warning">{t("projectInspector.manifestDraft")}</Badge>
-								<ManifestSaveControl entryId={workspaceEntryId} />
-							</>
 						) : null}
 						{storageAction}
 					</>

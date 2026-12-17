@@ -7,7 +7,6 @@ import (
 	"errors"
 	"net/http"
 
-	manifestapp "github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/manifest"
 	workspaceapp "github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/workspace"
 	catalog "github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/backend"
 	creationmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/creation"
@@ -32,9 +31,6 @@ type MuxOpts struct {
 	// Catalog is the backend descriptor source for this application. Nil uses
 	// the immutable built-in catalog for compatibility with existing callers.
 	Catalog *catalog.Catalog
-	// ManifestService is the explicit repository-publication boundary. It only
-	// accepts typed, revision-checked project setting patches.
-	ManifestService *manifestapp.Service
 	// CreationService reuses the CLI template-to-project workflow.
 	CreationService *creationmodule.Service
 	// EnvironmentService powers Infisical secret operations through the same
@@ -67,13 +63,6 @@ func buildMux(opts MuxOpts) http.Handler {
 	if opts.WorkspaceService == nil {
 		opts.WorkspaceService = workspaceapp.NewService()
 	}
-	if opts.ManifestService == nil {
-		service, err := manifestapp.NewService(opts.Catalog)
-		if err != nil {
-			panic(err)
-		}
-		opts.ManifestService = service
-	}
 	if opts.EnvironmentService == nil {
 		service, err := environmentmodule.NewService(opts.Catalog, infisical.New())
 		if err != nil {
@@ -99,7 +88,6 @@ func buildMux(opts MuxOpts) http.Handler {
 	api.HandleFunc("GET /project-templates", handleProjectTemplates())
 	registerSessionRoutes(api, opts)
 	registerGlobalRoutes(api, opts)
-	registerCatalogRoutes(api, opts)
 	registerPreferencesRoutes(api, opts)
 	registerWorkspacesRoutes(api, opts)
 	registerDirectoryRoutes(api, opts)

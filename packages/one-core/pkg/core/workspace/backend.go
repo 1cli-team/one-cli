@@ -17,18 +17,6 @@ func EnvBackend(m *Manifest) string {
 	return EnvBackendInfisical
 }
 
-// SelectionForProject projects the environment source for template compatibility checks.
-func SelectionForProject(m *Manifest, project *ManifestProject) map[string]string {
-	out := map[string]string{}
-	if m == nil {
-		return out
-	}
-	if backend := EnvBackend(m); backend != "" {
-		out["env"] = "env/" + backend
-	}
-	return out
-}
-
 // EnvironmentEnabled reports whether the workspace has an Infisical binding.
 func EnvironmentEnabled(m *Manifest, relativeDir string) bool {
 	return m != nil && m.Env != nil && m.Env.ProjectID != ""

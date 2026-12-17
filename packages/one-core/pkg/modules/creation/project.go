@@ -180,13 +180,9 @@ func materializeProject(ctx context.Context, projectRoot string, in ProjectInput
 	}
 	registered = true
 
-	compatManifest, _ := workspace.ReadManifest(projectRoot)
-	compatSelection := workspace.SelectionForProject(compatManifest, nil)
-	warnings := template.CheckAllowedBackends(*entry, compatSelection, "")
-
 	return ProjectResult{
 		Name: in.Name, TargetPath: targetDir, TemplateID: entry.ID, Toolchain: string(entry.Toolchain),
-		PackageManager: manifestPM, Warnings: warningMessages(warnings),
+		PackageManager: manifestPM,
 	}, nil
 }
 
@@ -222,19 +218,6 @@ func finishProjectPlan(ctx context.Context, projectRoot string, files *fsutil.Fi
 		}
 	}
 	return files.Apply(ctx)
-}
-
-// warningMessages flattens compat warnings to strings; empty / nil is
-// returned untouched so callers may apply omitempty.
-func warningMessages(ws []template.Warning) []string {
-	if len(ws) == 0 {
-		return nil
-	}
-	out := make([]string, 0, len(ws))
-	for _, w := range ws {
-		out = append(out, w.Message())
-	}
-	return out
 }
 
 // parseLocalTemplateID strips the `local:` prefix and validates the slug.

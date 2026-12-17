@@ -206,7 +206,7 @@ const homeCopy = {
 					),
 					body: "运行 one serve，在浏览器中浏览工作区、添加模块、管理环境变量和共享凭据。",
 					bullets: [
-						["模块管理", "查看模块配置、选择模板添加模块，审阅 Manifest 修改后保存。"],
+						["模块管理", "查看工作区模块，选择内置模板快速添加新模块。"],
 						["共享凭据", "集中管理发布与运维凭据，在终端任务中按需注入。"],
 						["账号与变量", "在设置中登录 Infisical，按环境和目录管理变量。"],
 					],
@@ -568,10 +568,7 @@ const homeCopy = {
 					),
 					body: "Run one serve in a terminal to browse workspaces, add modules, and manage variables and shared credentials.",
 					bullets: [
-						[
-							"MODULES",
-							"Inspect configuration, add modules from templates, and review Manifest changes before saving.",
-						],
+						["MODULES", "Inspect workspace modules and add new modules from built-in templates."],
 						[
 							"SHARED CREDENTIALS",
 							"Manage publishing and operations credentials centrally, and inject them into terminal tasks when needed.",

@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/execution"
-	manifestapp "github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/manifest"
 	workspaceapp "github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/workspace"
 	environmentmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/environment"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
@@ -46,57 +45,11 @@ func handleBindWorkspaceEnvironment(opts MuxOpts) http.HandlerFunc {
 	}
 }
 
-func handlePutWorkspaceManifest(opts MuxOpts) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if opts.WorkspaceRoot == "" {
-			writeNoWorkspace(w)
-			return
-		}
-		var body manifestapp.ApplyManifestInput
-		if err := decodeJSON(r, &body); err != nil {
-			writeDecodeError(w, err)
-			return
-		}
-		result, err := opts.ManifestService.ApplyManifestDraft(r.Context(), opts.WorkspaceRoot, body)
-		if err != nil {
-			writeWorkspaceMutationErr(w, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, result)
-	}
-}
-
-func handlePreviewWorkspaceManifest(opts MuxOpts) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if opts.WorkspaceRoot == "" {
-			writeNoWorkspace(w)
-			return
-		}
-		var body manifestapp.PreviewManifestInput
-		if err := decodeJSON(r, &body); err != nil {
-			writeDecodeError(w, err)
-			return
-		}
-		result, err := opts.ManifestService.PreviewManifestDraft(r.Context(), opts.WorkspaceRoot, body)
-		if err != nil {
-			writeWorkspaceMutationErr(w, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, result)
-	}
-}
-
 func writeWorkspaceMutationErr(w http.ResponseWriter, err error) {
-	var conflict *manifestapp.ManifestConflict
 	switch {
-	case errors.As(err, &conflict):
-		writeError(w, http.StatusConflict, cliErrors.SERVE_MANIFEST_CONFLICT, err.Error(), map[string]any{
-			"expected_revision": conflict.Expected,
-			"current_revision":  conflict.Current,
-		})
-	case errors.Is(err, manifestapp.ErrInvalidInput), errors.Is(err, workspaceapp.ErrInvalidInput):
+	case errors.Is(err, workspaceapp.ErrInvalidInput):
 		writeBadPayload(w, err.Error())
-	case errors.Is(err, manifestapp.ErrProjectNotFound), errors.Is(err, workspaceapp.ErrProjectNotFound):
+	case errors.Is(err, workspaceapp.ErrProjectNotFound):
 		writeNotFound(w, err.Error())
 	default:
 		writeManifestErr(w, err)

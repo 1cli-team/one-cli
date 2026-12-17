@@ -107,6 +107,5 @@ func materializeComposite(ctx context.Context, root string, in ProjectInput, fil
 	if err = finishProjectPlan(ctx, root, files, manifest, miseEnabled); err != nil {
 		return ProjectResult{}, err
 	}
-	result.Warnings = warningMessages(template.CheckAllowedBackends(*in.Template, workspace.SelectionForProject(manifest, nil), ""))
 	return result, nil
 }

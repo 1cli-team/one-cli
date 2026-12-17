@@ -53,19 +53,13 @@ type WorkspaceRegistryResponse struct {
 // ProjectCount reflect the current manifest when it can be read; LastSeenAt
 // remains the durable observation timestamp.
 type RegisteredWorkspace struct {
-	EntryID      string            `json:"entryId"`
-	ID           string            `json:"id,omitempty"`
-	Name         string            `json:"name"`
-	Root         string            `json:"root"`
-	Status       string            `json:"status"`
-	ProjectCount int               `json:"projectCount"`
-	LastSeenAt   time.Time         `json:"lastSeenAt"`
-	Aliases      []RegisteredAlias `json:"aliases,omitempty"`
-}
-
-type RegisteredAlias struct {
-	EntryID     string `json:"entryId"`
-	Unavailable bool   `json:"unavailable,omitempty"`
+	EntryID      string    `json:"entryId"`
+	ID           string    `json:"id,omitempty"`
+	Name         string    `json:"name"`
+	Root         string    `json:"root"`
+	Status       string    `json:"status"`
+	ProjectCount int       `json:"projectCount"`
+	LastSeenAt   time.Time `json:"lastSeenAt"`
 }
 
 // ResolvedWorkspace is the trusted server-side result of resolving an opaque
@@ -81,13 +75,11 @@ type ResolvedWorkspace struct {
 type RegistryService struct {
 	repository registryport.Repository
 	git        registryport.GitInspector
-	legacyGit  func() ([]registryport.LegacyRepository, error)
 }
 
 // RegistryOptions supplies optional repository identity discovery.
 type RegistryOptions struct {
-	Git       registryport.GitInspector
-	LegacyGit func() ([]registryport.LegacyRepository, error)
+	Git registryport.GitInspector
 }
 
 // NewRegistryService constructs the Workspace registry use-case boundary.
@@ -101,13 +93,12 @@ func NewRegistryService(
 	service := &RegistryService{repository: repository}
 	if len(options) > 0 {
 		service.git = options[0].Git
-		service.legacyGit = options[0].LegacyGit
 	}
 	return service, nil
 }
 
 // Observe registers a local directory, including one awaiting initialization.
-// It atomically records the observation source ("create" or "desktop"). Existing paths are
+// It atomically records the observation source ("create" or "serve"). Existing paths are
 // idempotent. When a uniquely matching identity has disappeared from its old
 // root, the entry is moved and keeps its EntryID.
 func (s *RegistryService) Observe(
@@ -152,11 +143,6 @@ func (s *RegistryService) registerDirectory(ctx context.Context, root, source, r
 	err = s.repository.Update(ctx, func(registry *workspacecore.Registry) error {
 		registry.Version = workspacecore.RegistrySchemaVersion
 
-		if s.needsRegistryUpgrade(*registry) {
-			if err := s.upgradeRegistry(registry); err != nil {
-				return err
-			}
-		}
 		var target *workspacecore.RegistryEntry
 		if relocateID != "" {
 			var ok bool
@@ -234,7 +220,7 @@ func (s *RegistryService) List(
 	ctx context.Context,
 	currentRoot string,
 ) (WorkspaceRegistryResponse, error) {
-	registry, err := s.load(ctx)
+	registry, err := s.repository.Load(ctx)
 	if err != nil {
 		return WorkspaceRegistryResponse{}, err
 	}
@@ -287,14 +273,19 @@ func pruneDefinitelyMissingRoots(registry *workspacecore.Registry) bool {
 func cloneWorkspaceRegistry(registry workspacecore.Registry) workspacecore.Registry {
 	cloned := registry
 	cloned.Workspaces = append([]workspacecore.RegistryEntry(nil), registry.Workspaces...)
-	for index := range cloned.Workspaces {
-		cloned.Workspaces[index].LegacyWorktrees = append([]workspacecore.LegacyRegistryWorktree(nil), registry.Workspaces[index].LegacyWorktrees...)
-		cloned.Workspaces[index].Aliases = append([]workspacecore.RegistryAlias(nil), registry.Workspaces[index].Aliases...)
-	}
 	if cloned.Workspaces == nil {
 		cloned.Workspaces = []workspacecore.RegistryEntry{}
 	}
 	return cloned
+}
+
+func findRegistryEntry(registry workspacecore.Registry, id string) (*workspacecore.RegistryEntry, bool) {
+	for index := range registry.Workspaces {
+		if registry.Workspaces[index].EntryID == id {
+			return &registry.Workspaces[index], true
+		}
+	}
+	return nil, false
 }
 
 func registryRootDefinitelyMissing(root string) bool {
@@ -399,7 +390,7 @@ func (s *RegistryService) resolve(
 // Forget removes only the local registration. It never deletes or mutates the
 // Workspace directory.
 func (s *RegistryService) Forget(ctx context.Context, entryID string) error {
-	registry, err := s.load(ctx)
+	registry, err := s.repository.Load(ctx)
 	if err != nil {
 		return err
 	}
@@ -533,9 +524,6 @@ func (s *RegistryService) inspectRegistry(
 			LastSeenAt:   entry.LastSeenAt,
 			ProjectCount: 0,
 		}
-		for _, alias := range entry.Aliases {
-			registered.Aliases = append(registered.Aliases, RegisteredAlias{EntryID: alias.EntryID, Unavailable: alias.LegacyWorktreeID != ""})
-		}
 		if registered.Name == "" {
 			registered.Name = fallbackWorkspaceName(entry.Root)
 		}
@@ -668,7 +656,7 @@ func (s *RegistryService) sameRepositoryWorkspace(ctx context.Context, entries [
 }
 
 func (s *RegistryService) location(ctx context.Context, requested string) (RegisteredWorkspace, error) {
-	registry, err := s.load(ctx)
+	registry, err := s.repository.Load(ctx)
 	if err != nil {
 		return RegisteredWorkspace{}, err
 	}

@@ -4,7 +4,6 @@ package local
 import (
 	"context"
 	"database/sql"
-	"path/filepath"
 
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/workspace"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/localdb"
@@ -21,9 +20,6 @@ func New() (*Store, error) {
 	return &Store{path: path}, nil
 }
 func NewAt(path string) *Store {
-	if filepath.Ext(path) == ".json" {
-		path = filepath.Join(filepath.Dir(path), "one.db")
-	}
 	return &Store{path: path}
 }
 func (s *Store) Path() string { return s.path }

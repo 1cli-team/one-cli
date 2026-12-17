@@ -17,6 +17,7 @@ import (
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/execution"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/environment"
 	cliErrors "github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/errors"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/localdb"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins"
 	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical"
 	session "github.com/torchstellar-team/one-cli/packages/one-core/pkg/plugins/infisical/session"
@@ -77,15 +78,13 @@ func TestPluginRemoteOperationsAndInvocationSnapshot(t *testing.T) {
 	defer server.Close()
 	root := t.TempDir()
 	writeFixture(t, filepath.Join(root, "one.manifest.toml"), []byte("version = 2\n[workspace]\nid = 'test'\nname = 'Test'\n[env.infisical]\nsiteUrl = '"+server.URL+"'\nprojectId = 'fixture-project'\nenvironments = ['dev']\n[projects.api]\npath = 'services/api'\ntoolchain = 'go'\n[projects.web]\npath = 'apps/web'\ntoolchain = 'go'\n"))
-	path, err := session.ConfigPath("session.json")
-	if err != nil {
-		t.Fatal(err)
-	}
 	stored, err := json.Marshal(session.Session{Info: session.Info{SiteURL: server.URL, ExpiresAt: time.Now().Add(time.Hour)}, Token: "fixture-token"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeFixture(t, path, stored)
+	if err := localdb.Set(context.Background(), "account-session", stored); err != nil {
+		t.Fatal(err)
+	}
 	registry, err := plugins.New(infisical.New())
 	if err != nil {
 		t.Fatal(err)

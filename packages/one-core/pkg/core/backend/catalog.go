@@ -1,9 +1,6 @@
 package backend
 
-import (
-	"fmt"
-	"strings"
-)
+import "fmt"
 
 // Catalog is an immutable-by-convention collection of backend descriptors.
 // Construct a fresh instance for each application so tests and multiple
@@ -33,68 +30,14 @@ func New(specs ...BackendSpec) (*Catalog, error) {
 		if len(spec.Capabilities) == 0 {
 			return nil, fmt.Errorf("catalog: backend %q declares no capabilities", spec.Pair)
 		}
-		if err := validateProjectFields(spec); err != nil {
-			return nil, err
-		}
 		c.byPair[spec.Pair] = spec
 		c.ordered = append(c.ordered, spec)
 	}
 	return c, nil
 }
 
-func validateProjectFields(spec BackendSpec) error {
-	if !spec.Project.Configurable {
-		if len(spec.Project.Fields) > 0 {
-			return fmt.Errorf("catalog: backend %q declares project fields but is not project-configurable", spec.Pair)
-		}
-		return nil
-	}
-	if len(spec.Project.Fields) == 0 {
-		return fmt.Errorf("catalog: project-configurable backend %q declares no project fields", spec.Pair)
-	}
-
-	paths := make(map[string]struct{}, len(spec.Project.Fields))
-	inputs := make(map[string]struct{}, len(spec.Project.Fields))
-	for _, field := range spec.Project.Fields {
-		path := strings.TrimSpace(field.Path)
-		inputName := strings.TrimSpace(field.InputName)
-		if !validProjectFieldPath(path) || inputName == "" || strings.TrimSpace(field.LabelKey) == "" {
-			return fmt.Errorf("catalog: backend %q has incomplete project field metadata", spec.Pair)
-		}
-		if _, exists := paths[path]; exists {
-			return fmt.Errorf("catalog: backend %q declares project field path %q twice", spec.Pair, path)
-		}
-		if _, exists := inputs[inputName]; exists {
-			return fmt.Errorf("catalog: backend %q declares project input %q twice", spec.Pair, inputName)
-		}
-		paths[path] = struct{}{}
-		inputs[inputName] = struct{}{}
-		switch field.Type {
-		case ProjectFieldString, ProjectFieldEnvironment:
-		default:
-			return fmt.Errorf("catalog: backend %q project field %q has unknown type %q", spec.Pair, path, field.Type)
-		}
-	}
-	return nil
-}
-
-func validProjectFieldPath(path string) bool {
-	if path == "" || strings.HasPrefix(path, "/") || strings.HasSuffix(path, "/") {
-		return false
-	}
-	for _, part := range strings.Split(path, "/") {
-		if strings.TrimSpace(part) == "" || part == "." || part == ".." {
-			return false
-		}
-	}
-	return true
-}
-
 func cloneSpec(spec BackendSpec) BackendSpec {
 	spec.Capabilities = append([]Capability(nil), spec.Capabilities...)
-	spec.Traits = append([]Trait(nil), spec.Traits...)
-	spec.Requirements = append([]Requirement(nil), spec.Requirements...)
-	spec.Project.Fields = append([]ProjectFieldSpec(nil), spec.Project.Fields...)
 	return spec
 }
 

@@ -43,98 +43,15 @@ const (
 	CategoryLibrary  Category = "library"
 )
 
-// Template is one registry entry. Defaults / Compat are derived from the
-// registry wire shape `domains: { <domain>: { default, compat } }` at parse
-// time and surfaced to the rest of the codebase as flat maps keyed by
-// domain name.
-//
-//   - Defaults: per-domain backend selections auto-enabled when this
-//     template is `one add`-ed (e.g. {"container":"docker","deploy":
-//     "kustomize"} for go-api). The container backend is implicit
-//     (Dockerfile-driven); the deploy backend names which deploy target
-//     this template typically uses.
-//   - Compat: per-domain whitelist used at add time to surface
-//     non-blocking compatibility warnings. Key is the domain (e.g.
-//     "deploy"), value is the list of compatible bare backend names
-//     ("kustomize" / "s3" / ...). Missing domain key = no constraint.
-//     Empty slice = template doesn't participate in this domain at all
-//     (e.g. mobile/library for "deploy").
+// Template is one registry entry.
 type Template struct {
-	ID          string              `json:"id"`
-	Name        string              `json:"name"`
-	Description string              `json:"description"`
-	Category    Category            `json:"category"`
-	Tags        []string            `json:"tags"`
-	Repo        string              `json:"repo"`
-	Toolchain   Toolchain           `json:"toolchain"`
-	Defaults    map[string]string   `json:"-"`
-	Compat      map[string][]string `json:"-"`
-}
-
-// templateDomainSpec mirrors the registry wire shape `domains.<name>` block,
-// used at parse time. The marshaling path goes through
-// Template.MarshalJSON's per-spec map construction so an explicit empty
-// `compat: []` (set vs absent) round-trips faithfully.
-type templateDomainSpec struct {
-	Default string   `json:"default,omitempty"`
-	Compat  []string `json:"compat,omitempty"`
-}
-
-// MarshalJSON renders Template with the registry wire shape that matches
-// registry.json — top-level identity fields plus a `domains` block
-// keyed by domain name. The in-memory Defaults / Compat maps are
-// flattened back into per-domain `{ default, compat }` blocks so callers
-// reading the `one templates` JSON envelope see the exact same shape
-// they would in the source registry.
-//
-// `compat: []` round-trips faithfully: each domain map entry is built
-// individually so an explicit empty slice keeps emitting `"compat": []`
-// rather than collapsing to absent (which carries different semantics —
-// "no constraint" vs "explicitly no compatible backend").
-func (t Template) MarshalJSON() ([]byte, error) {
-	type wire struct {
-		ID          string                    `json:"id"`
-		Name        string                    `json:"name"`
-		Description string                    `json:"description"`
-		Category    Category                  `json:"category"`
-		Tags        []string                  `json:"tags"`
-		Repo        string                    `json:"repo"`
-		Toolchain   Toolchain                 `json:"toolchain"`
-		Domains     map[string]map[string]any `json:"domains,omitempty"`
-	}
-	out := wire{
-		ID:          t.ID,
-		Name:        t.Name,
-		Description: t.Description,
-		Category:    t.Category,
-		Tags:        t.Tags,
-		Repo:        t.Repo,
-		Toolchain:   t.Toolchain,
-	}
-	domainNames := map[string]struct{}{}
-	for name := range t.Defaults {
-		domainNames[name] = struct{}{}
-	}
-	for name := range t.Compat {
-		domainNames[name] = struct{}{}
-	}
-	if len(domainNames) > 0 {
-		out.Domains = map[string]map[string]any{}
-		for name := range domainNames {
-			spec := map[string]any{}
-			if def, ok := t.Defaults[name]; ok && def != "" {
-				spec["default"] = def
-			}
-			if compat, ok := t.Compat[name]; ok {
-				if compat == nil {
-					compat = []string{}
-				}
-				spec["compat"] = compat
-			}
-			out.Domains[name] = spec
-		}
-	}
-	return json.Marshal(out)
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	Description string    `json:"description"`
+	Category    Category  `json:"category"`
+	Tags        []string  `json:"tags"`
+	Repo        string    `json:"repo"`
+	Toolchain   Toolchain `json:"toolchain"`
 }
 
 // RegistryVersion is the current registry.json schema version.
@@ -328,30 +245,6 @@ func validateTemplate(raw map[string]json.RawMessage, index int) (Template, erro
 	if _, ok := validToolchains[t.Toolchain]; !ok {
 		return t, cliErrors.New(cliErrors.REGISTRY_INVALID,
 			i18n.Tf("registry.toolchain_invalid", t.ID))
-	}
-	// Unified domains block: `domains: { <name>: { default, compat } }`
-	// is the on-disk shape; we flatten it to t.Defaults / t.Compat for the
-	// rest of the codebase. Missing block = no defaults / no constraints.
-	if dRaw, ok := raw["domains"]; ok {
-		var domains map[string]templateDomainSpec
-		if err := json.Unmarshal(dRaw, &domains); err != nil {
-			return t, cliErrors.New(cliErrors.REGISTRY_INVALID,
-				i18n.Tf("registry.domains_invalid", t.ID))
-		}
-		for name, spec := range domains {
-			if spec.Default != "" {
-				if t.Defaults == nil {
-					t.Defaults = map[string]string{}
-				}
-				t.Defaults[name] = spec.Default
-			}
-			if spec.Compat != nil {
-				if t.Compat == nil {
-					t.Compat = map[string][]string{}
-				}
-				t.Compat[name] = spec.Compat
-			}
-		}
 	}
 	return t, nil
 }

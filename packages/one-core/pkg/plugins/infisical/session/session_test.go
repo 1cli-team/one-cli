@@ -48,12 +48,9 @@ func TestLoadLocalSession(t *testing.T) {
 		{name: "active", content: `{"token":"test-token","siteUrl":"https://example.com","userId":"test-user","expiresAt":"2099-01-01T00:00:00Z"}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			path := isolateSession(t)
+			isolateSession(t)
 			if tc.content != "" {
-				if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(path, []byte(tc.content), 0600); err != nil {
+				if err := localdb.Set(context.Background(), "account-session", []byte(tc.content)); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -181,11 +178,8 @@ func TestLocalSessionLifecycle(t *testing.T) {
 }
 
 func TestLoginReplacesLocalSession(t *testing.T) {
-	path := isolateSession(t)
-	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(`{"token":"expired-token"}`), 0644); err != nil {
+	isolateSession(t)
+	if err := localdb.Set(context.Background(), "account-session", []byte(`{"token":"expired-token"}`)); err != nil {
 		t.Fatal(err)
 	}
 	attempt, token := loginAttempt(t, nil)
@@ -195,9 +189,6 @@ func TestLoginReplacesLocalSession(t *testing.T) {
 	loaded, err := session.Require()
 	if err != nil || loaded.Token != token {
 		t.Fatalf("could not reload replacement credentials: %v", err)
-	}
-	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("old session file after import: %v", err)
 	}
 	dbPath, err := localdb.Path()
 	if err != nil {

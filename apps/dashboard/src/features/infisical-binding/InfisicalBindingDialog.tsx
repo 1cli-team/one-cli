@@ -39,8 +39,6 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
-import { ManifestSaveControl } from "@/features/manifest-draft/ManifestSaveControl";
-import { useManifestDraftStore } from "@/features/manifest-draft/manifest-draft-store";
 import { useToast } from "@/hooks/useToast";
 import type { HttpError } from "@/types/api";
 
@@ -98,7 +96,6 @@ function BindingForm({ workspaceEntryId, environment, onBound, onOpenChange }: P
 	const active = useRef(true);
 	const [error, setError] = useState("");
 	const [conflict, setConflict] = useState(false);
-	const draft = useManifestDraftStore((s) => s.drafts[workspaceEntryId]);
 	const initialId = settings.data?.projectId;
 	const initialized = useRef(false);
 	useEffect(() => {
@@ -129,7 +126,6 @@ function BindingForm({ workspaceEntryId, environment, onBound, onOpenChange }: P
 		initialId && projects.data && !projects.error && !projects.data.some((p) => p.id === initialId);
 	const canBind =
 		!busy &&
-		!draft &&
 		!conflict &&
 		account?.loggedIn &&
 		account.organizationId &&
@@ -342,20 +338,6 @@ function BindingForm({ workspaceEntryId, environment, onBound, onOpenChange }: P
 							{message(settings.error || overview.error || projects.error || detail.error)}
 						</ErrorNotice>
 					) : null}
-					{draft && (
-						<div className="space-y-3 rounded-md border p-3">
-							<p className="text-sm">{t("binding.pendingDraft")}</p>
-							<div className="flex flex-wrap gap-2">
-								<ManifestSaveControl entryId={workspaceEntryId} />
-								<Button
-									variant="outline"
-									onClick={() => useManifestDraftStore.getState().clearWorkspace(workspaceEntryId)}
-								>
-									{t("manifestDraft.discard")}
-								</Button>
-							</div>
-						</div>
-					)}
 					{error && (
 						<ErrorNotice
 							action={

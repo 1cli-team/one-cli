@@ -3,10 +3,7 @@ package localdb
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
-
-	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/i18n"
 )
 
 type Binding struct {
@@ -54,38 +51,4 @@ func SaveBinding(ctx context.Context, b Binding) error {
 	return WithDB(ctx, func(db *sql.DB) error {
 		return Transaction(ctx, db, func(tx *sql.Tx) error { return writeBinding(ctx, tx, b, true) })
 	})
-}
-
-// The old file repeats the selected binding at the top level. Merge it with
-// the per-account history, then verify each identity before committing.
-func importBindings(ctx context.Context, tx *sql.Tx, raw []byte) error {
-	var config struct {
-		Binding
-		Bindings []Binding `json:"bindings"`
-	}
-	if err := json.Unmarshal(raw, &config); err != nil {
-		return i18n.Errorf("storage.invalid_binding")
-	}
-	expected := make(map[[3]string]Binding)
-	for _, b := range append(config.Bindings, config.Binding) {
-		if b.ProjectID == "" {
-			return i18n.Errorf("storage.invalid_binding")
-		}
-		expected[[3]string{b.SiteURL, b.UserID, b.OrganizationID}] = b
-	}
-	for _, b := range expected {
-		if err := writeBinding(ctx, tx, b, b == config.Binding); err != nil {
-			return err
-		}
-	}
-	for _, b := range expected {
-		restored, err := readBinding(ctx, tx, b.SiteURL, b.UserID, b.OrganizationID)
-		if err != nil {
-			return err
-		}
-		if restored == nil || *restored != b {
-			return i18n.Errorf("storage.invalid_binding")
-		}
-	}
-	return nil
 }

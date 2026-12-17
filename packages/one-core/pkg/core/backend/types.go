@@ -4,10 +4,7 @@
 // imports concrete backend implementations.
 package backend
 
-import (
-	"encoding/json"
-	"strings"
-)
+import "strings"
 
 // Domain groups backends by the product capability they implement. Domain is
 // an internal routing concept; the user-facing noun is Backend.
@@ -62,91 +59,12 @@ const (
 	CapabilityScaffold  Capability = "scaffold"
 )
 
-// Trait describes a shared wire/protocol family that is orthogonal to a
-// capability. It lets typed storage and adapters share implementation details
-// without maintaining a second backend identity list.
-type Trait string
-
-// RequirementKind describes a dependency that must be satisfied before a
-// backend operation begins.
-type RequirementKind string
-
-const (
-	RequirementBinary     RequirementKind = "binary"
-	RequirementCapability RequirementKind = "capability"
-)
-
-// Requirement is a declarative coeffect. The first implementation validates
-// it before dispatch; long-running commands may later react to changes.
-type Requirement struct {
-	Kind     RequirementKind `json:"kind"`
-	Name     string          `json:"name"`
-	Optional bool            `json:"optional,omitempty"`
-}
-
-// ProjectFieldType describes safe workspace metadata.
-type ProjectFieldType string
-
-const (
-	ProjectFieldString      ProjectFieldType = "string"
-	ProjectFieldEnvironment ProjectFieldType = "environment"
-)
-
-// ProjectFieldSpec describes a safe, backend-owned project setting. Path is
-// slash-separated and relative to the backend config object; InputName is a
-// stable, non-localized form identifier. Environment fields are rendered from
-// the workspace's declared environment names by clients such as Dashboard.
-type ProjectFieldSpec struct {
-	Path        string           `json:"path"`
-	InputName   string           `json:"input_name"`
-	Type        ProjectFieldType `json:"type"`
-	LabelKey    string           `json:"label_key"`
-	Required    bool             `json:"required,omitempty"`
-	Placeholder string           `json:"placeholder,omitempty"`
-}
-
-// ProjectSpec describes the backend-owned fields that may be persisted in a
-// project's manifest config. It contains schema metadata only, never values or
-// credentials.
-type ProjectSpec struct {
-	Configurable bool               `json:"configurable"`
-	Fields       []ProjectFieldSpec `json:"fields,omitempty"`
-}
-
 // BackendSpec is the immutable descriptor shared by CLI, HTTP, Dashboard,
 // validation, and backend dispatch.
 type BackendSpec struct {
-	ID           BackendID     `json:"-"`
-	Pair         string        `json:"id"`
-	Capabilities []Capability  `json:"capabilities"`
-	Traits       []Trait       `json:"traits,omitempty"`
-	Requirements []Requirement `json:"requirements,omitempty"`
-	Project      ProjectSpec   `json:"project"`
-}
-
-// MarshalJSON exposes the normalized ID components without storing a second,
-// potentially inconsistent copy on BackendSpec. Pair remains the compatibility
-// identity used by the backend catalog; domain and name make the catalog directly
-// consumable by transports such as the Dashboard.
-func (s BackendSpec) MarshalJSON() ([]byte, error) {
-	type wireBackendSpec struct {
-		Pair         string        `json:"id"`
-		Domain       Domain        `json:"domain"`
-		Name         string        `json:"name"`
-		Capabilities []Capability  `json:"capabilities"`
-		Traits       []Trait       `json:"traits,omitempty"`
-		Requirements []Requirement `json:"requirements,omitempty"`
-		Project      ProjectSpec   `json:"project"`
-	}
-	return json.Marshal(wireBackendSpec{
-		Pair:         s.Pair,
-		Domain:       s.ID.Domain,
-		Name:         s.ID.Name,
-		Capabilities: s.Capabilities,
-		Traits:       s.Traits,
-		Requirements: s.Requirements,
-		Project:      s.Project,
-	})
+	ID           BackendID    `json:"-"`
+	Pair         string       `json:"id"`
+	Capabilities []Capability `json:"capabilities"`
 }
 
 // Has reports whether the backend declares capability.

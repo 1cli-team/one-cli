@@ -1,43 +1,5 @@
 // types/api.ts mirrors the transport-neutral shapes exposed by the Go
-// application layer. Backend identities and project fields intentionally come
-// from GET /api/catalog instead of a second hard-coded frontend registry.
-
-export type BackendDomain = "env";
-export type SectionKey = `${BackendDomain}/${string}`;
-export interface BackendRequirement {
-	kind: "binary" | "capability";
-	name: string;
-	optional?: boolean;
-}
-
-export interface BackendSpec {
-	id: SectionKey;
-	domain: BackendDomain;
-	name: string;
-	capabilities: string[];
-	traits?: string[];
-	requirements?: BackendRequirement[];
-	project?: {
-		configurable: boolean;
-		fields?: ProjectFieldSpec[];
-	};
-}
-
-export type ProjectFieldType = "string" | "environment";
-
-export interface ProjectFieldSpec {
-	path: string;
-	input_name: string;
-	type: ProjectFieldType;
-	label_key: string;
-	required?: boolean;
-	placeholder?: string;
-}
-
-export interface CatalogResponse {
-	schema: "one-cli/catalog/v1";
-	backends: BackendSpec[];
-}
+// application layer.
 
 // ──────────────────────────── error envelope ────────────────────────────
 
@@ -84,7 +46,6 @@ export interface OverviewIssue {
 	message: string;
 	reason?: OverviewIssueReason;
 	backend?: string;
-	section?: SectionKey;
 	profile?: string;
 }
 
@@ -136,7 +97,6 @@ export interface WorkspaceRegistryEntry {
 	status: WorkspaceRegistryStatus;
 	projectCount: number;
 	lastSeenAt: string;
-	aliases?: { entryId: string; unavailable?: boolean }[];
 }
 
 export interface WorkspacesResponse {
@@ -168,46 +128,6 @@ export interface ProjectSettingsResponse {
 	environment?: string;
 	revision: string;
 	project: ProjectSettings;
-}
-
-// ───────────────────────── manifest draft publication ──────────────────
-
-export interface WorkspaceEnvironmentPatch {
-	environments?: string[];
-	backend: string;
-	projectId?: string;
-	siteUrl?: string;
-}
-
-export interface WorkspaceManifestPatch {
-	environment?: WorkspaceEnvironmentPatch;
-}
-
-export interface ProjectManifestPatch {
-	project: string;
-}
-
-export interface ApplyManifestRequest {
-	workspace?: WorkspaceManifestPatch;
-	revision: string;
-	changes: ProjectManifestPatch[];
-}
-
-export interface ApplyManifestResponse {
-	schema: "one-cli/workspace-manifest-apply/v1";
-	revision: string;
-	applied: number;
-}
-
-export interface PreviewManifestRequest extends ApplyManifestRequest {
-	workspace?: WorkspaceManifestPatch;
-}
-
-export interface PreviewManifestResponse {
-	schema: "one-cli/workspace-manifest-preview/v1";
-	revision: string;
-	before: string;
-	after: string;
 }
 
 // ─────────────────────────── Infisical secrets ─────────────────────────

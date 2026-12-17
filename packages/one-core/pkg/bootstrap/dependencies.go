@@ -5,7 +5,6 @@ import (
 
 	miseruntime "github.com/torchstellar-team/one-cli/packages/one-core/internal/adapters/runtime/mise"
 	workspaceregistrylocal "github.com/torchstellar-team/one-cli/packages/one-core/internal/adapters/workspaceregistry/local"
-	manifestapp "github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/manifest"
 	workspaceapp "github.com/torchstellar-team/one-cli/packages/one-core/pkg/application/workspace"
 	catalog "github.com/torchstellar-team/one-cli/packages/one-core/pkg/core/backend"
 	creationmodule "github.com/torchstellar-team/one-cli/packages/one-core/pkg/modules/creation"
@@ -25,7 +24,6 @@ type Dependencies struct {
 	Catalog      *catalog.Catalog
 	Creation     *creationmodule.Service
 	Environments *environmentmodule.Service
-	Manifest     *manifestapp.Service
 	Loaders      *secrets.Registry
 	Global       secrets.GlobalLoader
 	Workspaces   *workspaceapp.Service
@@ -39,7 +37,6 @@ func ComposePlugins(installed ...plugins.Plugin) (Dependencies, error) {
 		return Dependencies{}, err
 	}
 	backendCatalog, environments := pluginRegistry.Catalog, pluginRegistry.Environments
-	manifest := mustManifestService(backendCatalog)
 	registry := mustWorkspaceRegistryService()
 	creation := mustCreationService(backendCatalog, registry)
 
@@ -49,20 +46,11 @@ func ComposePlugins(installed ...plugins.Plugin) (Dependencies, error) {
 
 		Creation:     creation,
 		Environments: environments,
-		Manifest:     manifest,
 		Loaders:      pluginRegistry.Loaders,
 		Global:       pluginRegistry.Global,
 		Workspaces:   workspaceapp.NewService(),
 		Registry:     registry,
 	}, nil
-}
-
-func mustManifestService(backendCatalog *catalog.Catalog) *manifestapp.Service {
-	service, err := manifestapp.NewService(backendCatalog)
-	if err != nil {
-		panic(err)
-	}
-	return service
 }
 
 func mustWorkspaceRegistryService() *workspaceapp.RegistryService {

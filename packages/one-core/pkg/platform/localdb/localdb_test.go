@@ -3,7 +3,6 @@ package localdb
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -71,41 +70,13 @@ func TestConcurrentInitializationAndPinnedReuse(t *testing.T) {
 	}
 }
 
-func TestLegacyMigrationImportsAndCleansSession(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("ONE_HOME", home)
-	cfgDir := filepath.Join(home, "config")
-	if err := os.MkdirAll(cfgDir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(cfgDir, "preferences.json"), []byte(`{"version":1,"locale":"zh-CN","theme":"dark"}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(cfgDir, "session.json"), []byte(`{"siteUrl":"https://app.infisical.com","token":"secret-tok"}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	raw, err := Get(t.Context(), "account-session")
-	if err != nil {
-		t.Fatalf("Get account-session failed: %v", err)
-	}
-	var sess struct{ Token string }
-	if err := json.Unmarshal(raw, &sess); err != nil || sess.Token != "secret-tok" {
-		t.Fatalf("imported session = %q, err = %v", string(raw), err)
-	}
-	if _, err := os.Stat(filepath.Join(cfgDir, "session.json")); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("expected legacy session.json to be removed after commit, stat err = %v", err)
-	}
-}
-
 func TestRegistryAndBindingRoundTrip(t *testing.T) {
 	t.Setenv("ONE_HOME", t.TempDir())
 	ctx := context.Background()
 
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	want := workspace.Registry{
-		Version:                 workspace.RegistrySchemaVersion,
-		GitRepositoriesImported: true,
+		Version: workspace.RegistrySchemaVersion,
 		Workspaces: []workspace.RegistryEntry{
 			{
 				EntryID:      "wsr_1",
@@ -115,7 +86,6 @@ func TestRegistryAndBindingRoundTrip(t *testing.T) {
 				RegisteredAt: now,
 				LastSeenAt:   now,
 				LastSeenBy:   "cli",
-				Aliases:      []workspace.RegistryAlias{{EntryID: "wsr_old", LegacyWorktreeID: "wt_1"}},
 			},
 		},
 	}
@@ -142,7 +112,7 @@ func TestRegistryAndBindingRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadRegistry failed: %v", err)
 	}
-	if len(got.Workspaces) != 1 || got.Workspaces[0].EntryID != "wsr_1" || len(got.Workspaces[0].Aliases) != 1 {
+	if len(got.Workspaces) != 1 || got.Workspaces[0].EntryID != "wsr_1" {
 		t.Fatalf("ReadRegistry mismatch: %+v", got)
 	}
 

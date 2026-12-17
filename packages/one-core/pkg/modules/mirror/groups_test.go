@@ -3,6 +3,7 @@ package mirror
 import (
 	"context"
 	"encoding/json"
+	"github.com/torchstellar-team/one-cli/packages/one-core/pkg/platform/localdb"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -102,19 +103,14 @@ func TestConcurrentGroupUpdatesDoNotLoseSelections(t *testing.T) {
 }
 
 func TestLegacySelectionMigratesWithoutEnablingProxy(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("ONE_HOME", home)
-	path := filepath.Join(home, "config", "mirrors.json")
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	t.Setenv("ONE_HOME", t.TempDir())
 	sources := Presets(EnvGroup)[1].Sources
 	sources["mise"] = "https://mise.jdx.dev"
 	old, err := json.Marshal(map[string]any{"version": 1, "preset": "huawei", "sources": sources})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, old, 0o600); err != nil {
+	if err := localdb.Set(t.Context(), "mirrors", old); err != nil {
 		t.Fatal(err)
 	}
 	c, err := Load()
@@ -127,8 +123,8 @@ func TestLegacySelectionMigratesWithoutEnablingProxy(t *testing.T) {
 	if Current(c, ToolsGroup).Sources["process-compose"] != composeReleases {
 		t.Fatal("migration enabled proxy")
 	}
-	raw, _ := os.ReadFile(path)
-	if string(raw) != string(old) {
+	raw, err := localdb.Get(t.Context(), "mirrors")
+	if err != nil || string(raw) != string(old) {
 		t.Fatal("read rewrote legacy config")
 	}
 	if err := Reset(t.Context(), EnvGroup, false); err != nil {

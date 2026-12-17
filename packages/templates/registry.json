@@ -13,8 +13,7 @@
         "backend"
       ],
       "toolchain": "node",
-      "repo": "local:nestjs-api",
-      "domains": {}
+      "repo": "local:nestjs-api"
     },
     {
       "id": "go-api",
@@ -32,8 +31,7 @@
         "backend"
       ],
       "toolchain": "go",
-      "repo": "local:go-api",
-      "domains": {}
+      "repo": "local:go-api"
     },
     {
       "id": "nextjs-site",
@@ -48,8 +46,7 @@
         "frontend"
       ],
       "toolchain": "node",
-      "repo": "local:nextjs-site",
-      "domains": {}
+      "repo": "local:nextjs-site"
     },
     {
       "id": "fumadocs-docs",
@@ -64,8 +61,7 @@
         "frontend"
       ],
       "toolchain": "node",
-      "repo": "local:fumadocs-docs",
-      "domains": {}
+      "repo": "local:fumadocs-docs"
     },
     {
       "id": "nextjs-app",
@@ -79,8 +75,7 @@
         "frontend"
       ],
       "toolchain": "node",
-      "repo": "local:nextjs-app",
-      "domains": {}
+      "repo": "local:nextjs-app"
     },
     {
       "id": "react-spa",
@@ -95,8 +90,7 @@
         "frontend"
       ],
       "toolchain": "node",
-      "repo": "local:react-spa",
-      "domains": {}
+      "repo": "local:react-spa"
     },
     {
       "id": "expo-mobile",
@@ -110,8 +104,7 @@
         "app"
       ],
       "toolchain": "node",
-      "repo": "local:expo-mobile",
-      "domains": {}
+      "repo": "local:expo-mobile"
     },
     {
       "id": "ts-library",
@@ -125,8 +118,7 @@
         "tsdown"
       ],
       "toolchain": "node",
-      "repo": "local:ts-library",
-      "domains": {}
+      "repo": "local:ts-library"
     },
     {
       "id": "go-lib",
@@ -141,8 +133,7 @@
         "pkg"
       ],
       "toolchain": "go",
-      "repo": "local:go-lib",
-      "domains": {}
+      "repo": "local:go-lib"
     },
     {
       "id": "electron-app",
@@ -157,8 +148,7 @@
         "frontend"
       ],
       "toolchain": "node",
-      "repo": "local:electron-app",
-      "domains": {}
+      "repo": "local:electron-app"
     },
     {
       "id": "swift-macos-app",
@@ -172,8 +162,7 @@
         "desktop"
       ],
       "toolchain": "swift",
-      "repo": "local:swift-macos-app",
-      "domains": {}
+      "repo": "local:swift-macos-app"
     },
     {
       "id": "swift-menubar-app",
@@ -188,8 +177,7 @@
         "menubar"
       ],
       "toolchain": "swift",
-      "repo": "local:swift-menubar-app",
-      "domains": {}
+      "repo": "local:swift-menubar-app"
     },
     {
       "id": "empty-app",
@@ -201,8 +189,7 @@
         "frontend"
       ],
       "toolchain": "none",
-      "repo": "local:empty-app",
-      "domains": {}
+      "repo": "local:empty-app"
     },
     {
       "id": "empty-service",
@@ -214,8 +201,7 @@
         "backend"
       ],
       "toolchain": "none",
-      "repo": "local:empty-service",
-      "domains": {}
+      "repo": "local:empty-service"
     },
     {
       "id": "empty-library",
@@ -227,8 +213,7 @@
         "library"
       ],
       "toolchain": "none",
-      "repo": "local:empty-library",
-      "domains": {}
+      "repo": "local:empty-library"
     },
     {
       "id": "swift-ios-app",
@@ -242,8 +227,7 @@
         "mobile"
       ],
       "toolchain": "swift",
-      "repo": "local:swift-ios-app",
-      "domains": {}
+      "repo": "local:swift-ios-app"
     },
     {
       "id": "bun-api",
@@ -255,8 +239,7 @@
         "api"
       ],
       "toolchain": "bun",
-      "repo": "local:bun-api",
-      "domains": {}
+      "repo": "local:bun-api"
     },
     {
       "id": "bun-lib",
@@ -268,8 +251,7 @@
         "library"
       ],
       "toolchain": "bun",
-      "repo": "local:bun-lib",
-      "domains": {}
+      "repo": "local:bun-lib"
     },
     {
       "id": "deno-api",
@@ -281,8 +263,7 @@
         "api"
       ],
       "toolchain": "deno",
-      "repo": "local:deno-api",
-      "domains": {}
+      "repo": "local:deno-api"
     },
     {
       "id": "deno-lib",
@@ -294,8 +275,7 @@
         "library"
       ],
       "toolchain": "deno",
-      "repo": "local:deno-lib",
-      "domains": {}
+      "repo": "local:deno-lib"
     },
     {
       "id": "python-api",
@@ -307,8 +287,7 @@
         "api"
       ],
       "toolchain": "python",
-      "repo": "local:python-api",
-      "domains": {}
+      "repo": "local:python-api"
     },
     {
       "id": "python-lib",
@@ -320,8 +299,7 @@
         "library"
       ],
       "toolchain": "python",
-      "repo": "local:python-lib",
-      "domains": {}
+      "repo": "local:python-lib"
     },
     {
       "id": "flutter-app",
@@ -333,8 +311,7 @@
         "app"
       ],
       "toolchain": "flutter",
-      "repo": "local:flutter-app",
-      "domains": {}
+      "repo": "local:flutter-app"
     },
     {
       "id": "flutter-lib",
@@ -346,8 +323,7 @@
         "library"
       ],
       "toolchain": "flutter",
-      "repo": "local:flutter-lib",
-      "domains": {}
+      "repo": "local:flutter-lib"
     }
   ]
 }
